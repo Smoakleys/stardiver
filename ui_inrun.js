@@ -1,0 +1,421 @@
+/* Stardiver: Planet Defense — in-run decisions UI (#3): Orbital Strike button, tap cards and focus fire, the perk pick card.
+   - Strike: the round button over the dock's left edge shows the recharge ring. Press it (it turns red: "aim"), then tap a
+     spot in the arena; press it again or Esc to cancel. A tap while aiming is always the strike, never a card.
+   - Tap an enemy: its card (name, HP now / max, armor, what it does) and focus fire on it (guns that reach it prefer it while
+     it lives). Tap a gun emplacement or the drone station: its card (level, damage, rate, range, target preference) and its
+     range drawn on the field. Tap empty space: cards close. A tap is a press and release that barely moves; drags, pinches
+     and the camera's double-tap zoom are untouched (camera.js keeps its own listeners).
+   - Perks: when the sim holds an offer (perks.js s.pk.offers) a card sits above the dock while the battle keeps running.
+     It waits for the player (no auto-pick, no pause); Hide folds it into a pill. It shows once no dialog is open, so an
+     offer that came due while the wave played out on its own (away resolve) appears when the player is back.
+   Hooks: render.js frame() calls SDInRunFx.draw (markers, focus reticle, range rings); ui_stats.js calls SDInRunUI.statsHtml. */
+(function () {
+  'use strict';
+  var D = window.SD_DATA, Sim = window.SDSim, K = window.SDStrike, PK = window.SDPerks, W2 = window.SDWeapons2;
+  if (!D || !Sim || !document.getElementById('game')) return;
+  var TAP_PX = 10, TAP_MS = 350;
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function setText(e, t) { if (e._t !== t) { e._t = t; e.textContent = t; } }
+  function setHtml(e, h) { if (e._h !== h) { e._h = h; e.innerHTML = h; } }
+  function setCls(e, c, on) { on = !!on; if (e['_c_' + c] !== on) { e['_c_' + c] = on; e.classList.toggle(c, on); } }
+  function U() { return window.SDUI || null; }
+  function cur() { var u = U(); return u ? u.state : null; }
+  function cap(t) { t = String(t); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function commas(n) { var s = String(Math.floor(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); return (n < 0 ? '-' : '') + s; }
+  function dec(n, d) { n = +n || 0; var F = window.SDStats && window.SDStats.fmt; if (F && F.dec) return F.dec(n, d);
+    var t = n.toFixed(d), i = t.indexOf('.'); return i < 0 ? commas(+t) : commas(+t.slice(0, i)) + t.slice(i); }
+  function num(n) { n = +n || 0; return Math.abs(n) < 100 ? dec(n, 2) : Math.abs(n) < 10000 ? dec(n, 1) : (Math.abs(n) < 1e12 ? commas(Math.round(n)) : (U() && U().fmt ? U().fmt(n) : String(n))); }
+  // Command Core (command.js): each system shows only once its level is reached
+  function opened(k) { var s = cur(); return !Sim.unlocked || !s || Sim.unlocked(s, k); }
+  function strikeOn() { return !!(K && D.strike && D.strike.on) && opened('strike'); }
+  function focusOn() { return !!(K && D.focus && D.focus.on) && opened('focus'); }
+  function perksOn() { return !!(PK && D.perks && D.perks.on) && opened('perks'); }
+  function prefOn() { return !!Sim.cyclePref && opened('pref'); }
+  function live() { var u = U(), s = cur(); return !!(u && s && u.screen === 'run' && !s.overrun && !s.ended); }
+  function modalOpen() { var m = $('modal'); return !!(m && !m.classList.contains('hidden')); }
+
+  /* ---------- styles ---------- */
+  var css = [
+    '#sdStrike{position:absolute;z-index:11;left:calc(var(--sal) + 10px);width:58px;height:58px;min-height:58px;padding:0;border-radius:50%;',
+    'background:var(--glass-hi);border-color:var(--hair2);color:var(--dim);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;',
+    '-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);touch-action:manipulation;transition:color .2s,border-color .2s,box-shadow .2s}',
+    '#sdStrike::after{content:"";position:absolute;inset:-6px}',
+    '#sdStrike svg.ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}',
+    '#sdStrike .tr{fill:none;stroke:rgba(255,255,255,.08);stroke-width:2.5}#sdStrike .pg{fill:none;stroke:rgba(255,160,90,.55);stroke-width:2.5;stroke-linecap:round;transition:stroke-dashoffset .12s linear}',
+    '#sdStrike b{font-size:11px;font-weight:600;letter-spacing:.12em;line-height:1;position:relative}',
+    '#sdStrike i{font-style:normal;font-size:11px;font-variant-numeric:tabular-nums;line-height:1;position:relative}',
+    '#sdStrike .ch{display:flex;gap:3px;height:4px;position:relative}#sdStrike .ch span{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.18)}#sdStrike .ch span.on{background:#ffb070}',
+    '#sdStrike.ready{color:#ffd2b0;border-color:rgba(255,160,90,.6);box-shadow:0 0 14px rgba(255,140,70,.28)}#sdStrike.ready .pg{stroke:#ffb070}',
+    '#sdStrike.armed{color:#fff;border-color:#ff5a4a;background:rgba(90,16,16,.82);box-shadow:0 0 18px rgba(255,70,60,.5);animation:sdArm 1s ease-in-out infinite}',
+    '@keyframes sdArm{50%{box-shadow:0 0 6px rgba(255,70,60,.25)}}',
+    '#sdStrikeHint{position:absolute;z-index:11;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:10px;font-size:12px;letter-spacing:.06em;',
+    'background:rgba(60,10,10,.78);border:1px solid rgba(255,90,74,.5);color:#ffe0da;pointer-events:none;white-space:nowrap}',
+    '#sdInfo{position:absolute;z-index:12;left:calc(var(--sal) + 8px);width:236px;max-width:calc(100vw - 70px);padding:9px 11px 10px;border-radius:12px;',
+    'background:rgba(6,10,22,.88);border:1px solid var(--hair2);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:12px;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.45)}',
+    '#sdInfo .hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 -4px 4px 0}#sdInfo .hd b{font-size:13px;font-weight:600;letter-spacing:.04em}',
+    '#sdInfo .x{width:36px;height:30px;min-height:30px;padding:0;border:0;background:transparent;color:var(--dim);font-size:16px;line-height:1;position:relative}#sdInfo .x::after{content:"";position:absolute;inset:-7px -4px}',
+    '#sdInfo .r{display:flex;justify-content:space-between;gap:10px;padding:1px 0;font-variant-numeric:tabular-nums}#sdInfo .r>span:first-child{color:var(--dim)}',
+    '#sdInfo .hp{height:3px;border-radius:2px;background:rgba(255,255,255,.08);margin:3px 0 5px;overflow:hidden}#sdInfo .hp i{display:block;height:100%;background:#ff7a5a;transform-origin:left center}',
+    '#sdInfo .job{color:var(--dim);margin-top:4px;font-size:11.5px}#sdInfo .nx>span:last-child{color:var(--ok)}#sdInfo .nx>span:first-child{color:var(--faint)}'+
+    '#sdInfo .fo{margin-top:6px;color:#ffc98a;font-size:11.5px}',
+    '#sdInfo .bt{display:flex;gap:6px;margin-top:7px}#sdInfo .bt button{flex:1;min-height:34px;font-size:11px;letter-spacing:.1em;border-radius:8px}',
+    '#sdPerk{position:absolute;z-index:12;left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px);max-width:440px;margin:0 auto;padding:9px 10px 10px;border-radius:14px;',
+    'background:rgba(6,10,22,.9);border:1px solid rgba(232,193,112,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 12px 36px rgba(0,0,0,.5);animation:fadeDown .3s var(--ease)}',
+    '#sdPerk .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 6px 4px}#sdPerk .hd b{font-size:11px;font-weight:600;letter-spacing:.2em;color:var(--gold)}',
+    '#sdPerk .hd span{font-size:11px;color:var(--dim)}#sdPerk .hide{min-height:30px;height:30px;padding:0 10px;font-size:11px;letter-spacing:.12em;border-radius:8px;border-color:var(--hair);background:transparent;color:var(--dim)}',
+    '#sdPerk .op{display:block;width:100%;text-align:left;min-height:48px;padding:7px 10px;margin-top:6px;border-radius:10px;border-color:var(--hair2);background:rgba(255,255,255,.035)}',
+    '#sdPerk .op b{display:flex;justify-content:space-between;font-size:13px;font-weight:600}#sdPerk .op b em{font-style:normal;font-size:11px;color:var(--dim);font-weight:500}',
+    '#sdPerk .op span{display:block;font-size:11.5px;color:var(--dim);margin-top:2px}',
+    '#sdPerkPill{position:absolute;z-index:12;left:50%;transform:translateX(-50%);min-height:36px;padding:0 14px;border-radius:18px;font-size:11px;font-weight:600;letter-spacing:.16em;',
+    'color:var(--gold);border-color:rgba(232,193,112,.55);background:var(--glass-hi);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:sdPill 1.6s ease-in-out infinite}',
+    '@keyframes sdPill{50%{border-color:rgba(232,193,112,.2)}}',
+    '.sdi-toast{border-color:rgba(232,193,112,.45) !important}',
+    '.sdh-calm #sdStrike.armed,.sdh-calm #sdPerkPill{animation:none !important}',
+    '#game.sd-aim{cursor:crosshair}'
+  ].join('\n');
+  var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+
+  /* ---------- elements ---------- */
+  var C = 2 * Math.PI * 25;
+  var btn = el('button', 'hidden', '<svg class="ring" viewBox="0 0 58 58"><circle class="tr" cx="29" cy="29" r="25"/><circle class="pg" cx="29" cy="29" r="25" stroke-dasharray="' +
+    C.toFixed(2) + '" stroke-dashoffset="' + C.toFixed(2) + '"/></svg><b>STRIKE</b><i></i><span class="ch"></span>');
+  btn.id = 'sdStrike'; btn.type = 'button'; btn.setAttribute('aria-label', 'Orbital Strike');
+  var btnPg = btn.querySelector('.pg'), btnT = btn.querySelector('i'), btnCh = btn.querySelector('.ch');
+  var hint = el('div', 'hidden', 'Tap a spot to strike'); hint.id = 'sdStrikeHint';
+  var info = el('div', 'hidden'); info.id = 'sdInfo'; info.setAttribute('role', 'dialog');
+  var perk = el('div', 'hidden'); perk.id = 'sdPerk'; perk.setAttribute('role', 'dialog'); perk.setAttribute('aria-label', 'Choose a perk');
+  var pill = el('button', 'hidden', 'PERK READY · CHOOSE'); pill.id = 'sdPerkPill'; pill.type = 'button';
+  [btn, hint, info, perk, pill].forEach(function (e) { document.body.appendChild(e); });
+  var canvas = $('game');
+
+  function toast(text) {
+    var box = $('toasts'); if (!box) return;
+    var t = el('div', 'toast sdi-toast', esc(text)); box.appendChild(t);
+    setTimeout(function () { t.remove(); }, 2700);
+  }
+
+  /* ---------- Orbital Strike ---------- */
+  var armed = false, tipShown = false;
+  function setArmed(on) {
+    armed = !!on && strikeOn();
+    setCls(btn, 'armed', armed); setCls(hint, 'hidden', !armed); setCls(canvas, 'sd-aim', armed);
+    btn.setAttribute('aria-pressed', armed ? 'true' : 'false');
+  }
+  btn.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    var s = cur(); if (!live() || !strikeOn()) return;
+    if (armed) { setArmed(false); return; }
+    if (!K.ready(s)) { toast('Strike ready in ' + dec(K.cdLeft(s), 1) + ' s'); return; }
+    closeCard(); setArmed(true);
+  });
+  btn.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+  function fireAt(wx, wy) {
+    var s = cur(); if (!s) return false;
+    var ok = K.fire(s, wx, wy);
+    setArmed(false);
+    if (!ok) toast('Strike not ready');
+    return ok;
+  }
+
+  /* ---------- taps on the field ---------- */
+  var ptrs = {}, nPtr = 0, multi = false;
+  function local(ev) { var r = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { left: 0, top: 0 }; return { x: ev.clientX - (r.left || 0), y: ev.clientY - (r.top || 0) }; }
+  function nowMs() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  canvas.addEventListener('pointerdown', function (ev) {
+    var p = local(ev); ptrs[ev.pointerId] = { x0: p.x, y0: p.y, x: p.x, y: p.y, t0: nowMs() }; nPtr++;
+    if (nPtr > 1) multi = true;
+  });
+  canvas.addEventListener('pointermove', function (ev) { var q = ptrs[ev.pointerId]; if (!q) return; var p = local(ev); q.x = p.x; q.y = p.y; });
+  function up(ev) {
+    var q = ptrs[ev.pointerId]; if (!q) return;
+    delete ptrs[ev.pointerId]; nPtr = Math.max(0, nPtr - 1);
+    var wasMulti = multi; if (nPtr === 0) multi = false;
+    if (ev.type !== 'pointerup' || wasMulti) return;
+    var p = local(ev); if (isFinite(p.x)) { q.x = p.x; q.y = p.y; }
+    if (Math.hypot(q.x - q.x0, q.y - q.y0) > TAP_PX || nowMs() - q.t0 > TAP_MS) return;
+    tapAt(q.x0, q.y0);
+  }
+  ['pointerup', 'pointercancel'].forEach(function (n) { canvas.addEventListener(n, up); });
+  function view() { var R = window.SDRender; return R && R.getView ? R.getView() : null; }
+  function toWorld(sx, sy) { var R = window.SDRender; if (R && R.screenToWorld) return R.screenToWorld(sx, sy); var C2 = window.SDCamera; return C2 && C2.screenToWorld ? C2.screenToWorld(sx, sy) : { x: sx, y: sy }; }
+  // what is under a world point: the nearest bot / gun / station inside its touch radius
+  function pickAt(s, wx, wy) {
+    var v = view(), k = v && v.K > 0 ? v.K : 1, best = null, bd = Infinity, i, P = D.world.planetR;
+    for (i = 0; i < s.bots.length; i++) { var b = s.bots[i]; if (!(b.hp > 0)) continue;
+      var rr = Math.max(b.size * 0.75, 16 / k), d = Math.hypot(b.x - wx, b.y - wy) / rr; if (d <= 1 && d < bd) { bd = d; best = { kind: 'bot', bot: b }; } }
+    var ms = s.mounts || [];
+    for (i = 0; i < ms.length; i++) { var m = ms[i], mx = Math.cos(m.ang) * P, my = Math.sin(m.ang) * P, r2 = 18 / k + 4, d2 = Math.hypot(mx - wx, my - wy) / r2;
+      if (d2 <= 1 && d2 * 1.15 < bd) { bd = d2 * 1.15; best = { kind: 'mount', id: m.id }; } }
+    if (Sim.stationPos && (!Sim.built || Sim.built(s, 'station'))) for (var w = 0; w < 2; w++) { if (w && !(Sim.has && Sim.has(s.meta, 'station', 'twinst'))) break;
+      var sp = Sim.stationPos(s, w), r3 = 18 / k + 5, d3 = Math.hypot(sp.x - wx, sp.y - wy) / r3; if (d3 <= 1 && d3 * 1.1 < bd) { bd = d3 * 1.1; best = { kind: 'station', which: w }; } }
+    return best;
+  }
+  function tapAt(sx, sy) {
+    var s = cur(); if (!live()) return;
+    var w = toWorld(sx, sy);
+    if (armed) { fireAt(w.x, w.y); return; }
+    var hit = pickAt(s, w.x, w.y);
+    if (!hit) { closeCard(); return; }
+    if (hit.kind === 'bot') { sel = { kind: 'bot', bot: hit.bot }; if (focusOn()) K.setFocus(s, hit.bot); }
+    else sel = hit;
+    selT = 0; renderCard(true);
+  }
+  // open a gun's card from elsewhere (the Armory panel, the tutorial): the first emplacement of that weapon
+  function openGun(wp) {
+    var s = cur(); if (!s) return false;
+    if (wp === 'station') { if (Sim.built && !Sim.built(s, 'station')) return false; sel = { kind: 'station', which: 0 }; }
+    else { var ms = s.mounts || [], m = null; for (var i = 0; i < ms.length; i++) if (ms[i].wp === wp) { m = ms[i]; break; } if (!m) return false; sel = { kind: 'mount', id: m.id }; }
+    selT = 0; renderCard(true); return true;
+  }
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { if (armed) setArmed(false); else closeCard(); } });
+
+  /* ---------- cards ---------- */
+  var sel = null, selT = 0, goneT = 0;
+  function closeCard() { sel = null; goneT = 0; setCls(info, 'hidden', true); }
+  function mountOf(s, id) { var ms = s.mounts || []; for (var i = 0; i < ms.length; i++) if (ms[i].id === id) return ms[i]; return null; }
+  function pkm(s) { return s.pk && s.pk.m ? s.pk.m : null; }
+  function dmgMul(s, src) { var m = pkm(s); return 1 + (m && m.dmg[src] || 0); }
+  function wpTitle(wp) { var W = D.weapons[wp] || (D.weapons2 && D.weapons2[wp]); return (W && (W.title || W.name)) || cap(wp); }
+  // per-weapon numbers for the gun card: damage per hit, how often, reach
+  function gunStats(s, wp) {
+    var L = s.levels[wp] || 0, m = pkm(s), o = { L: L, rows: [] }, W;
+    if (wp === 'mortar') { W = D.weapons.mortar;
+      var sh = Sim.has(s.meta, 'mortar', 'triple') ? 3 : Sim.has(s.meta, 'mortar', 'twin') ? 2 : 1, rate = Sim.mortarRate(s) * (1 + (m && m.rate.mortar || 0));
+      o.rows.push(['Damage per shell', num(W.dmg * Sim.wpMult(s, 'mortar') * dmgMul(s, 'mortar'))], ['Volleys', dec(rate, 2) + ' /s' + (sh > 1 ? ' · ' + sh + ' shells' : '')], ['Range', dec(Sim.mortarRange(s), 0) + ' pt']);
+      o.range = Sim.mortarRange(s); }
+    else if (wp === 'railgun') { W = D.weapons.railgun;
+      var ev = Sim.railEvery(s) / (1 + (m && m.rate.railgun || 0));
+      o.rows.push(['Damage per shot', num(W.dmg * Sim.wpMult(s, 'railgun') * dmgMul(s, 'railgun'))], ['Fires every', dec(ev, 2) + ' s'], ['Range', dec(Sim.railRange(s), 0) + ' pt']);
+      o.range = Sim.railRange(s); }
+    else if (wp === 'station') { W = D.weapons.station;
+      o.rows.push(['Drones', String(s.drones.length)], ['Damage per shot', num(W.dmg * Sim.wpMult(s, 'station') * dmgMul(s, 'station'))],
+        ['Shots per drone', dec(W.rate * (1 + (m && m.droneRate || 0)), 2) + ' /s'], ['Patrol range', dec(W.patrol || 0, 0) + ' pt']);
+      o.range = W.patrol || 0; }
+    else if (D.weapons2 && D.weapons2[wp] && W2) { W = D.weapons2[wp];
+      var mult = W2.mult ? W2.mult(s, wp) : 1;
+      if (wp === 'lance') o.rows.push(['Beam damage', num(W.dps * mult * dmgMul(s, wp)) + ' /s']);
+      else o.rows.push(['Damage per hit', num(W.dmg * mult * dmgMul(s, wp))]);
+      if (wp === 'missile' && W2.everyOf) o.rows.push(['Salvo every', dec(W2.everyOf(wp, L), 2) + ' s']);
+      else if (wp !== 'lance' && W2.rateOf) o.rows.push(['Fire rate', dec(W2.rateOf(wp, L), 2) + ' /s']);
+      o.rows.push(['Range', dec(W.range, 0) + ' pt']); o.range = W.range; }
+    return o;
+  }
+  // the same numbers one level up (exact: the sim's own formulas with the level raised by one, then put back)
+  function nextStats(s, wp) {
+    var L = s.levels[wp] || 0, o; s.levels[wp] = L + 1;
+    var dr = s.drones; if (wp === 'station' && Sim.droneCount) s.drones = new Array(Sim.droneCount(s));
+    try { o = gunStats(s, wp); } finally { s.levels[wp] = L; s.drones = dr; }
+    return o;
+  }
+  // the upgrade block on a gun card: what the next level changes, its cost, one button (or why it cannot)
+  function upHtml(s, wp) {
+    var lvCap = Sim.levelCap ? Sim.levelCap(s, wp) : Infinity, L = s.levels[wp] || 0, h = '';
+    if (L >= lvCap) {
+      var nx = window.SDCommandUI && window.SDCommandUI.capLv ? window.SDCommandUI.capLv(s, wp) : 0;
+      return '<div class="fo">Level ' + L + ' is the most for now' + (nx ? ': Command Core level ' + nx + ' raises it' : '') + '</div>';
+    }
+    var a = gunStats(s, wp), b = nextStats(s, wp), c = Sim.upgradeCost(s, wp), ok = s.scrap >= c;
+    for (var i = 0; i < b.rows.length; i++) if (a.rows[i] && a.rows[i][1] !== b.rows[i][1]) h += '<div class="r nx"><span>Next: ' + b.rows[i][0].toLowerCase() + '</span><span>' + b.rows[i][1] + '</span></div>';
+    return h + '<div class="bt"><button data-ir="buy:' + wp + '" class="' + (ok ? 'primary' : 'off') + '">UPGRADE TO ' + (L + 1) + ' · ' + num(c) + '</button></div>';
+  }
+  function prefRow(s, wp) {
+    if (!prefOn()) return '';
+    var p = Sim.pref ? Sim.pref(s, wp) : null; if (!p) return '';
+    return '<div class="r"><span>Targets</span><span>' + esc(p) + ' first</span></div>';
+  }
+  function renderCard(force) {
+    var s = cur(); if (!sel || !s) { setCls(info, 'hidden', true); return; }
+    var h = '';
+    if (sel.kind === 'bot') {
+      var b = sel.bot, alive = b.hp > 0 && s.bots.indexOf(b) >= 0, B = D.bots[b.type] || {}, nm = (B.name || cap(b.type)) + (b.elite ? ' · elite' : '');
+      var f = Math.max(0, Math.min(1, b.hp / (b.maxhp || 1)));
+      h += '<div class="hd"><b>' + esc(nm) + '</b><button class="x" data-ir="close" aria-label="Close">&times;</button></div>';
+      if (alive) {
+        h += '<div class="r"><span>HP</span><span>' + num(b.hp) + ' / ' + num(b.maxhp) + '</span></div><div class="hp"><i style="transform:scaleX(' + f.toFixed(3) + ')"></i></div>';
+        if (b.armor > 0) h += '<div class="r"><span>Armor</span><span>' + num(b.armor) + ' per hit</span></div>';
+        if (D.botInfo && D.botInfo[b.type]) h += '<div class="job">' + esc(D.botInfo[b.type]) + '</div>';
+        if (focusOn()) {
+          var isF = s.focus === b.id;
+          h += '<div class="fo">' + (isF ? 'Focus fire: every gun in reach shoots it first' + (pkm(s) && pkm(s).paint ? ' (+' + Math.round(pkm(s).paint * 100) + '% damage)' : '') : 'Not focused') + '</div>' +
+            '<div class="bt"><button data-ir="' + (isF ? 'unfocus' : 'focus') + '">' + (isF ? 'RELEASE FOCUS' : 'FOCUS FIRE') + '</button></div>';
+        }
+      } else h += '<div class="job">Destroyed</div>';
+    } else {
+      var wp, title, extra = '', m = null;
+      if (sel.kind === 'mount') { m = mountOf(s, sel.id); if (!m) { closeCard(); return; } wp = m.wp; }
+      else wp = 'station';
+      var g = gunStats(s, wp), n = 0, k = 0, ms = s.mounts || [];
+      if (m) { for (var i = 0; i < ms.length; i++) if (ms[i].wp === wp) { n++; if (ms[i] === m) k = n; } extra = n > 1 ? ' · ' + k + ' of ' + n : ''; }
+      title = wpTitle(wp) + extra;
+      h += '<div class="hd"><b>' + esc(title) + '</b><button class="x" data-ir="close" aria-label="Close">&times;</button></div>';
+      h += '<div class="r"><span>Level</span><span>' + g.L + '</span></div>';
+      g.rows.forEach(function (r) { h += '<div class="r"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>'; });
+      h += prefRow(s, wp);
+      if (m && m.down > 0) h += '<div class="fo">Offline, back in ' + dec(m.down, 1) + ' s</div>';
+      h += upHtml(s, wp);
+      if (prefOn()) h += '<div class="bt"><button data-ir="pref:' + wp + '">CHANGE TARGET</button></div>';
+    }
+    setHtml(info, h);
+    var top = $('top'); info.style.top = Math.round((top ? top.getBoundingClientRect().bottom : 40) + 8) + 'px';
+    setCls(info, 'hidden', false);
+  }
+  info.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+  info.addEventListener('click', function (ev) {
+    var t = ev.target.closest ? ev.target.closest('[data-ir]') : null; if (!t) return;
+    var a = t.getAttribute('data-ir'), s = cur(), u = U();
+    if (a === 'close') { closeCard(); return; }
+    if (!s) return;
+    if (a === 'focus' && sel && sel.bot) K.setFocus(s, sel.bot);
+    else if (a === 'unfocus') K.setFocus(s, null);
+    else if (a.indexOf('buy:') === 0) { var bw = a.slice(4); if (Sim.buy(s, bw)) { if (window.SDArmory && window.SDArmory.bought) window.SDArmory.bought(bw); } else toast('Need ' + num(Sim.upgradeCost(s, bw)) + ' scrap'); }
+    else if (a.indexOf('pref:') === 0 && u && u.meta) { var wp = a.slice(5), p = Sim.cyclePref(u.meta, wp); toast(wpTitle(wp) + ' targets: ' + p + ' first'); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
+    renderCard(true);
+  });
+
+  /* ---------- perk card ---------- */
+  var shownOffer = null, hiddenOffer = null, lastOffer = null;
+  function perkHtml(s, o) {
+    var h = '<div class="hd"><div><b>WAVE ' + o.w + ' CLEARED · CHOOSE A PERK</b><br><span>For the rest of this run. The battle keeps going.' +
+      (s.pk.offers.length > 1 ? ' ' + (s.pk.offers.length - 1) + ' more waiting.' : '') + '</span></div><button class="hide" data-pk="hide">HIDE</button></div>';
+    o.ids.forEach(function (id, i) { var p = PK.byId(id); if (!p) return; var n = PK.stacks(s, id);
+      h += '<button class="op" data-pk="' + i + '"><b>' + esc(p.name) + '<em>' + (n ? 'have ' + n + ' of ' + (p.max || 1) : (p.max > 1 ? 'stacks to ' + p.max : '')) + '</em></b><span>' + esc(p.desc) + '</span></button>'; });
+    return h;
+  }
+  function placeLow(e) {
+    var dock = $('dock'), b = dock ? dock.getBoundingClientRect().top : window.innerHeight - 90;
+    if (!(b > 100)) b = window.innerHeight - 90;
+    var A = window.SDRail, lt = A && A.lowTop ? A.lowTop() : 0; if (lt > 100) b = Math.min(b, lt);   // above the Upgrades / Research panel while it is open
+    e.style.bottom = Math.round(window.innerHeight - b + 10) + 'px';
+  }
+  function updatePerk() {
+    var s = cur(), o = perksOn() && live() ? PK.offer(s) : null;
+    if (o && o !== lastOffer) { lastOffer = o; toast('Wave ' + o.w + ' cleared: choose a perk'); }
+    var show = !!o && !modalOpen();
+    if (!show) { setCls(perk, 'hidden', true); setCls(pill, 'hidden', true); shownOffer = null; return; }
+    var folded = hiddenOffer === o;
+    if (!folded && shownOffer !== o) { setHtml(perk, perkHtml(s, o)); shownOffer = o; }
+    setCls(perk, 'hidden', folded); setCls(pill, 'hidden', !folded);
+    placeLow(folded ? pill : perk);
+  }
+  perk.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+  perk.addEventListener('click', function (ev) {
+    var t = ev.target.closest ? ev.target.closest('[data-pk]') : null; if (!t) return;
+    var a = t.getAttribute('data-pk'), s = cur(); if (!s || !live()) return;
+    if (a === 'hide') { hiddenOffer = PK.offer(s); updatePerk(); return; }
+    var p = PK.pick(s, +a);
+    if (p) { toast('Perk: ' + p.name + ' · ' + p.desc); shownOffer = null; var u = U(); if (u && u.save) u.save(); }
+    updatePerk();
+  });
+  pill.addEventListener('click', function () { hiddenOffer = null; shownOffer = null; updatePerk(); });
+
+  /* ---------- per frame ---------- */
+  var nextT = 0, lastS = null;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var s = cur(), on = live();
+    if (s !== lastS) { lastS = s; closeCard(); setArmed(false); hiddenOffer = null; shownOffer = null; lastOffer = null; impacts.length = 0; prevQ = []; }
+    if (!on) { setCls(btn, 'hidden', true); if (armed) setArmed(false); if (sel) closeCard(); updatePerk(); return; }
+    if (now < nextT) return;
+    nextT = now + 100;
+    // strike button
+    var sOn = strikeOn();
+    setCls(btn, 'hidden', !sOn);
+    if (sOn) {
+      placeLow(btn);
+      var rd = K.ready(s), p = K.progress(s), mx = K.maxCharges(s), ch = K.charges(s);
+      if (rd && !tipShown) { tipShown = true; toast('Orbital Strike ready: press it, then tap a spot'); }
+      setCls(btn, 'ready', rd && !armed);
+      var off = (C * (1 - (rd && ch >= mx ? 1 : p))).toFixed(2); if (btnPg._o !== off) { btnPg._o = off; btnPg.setAttribute('stroke-dashoffset', off); }
+      setText(btnT, armed ? 'AIM' : rd && ch >= mx ? 'READY' : dec(K.cdLeft(s), 0) + ' s');
+      var dots = ''; if (mx > 1) for (var i = 0; i < mx; i++) dots += '<span' + (i < ch ? ' class="on"' : '') + '></span>';
+      setHtml(btnCh, dots);
+      if (armed && !rd) setArmed(false);
+      var top = $('top'); hint.style.top = Math.round((top ? top.getBoundingClientRect().bottom : 40) + 44) + 'px';
+    } else if (armed) setArmed(false);
+    // cards follow the live numbers
+    if (sel) {
+      if (sel.kind === 'bot' && !(sel.bot.hp > 0 && s.bots.indexOf(sel.bot) >= 0)) { if (!goneT) goneT = now + 1200; else if (now > goneT) { closeCard(); } }
+      if (sel) renderCard();
+    }
+    updatePerk();
+  }
+  requestAnimationFrame(frame);
+
+  /* ---------- drawing on the field (called by render.js frame, screen space) ---------- */
+  var impacts = [], prevQ = [];
+  function draw(ctx, s, dt, v) {
+    if (!s || !v || !v.w2s) return;
+    var u = U(); if (u && u.screen !== 'run') return;
+    var dpr = v.dpr || 1, Kp = v.K || 1, t = (window.performance && performance.now ? performance.now() : Date.now()) / 1000;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.setLineDash && ctx.setLineDash([]);
+    var q = (s.stk && s.stk.q) || [];
+    for (var i = 0; i < prevQ.length; i++) if (prevQ[i].done && q.indexOf(prevQ[i]) < 0) impacts.push({ x: prevQ[i].x, y: prevQ[i].y, r: prevQ[i].r, t: 0 });
+    prevQ = q.slice();
+    // aim mode: the reach of the strike
+    if (armed && D.strike) { var c0 = v.w2s(0, 0); ctx.strokeStyle = 'rgba(255,90,74,0.35)'; ctx.lineWidth = 1; ctx.setLineDash && ctx.setLineDash([4, 6]);
+      ctx.beginPath(); ctx.arc(c0.x, c0.y, (D.strike.maxR || D.world.spawnR) * Kp, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash && ctx.setLineDash([]); }
+    // incoming strikes: target ring that closes in as the strike falls
+    for (i = 0; i < q.length; i++) { var a = q[i], p = v.w2s(a.x, a.y), R = a.r * Kp, f = Math.min(1, a.t / a.T);
+      ctx.strokeStyle = 'rgba(255,96,72,0.9)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,200,150,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(2, R * (1 - f)), 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,80,60,' + (0.06 + 0.12 * f).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,120,90,0.8)'; ctx.lineWidth = 1; ctx.beginPath();
+      ctx.moveTo(p.x - R - 6, p.y); ctx.lineTo(p.x - R * 0.5, p.y); ctx.moveTo(p.x + R * 0.5, p.y); ctx.lineTo(p.x + R + 6, p.y);
+      ctx.moveTo(p.x, p.y - R - 6); ctx.lineTo(p.x, p.y - R * 0.5); ctx.moveTo(p.x, p.y + R * 0.5); ctx.lineTo(p.x, p.y + R + 6); ctx.stroke();
+      // the beam from orbit, brightening as it lands
+      ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,170,130,' + (0.15 + 0.5 * f * f).toFixed(3) + ')'; ctx.lineWidth = 1 + 3 * f * f;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 40, p.y - 900); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
+    // landed strikes: a shock ring
+    for (i = impacts.length - 1; i >= 0; i--) { var m = impacts[i]; m.t += dt; if (m.t > 0.6) { impacts.splice(i, 1); continue; }
+      var pm = v.w2s(m.x, m.y), g = m.t / 0.6; ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(255,190,140,' + (0.9 * (1 - g)).toFixed(3) + ')'; ctx.lineWidth = 3 * (1 - g) + 1;
+      ctx.beginPath(); ctx.arc(pm.x, pm.y, m.r * Kp * (0.6 + 0.9 * g), 0, Math.PI * 2); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
+    // focus fire reticle
+    var fb = K && K.focused ? K.focused(s) : null;
+    if (fb) { var pf = v.w2s(fb.x, fb.y), rf = Math.max(9, fb.size * 0.75 * Kp + 5), sp = t * 1.6;
+      ctx.strokeStyle = 'rgba(255,190,110,0.95)'; ctx.lineWidth = 1.5;
+      for (var j = 0; j < 4; j++) { var a0 = sp + j * Math.PI / 2; ctx.beginPath(); ctx.arc(pf.x, pf.y, rf, a0 - 0.42, a0 + 0.42); ctx.stroke(); } }
+    // the selected enemy (card open)
+    if (sel && sel.kind === 'bot' && sel.bot.hp > 0 && sel.bot !== fb) { var ps = v.w2s(sel.bot.x, sel.bot.y);
+      ctx.strokeStyle = 'rgba(220,235,255,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(ps.x, ps.y, Math.max(8, sel.bot.size * 0.75 * Kp + 4), 0, Math.PI * 2); ctx.stroke(); }
+    // the selected gun: its reach (a mount sees only above its horizon)
+    if (sel && sel.kind !== 'bot') {
+      var gs = gunStats(s, sel.kind === 'mount' ? (mountOf(s, sel.id) || {}).wp : 'station'), Rg = (gs.range || 0) * Kp;
+      ctx.strokeStyle = 'rgba(255,198,90,0.75)'; ctx.fillStyle = 'rgba(255,198,90,0.06)'; ctx.lineWidth = 1.2; ctx.setLineDash && ctx.setLineDash([5, 5]);
+      if (sel.kind === 'mount') { var mt = mountOf(s, sel.id); if (mt) { var P = D.world.planetR, o = v.w2s(Math.cos(mt.ang) * P, Math.sin(mt.ang) * P);
+        ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.arc(o.x, o.y, Rg, mt.ang - Math.PI / 2, mt.ang + Math.PI / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.setLineDash && ctx.setLineDash([]); ctx.beginPath(); ctx.arc(o.x, o.y, 6, 0, Math.PI * 2); ctx.stroke(); } }
+      else if (Sim.stationPos) { var spn = Sim.stationPos(s, sel.which || 0), os = v.w2s(spn.x, spn.y);
+        ctx.beginPath(); ctx.arc(os.x, os.y, Rg, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash && ctx.setLineDash([]); ctx.beginPath(); ctx.arc(os.x, os.y, 7, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.setLineDash && ctx.setLineDash([]);
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+  window.SDInRunFx = { draw: draw };
+
+  /* ---------- stats panel section (ui_stats.js) ---------- */
+  function statsHtml(s) {
+    if (!s) return '';
+    var h = '', row = function (k, v2) { return '<div class="sds-row"><span class="dim">' + k + '</span><span class="num">' + v2 + '</span></div>'; };
+    if (strikeOn()) {
+      h += '<div class="sds-h">ORBITAL STRIKE</div>';
+      h += row('Status', K.ready(s) ? 'ready' + (K.maxCharges(s) > 1 ? ' · ' + K.charges(s) + ' of ' + K.maxCharges(s) + ' charges' : '') : 'recharging · ' + dec(K.cdLeft(s), 1) + ' s');
+      h += row('Damage', num(K.dmgNow(s)) + ' within ' + dec(K.radius(s), 1) + ' pt');
+      h += row('Recharge', dec(K.cdFull(s), 1) + ' s · lands ' + dec(D.strike.delay, 1) + ' s after the tap');
+    }
+    if (perksOn()) {
+      var pk = s.pk, ord = pk ? pk.order : [], cnt = {};
+      h += '<div class="sds-h">PERKS · ' + ord.length + ' PICKED</div>';
+      if (!ord.length && !(pk && pk.offers.length)) h += '<div class="sds-row dim">None yet · first choice after wave ' + (Math.floor((s.highestCleared || 0) / (D.perks.every || 5)) + 1) * (D.perks.every || 5) + '</div>';
+      ord.forEach(function (id) { cnt[id] = (cnt[id] || 0) + 1; });
+      Object.keys(cnt).forEach(function (id) { var p = PK.byId(id); if (p) h += row(esc(p.name) + (cnt[id] > 1 ? ' ×' + cnt[id] : ''), esc(p.desc)); });
+      if (pk && pk.offers.length) h += '<div class="sds-row" style="color:var(--gold)">' + pk.offers.length + ' choice' + (pk.offers.length > 1 ? 's' : '') + ' waiting</div>';
+    }
+    return h;
+  }
+  window.SDInRunUI = { statsHtml: statsHtml, gunStats: gunStats, nextStats: nextStats, openGun: openGun, tapAt: tapAt, fireAt: fireAt, setArmed: setArmed, get armed() { return armed; }, get sel() { return sel; }, closeCard: closeCard, pickAt: pickAt };
+})();

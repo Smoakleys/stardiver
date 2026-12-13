@@ -1,5 +1,7 @@
-# Stardiver playtest
+# Stardiver: Planet Defense
 
-Latest playable build: **https://smoakleys.github.io/stardiver/**
+Planet-defense idle game for phones. Plain HTML/JS, no build step: open `index.html` or the playtest link.
 
-This repo is generated. Don't edit it by hand: builds are published from the Stardiver project's `deploy/publish.sh`.
+Playtest: https://smoakleys.github.io/stardiver/ (GitHub Pages, served from `main`).
+
+The earlier base-building Stardiver is kept on the `legacy/base-builder` branch.

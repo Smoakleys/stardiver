@@ -1,0 +1,355 @@
+/* Stardiver: Planet Defense — tuning data.
+   Pure data, no code. Ports 1:1 to a JSON file in a native build. */
+(function (root) {
+// bot counts grow at full rate to wave 30, then at half rate (HP keeps scaling; screens stay readable)
+const soft = w => w <= 30 ? w : 30 + (w - 30) / 2;
+const D = {
+  version: 1,
+  world: { planetR: 56, orbitR: 90, arenaR: 196, spawnR: 210, zones: 8, zoneHP: 100,
+           warnTime: 0.75, landR: 62 },
+  wave: { spawnWindow: 27, breakTime: 6, hpGrowth: 1.10, scrapGrowth: 1.075,
+          clearBonus: 0.25, perfectMult: 2, superEvery: 10,
+          bossAt: 0.75,  // boss warps in at 75% of the spawn window
+          // calm opening: waves 1..until ramp Mite/Dropper counts from count0 and every bot's speed from speed0 up to full
+          ramp: { until: 9, count0: 0.15, speed0: 0.6, bossHp0: 0.25, scrap0: 2.4 } },  // bossHp0: Warden HP; scrap0: scrap per Mite/Dropper (fewer but richer)
+  bots: {
+    // Mites are a swarm: 3x the count of the old Mite at 1/3 HP, scrap and leak each
+    // gun: enemy fire. range from the shooter to its aim point (a mount it can see, else the nearest rim point), every s between shots,
+    // dmg at wave 1 (x(1 + shield.dmgPerWave*(w-1))), speed pt/s of a straight projectile, hp > 0 means our mortar blasts / drones can shoot it down
+    mite:    { hp: 5 / 3, armor: 0, scrap: 1 / 3, speed: 28, size: 5, leak: 1, knock: 2, first: 1, count: w => 3 * (8 + Math.floor(soft(w))),
+               gun: { type: 'needle', range: 110, every: 2.5, dmg: 0.35, speed: 170 },
+               pack: w => 6 + Math.floor(w / 10), packGap: 0.04, packSpread: 0.08 },  // Mites warp in as packs of this size, packGap s apart
+    // 2x the count of the old Dropper at 1/2 HP, scrap and drill each
+    dropper: { hp: 11,  armor: 0, scrap: 2.5, speed: 15, size: 7, drill: 2.5, knock: 1.5, first: 3,  count: w => 2 * (1 + Math.floor((soft(w) - 3) / 3)),
+               gun: { type: 'flak', range: 100, every: 2.6, dmg: 2, speed: 115 } },
+    bulwark: { hp: 140, armor: 4, scrap: 22, speed: 8.8, size: 12, leak: 40,  knock: 0.5, first: 6,  count: w => 1 + Math.floor((soft(w) - 6) / 6),
+               gun: { type: 'slug', range: 140, every: 3.5, dmg: 8, speed: 48, hp: 8 } },
+    hive:    { hp: 90,  armor: 0, scrap: 18, speed: 14, size: 11, holdR: 160, orbitDeg: 6, launchEvery: 3, launchCount: 3, knock: 1, first: 10,
+               count: w => 1 + Math.floor((soft(w) - 10) / 10),
+               gun: { type: 'spore', range: 130, every: 3.5, dmg: 6, speed: 40, hp: 6 } },
+    // Every wave ends with a boss. Every 10th wave it is a super boss instead.
+    boss:    { name: 'Warden', hp: 160, armor: 2, scrap: 12, speed: 11.5, size: 18, leak: 100, knock: 0.5,
+               gun: { type: 'lance', range: 140, every: 3, dmg: 10, speed: 0, T: 0.12 } },  // speed 0: instant beam, lands after T s
+    super:   { name: 'Dreadnought', hp: 1000, armor: 5, scrap: 120, speed: 8, size: 28, holdR: 150, orbitDeg: 4, knock: 0,
+               launchEvery: 3, launchCount: 6, bombEvery: 5, bombDmg: 20,
+               tierStep: 1.25, tierExp: 0.85,  // Dreadnought n (wave 10n) has x(1 + 1.25(n-1)^0.85) HP on top of wave scaling (wave 20 x2.25 as before; wave 100 x9.1, was x12.25)
+               gun: { type: 'torpedo', range: 120, every: 5, dmg: 30, speed: 34, hp: 30 } }  // bombs (bombDmg) also hit the shield first
+  },
+  // planetary shield (the blue rim). Enemy fire hits it first; at 0 hp shots hit the zone under the impact and can knock nearby mounts offline.
+  // max = base + perLevel * (mortar + station + railgun levels) + perWave * (wave - 1); regen: share of max per s, after regenDelay s with no hits
+  // (downDelay after a break); full between waves. r: shell radius where shots are absorbed.
+  shield: { base: 60, perLevel: 4, perWave: 0.5, regen: 0.05, regenDelay: 2.5, downDelay: 4, r: 61,
+            dmgAt: w => 1 + 0.05 * (soft(w) - 1),   // enemy shot damage to the shield: x(1 + 0.05(w-1)) to wave 30, then half that slope
+            zoneMult: 1.2,                            // shield down: a zone takes gun.dmg x zoneMult (wave-1 value, no wave growth, like a leak)
+            mountR: 10, down: [1, 2], hitFlash: 0.3, noKnock: ['needle'] },  // shield down: mounts within mountR pt of an impact go offline this many s (needles only flash)
+  // squads and fronts: a wave arrives as organized squads from several directions at once. Squads warp in and mass
+  // in a staging band just past every gun's reach, then go in together on an assault order. On the way in Mites fly
+  // in formation; at skirmish range they break off, hold and trade fire for a few seconds, then dive.
+  battle: {
+    stageR: [204, 214], stageDrift: 3,                   // staging band (pt from center) and sideways drift (pt/s)
+    pulseEvery: 5, pulseFirst: 2.5, minStage: 1.5, maxStage: 9,   // assault orders every pulseEvery s; a squad waits minStage..maxStage s
+    fronts: w => Math.min(6, 2 + Math.floor(w / 4)), frontJitter: 0.22,  // directions a wave comes from, evenly spread
+    miteMult: 2, miteScrapMult: 0.5,                     // twice the Mites at half the scrap each
+    wing: w => Math.min(16, 6 + Math.floor(w / 4)),      // Mites per wing
+    spacing: 7,                                          // pt between formation slots
+    strike: { droppers: 2, mites: 4 },                   // a strike group: Droppers line abreast, Mites on the flanks
+    escort: { bulwark: w => 3 + Math.floor(w / 8), hive: w => 3 + Math.floor(w / 10),   // ring escorts (bulwark/hive from the Mite pool)
+              boss: w => 3 + Math.floor(w / 6), super: w => 6 + Math.floor(w / 5) },    // boss escorts are extra
+    breakR: 178, heavyBreakR: 140,                       // wings break at breakR; escorts leave a rammer at heavyBreakR
+    skirm: { r: [146, 166], time: [3, 6], speed: 0.75 }, // Mites hold in this band, strafing, for time s, then dive
+    hiveSkirm: [1.5, 3]
+  },
+  weapons: {
+    // ranges are measured from each gun's own emplacement on the rim; a gun only sees its side of the planet (above its horizon)
+    // fire rates start low at level 0 and reach full by level rateFullAt (on top of the normal damage growth)
+    mortar:  { dmg: 10, rate: 1.2, rate0: 0.4, rateCurve: 2, rateFullAt: 12, rateGrowth: 0.02, blast: 22, range: 140, rangeAt15: 160, flight: 0.6, costBase: 8 },
+    // drones only engage bots within patrol pt of their station that the station can see (not behind the planet)
+    station: { dmg: 5, rate: 2, drones: 2, droneAt: [5, 14], dronePerLevels: 25, respawn: 4, droneSpeed: 48, lap: 30, patrol: 85, cannonRange: 90, costBase: 10 },
+    railgun: { dmg: 100, every: 3, every0: 4.5, rateFullAt: 12, range: 200, charge: 0.6, width: 8, nearBias: 3, landedBias: 8, unguardedBias: 3, costBase: 12 }
+  },
+  // gun emplacements on the planet: a new one is built at each listed weapon level; all of them spread evenly around the planet
+  mounts: { mortar: [0, 10, 20, 30, 50, 80, 120, 200], railgun: [0, 10, 20, 30, 50, 80, 120] },   // another gun at levels 10, 20, 30, 50, 80, 120, 200 (owner: hit 10 upgrades, get another one)
+  // weapons 4-7 (weapons2.js). Each opens at tree.weaponUnlocks[unlock] lifetime SP, then is bought and levelled in the run;
+  // level 0 = not built (the first purchase builds its first emplacement). Damage scales like the first three (level x prestige).
+  // standIn: true brings back the old flat damage bonus (weaponsBonus) and keeps these locked (for A/B balance measurement).
+  // pref: default target preference (closest | furthest | largest). ranges are from each emplacement, above its horizon.
+  weapons2: {
+    standIn: false,
+    // Balance (measured A/B against the old stand-in, see the report): Mites leaking through is what ends a run, and the mortar
+    // one-shots Mites at any power, so a new gun's worth is how many Mites it removes per second, not its damage. Rates are
+    // therefore low and grow slowly with level; damage only has to keep one-shotting Mites (it scales with level x prestige).
+    // Flak Battery: fast 3-shell airbursts at mid range; picks the target with the most Mites packed around it. Can burst enemy rounds.
+    flak:    { unlock: 0, name: 'Flak', title: 'Flak Battery', job: 'Fast airbursts that shred Mite packs at mid range', pref: 'closest', dmg: 4.5, burst: 3, blast: 9, rate: 0.36, rate0: 0.22, rateFullAt: 10, rateGrowth: 0.006,
+               range: 125, shellSpeed: 300, scatter: 5, clusterR: 16, clusterBonus: 14, hitsShots: true, costBase: 14 },
+    // Tesla Coil: short range; an arc hits the target, then jumps to the nearest bots (chainR pt apart), losing falloff per jump.
+    // Arcs reach landed Droppers. jumps grow by 1 every jumpsPer levels up to jumpsMax.
+    tesla:   { unlock: 1, name: 'Tesla', title: 'Tesla Coil', job: 'Short-range arcs that jump through swarms at the rim', pref: 'closest', dmg: 11, rate: 0.28, rate0: 0.18, rateFullAt: 10, rateGrowth: 0.006,
+               range: 80, jumps: 3, jumpsPer: 25, jumpsMax: 5, chainR: 30, falloff: 0.85, costBase: 16 },
+    // Missile Pod: slow salvos of homing missiles at far targets (out to the arena edge); each explodes in a small blast.
+    missile: { unlock: 2, name: 'Missiles', title: 'Missile Pod', job: 'Slow salvos of homing missiles that hunt far targets', pref: 'furthest', dmg: 30, salvo: 2, salvoPer: 50, salvoMax: 3, every: 10, every0: 12, rateFullAt: 12,
+               blast: 6, range: 260, v0: 45, vmax: 150, accel: 170, turn: 5, life: 4.5, costBase: 18 },
+    // Beam Lance: a continuous beam out to range that turns at most turn rad/s, so it sweeps across the lane between targets
+    // and burns everything along it (ignores armor). dps is shared by the emplacements that have a target.
+    lance:   { unlock: 3, name: 'Lance', title: 'Beam Lance', job: 'A steady beam that sweeps a lane and burns through armor', pref: 'largest', dps: 0.25, range: 175, width: 5, turn: 0.8, tick: 0.2, costBase: 20 }
+  },
+  gunBonus: 0.08,   // each extra gun of a weapon: +8% to its total fire rate (keeps the first run near wave 25, as before) (sim.js gunBonus, weapons2.js)
+  mounts2: { flak: [1, 10, 25, 50, 100, 200], tesla: [1, 10, 25, 50, 100], missile: [1, 10, 25, 50, 100], lance: [1, 10, 25, 50, 100] },   // the same milestones as the first three
+  power: { perLevel: 0.1, doubleEvery: 25, costGrowth: 1.12, costEarly: { until: 10, f0: 0.5 } },   // costEarly: start small (sim.js costEarly)
+  prestige: { minWave: 11, exp: 1.3, div: 4, overrunShare: 0.6 },
+  tree: {
+    tierCost: t => 5 * Math.pow(2, t - 1),          // t = 1..8
+    masteryCost: n => Math.round(150 * Math.pow(1.2, n - 1)),   // was 1000 x 1.25^(n-1); old saves get the difference back (ui.js MIGRATE[2])
+    masteryDmg: 0.25,                                            // per level, that branch's weapon (was 0.1)
+    // node values (sim.js fx(id, key, default)): a missing entry keeps the pre-rebalance value. See TREE_BALANCE.md.
+    fx: {
+      twin:       { dmg: 0.8 },                        // two shells at 80% each (was 100%): Twin was the only pick at its fork
+      shock:      { shove: 10 },                       // knockback 12 -> 10 pt: less stalling at the arena edge (REVIEW #3)
+      longbarrel: { reach: 50, flight: 0.7, dmg: 1.25 },          // was reach +40, same flight time
+      incend:     { t: 3, dps: 0.45, ground: true },   // was 2 s, 30% of the shell, not on landed Droppers
+      ground:     { pierce: true },                    // shells ignore armor (was: landed Droppers only)
+      siege:      { every: 5 },                        // was every 6th shell
+      nova:       { every: 14 },                       // was 20 s
+      fourth:     { n: 4, pd: 70 },                    // point defense reach 45 -> 70 pt
+      lancer:     { dmg: 1.6, pierce: true },          // was same damage as bullets, stopped by armor
+      hangar:     { respawn: 1.5, per: 12, pd: 110 },  // was respawn 2 s, +1 drone per 25 Station levels; now also point defense from 110 pt (the Station's job)
+      squadron:   { n: 8 },                            // was 6
+      gunship:    { n: 2, dmg: 6 },                    // was one drone at 4x
+      cannon:     { every: 0.5, dmg: 6, range: 130 },  // was every 1 s, 5x, range 90
+      escort:     { dmg: 3, tough: true },             // was 2x, drones still died to Mite rams
+      lastrun:    { r: 34, dmg: 12 },                  // was 20 pt, 5x
+      mother:     { n: 14 },                           // was 10
+      ion:        { r: 150, slow: 0.55 },              // was inside 90 pt, 30% slow
+      overcharge: { charge: 0.9, cd: 1, dmg: 3 },      // was 1.5 s charge, x1.2 cooldown, 3x
+      shred:      { armor: 0, t: 6 },                  // was half armor for 5 s
+      wide:       { w: 26, dmg: 1.3 },                 // was 20 pt, same damage
+      sunlance:   { every: 15 },                       // was 30 s
+      orbital:    { every: 2, dmg: 3, r: 30 }          // was every 4 s, 2x, 24 pt
+    },
+    weaponUnlocks: [150, 400, 900, 1800],
+    branches: {
+      mortar: [
+        [{ id: 'heavy', name: 'Heavy Shells', desc: 'Shells 50% bigger, blast 22 to 30 pt' }],
+        [{ id: 'twin', name: 'Twin Tubes', desc: '2 shells per volley, 80% each' }, { id: 'longbarrel', name: 'Long Barrel', desc: 'Reach +50 pt, +25% damage, lands 30% sooner' }],
+        [{ id: 'shock', name: 'Shockwave', desc: 'Blasts shove bots back 10 pt' }],
+        [{ id: 'cluster', name: 'Cluster', desc: 'Shells split into 4 bomblets' }, { id: 'incend', name: 'Incendiary', desc: 'Burning cloud for 3 s, burns landed Droppers' }],
+        [{ id: 'ground', name: 'Bunker Buster', desc: 'Shells ignore armor, hit landed Droppers' }],
+        [{ id: 'triple', name: 'Triple Tubes', desc: '3 shells per volley' }, { id: 'siege', name: 'Siege Shell', desc: 'Every 5th shell is giant, 3x blast' }],
+        [{ id: 'chain', name: 'Chain Detonation', desc: 'Kills explode for 30%' }],
+        [{ id: 'second', name: 'Second Mortar', desc: 'Every volley also fires from the next mortar' }, { id: 'nova', name: 'Nova Shell', desc: 'Every 14 s, clear a 70 pt circle' }]
+      ],
+      station: [
+        [{ id: 'fourth', name: 'Fourth Drone', desc: 'Base drones 2 to 4, shoot rounds from 70 pt' }],
+        [{ id: 'lancer', name: 'Lancer Drones', desc: 'Beams ignore armor, +60% damage' }, { id: 'intercept', name: 'Interceptors', desc: '60% faster, ram Mites and live' }],
+        [{ id: 'hangar', name: 'Fast Hangar', desc: 'Respawn 1.5 s, shoot rounds from 110 pt' }],
+        [{ id: 'squadron', name: 'Squadron', desc: 'Base drones 4 to 8' }, { id: 'gunship', name: 'Gunship', desc: 'Two drones become 6x gunships' }],
+        [{ id: 'cannon', name: 'Station Cannon', desc: 'The station fires a heavy round every 0.5 s' }],
+        [{ id: 'twinst', name: 'Twin Stations', desc: 'A second station circles the other way' }, { id: 'escort', name: 'Escort Wings', desc: 'Drones 3x damage, Mites cannot down them' }],
+        [{ id: 'lastrun', name: 'Last Run', desc: 'Dying drones explode, 34 pt at 12x' }],
+        [{ id: 'mother', name: 'Mothership', desc: 'Base drones 14' }, { id: 'ion', name: 'Ion Net', desc: 'Bots within 150 pt slowed 45%' }]
+      ],
+      railgun: [
+        [{ id: 'pierce', name: 'Pierce', desc: 'Beam passes through 3 bots' }],
+        [{ id: 'twinrail', name: 'Twin Rails', desc: 'Second shot at next strongest' }, { id: 'overcharge', name: 'Overcharge', desc: '0.9 s charge, 3x damage' }],
+        [{ id: 'shred', name: 'Shred', desc: 'Hit bots lose all armor for 6 s' }],
+        [{ id: 'arc', name: 'Arc Rail', desc: 'Lightning jumps to 3 bots' }, { id: 'wide', name: 'Wide Lance', desc: 'Beam width 8 to 26 pt, +30% damage' }],
+        [{ id: 'killshot', name: 'Kill Shot', desc: 'A kill refunds 50% charge' }],
+        [{ id: 'triplerail', name: 'Triple Rails', desc: 'Three shots per volley' }, { id: 'sunlance', name: 'Sunlance', desc: 'Every 15 s, a 360 degree sweep' }],
+        [{ id: 'marked', name: 'Marked', desc: 'Target takes +25% from all weapons' }],
+        [{ id: 'orbital', name: 'Orbital Lance', desc: 'Satellite strike every 2 s, 3x' }, { id: 'antimatter', name: 'Antimatter Slug', desc: 'Beam ends in a 60 pt explosion' }]
+      ]
+    }
+  },
+  // ---- long-term (workstream C, longterm.js + ui_long.js) ----
+  // permanent upgrades bought with SP between runs (the Depot on the skill-tree screen). None adds damage. levels[i] is the value at
+  // level i+1, cost[i] the SP price of level i+1. supply: scrap at the start of every run (on top of a warp's); deploy: seconds of
+  // break between waves (6 without); readout: the next wave's makeup shown in the break; overdrive: extra game speed on the speed
+  // button; briefing: one more perk to choose from (shown only once perks.js reads s.perkChoices and D.perks.runChoices is true)
+  perm: {
+    supply:    { name: 'Supply Cache', desc: 'Start every run with scrap in hand', levels: [30, 80, 200, 500, 1200], cost: [3, 8, 20, 45, 100], fmt: '+{v} scrap at the start of every run' },
+    deploy:    { name: 'Quick Deploy', desc: 'Shorter breaks in the opening waves', levels: [5, 4], until: 25, cost: [12, 35], fmt: '{v} s breaks through wave 25 (from 6)' },  // early waves only, so the long-term pace stays put
+    readout:   { name: 'Tactical Readout', desc: 'See what the next wave brings during the break', levels: [1], cost: [4], fmt: 'Next wave shown in the break' },
+    overdrive: { name: 'Overdrive', desc: 'A 3x setting on the speed button', levels: [3], cost: [40], fmt: '{v}x game speed unlocked' },
+    briefing:  { name: 'Wider Briefing', desc: 'One more perk to choose from', levels: [1], cost: [25], needs: 'perks', fmt: '+{v} perk choice' }
+  },
+  // achievements: checked from sim events and run results (longterm.js). sp is paid when the run ends (never into the run that earned
+  // it); title: a cosmetic title to show on the skill-tree screen. when: wave (clear wave n), dn / kills (lifetime totals),
+  // perfectRun (perfect waves in a row in one run), fullAt (clear wave n with every zone full), shieldRun (waves in a row without a
+  // shield break), lastZone (clear a wave with one zone standing), prestige (prestige by choice), runs, tier8, tree (all 24 tiers),
+  // mastery, perm (permanent upgrade levels), allBuilt (all 7 weapons in one run), level (one weapon level), drones, warp
+  achievements: [
+    { id: 'w10', name: 'Holding the Line', desc: 'Clear wave 10', sp: 1, when: { wave: 10 } },
+    { id: 'w25', name: 'Veteran', desc: 'Clear wave 25', sp: 2, when: { wave: 25 } },
+    { id: 'w50', name: 'Siege Breaker', desc: 'Clear wave 50', sp: 3, when: { wave: 50 } },
+    { id: 'w75', name: 'Fortress World', desc: 'Clear wave 75', sp: 4, when: { wave: 75 } },
+    { id: 'w100', name: 'Centurion', desc: 'Clear wave 100', sp: 5, title: 'Centurion', when: { wave: 100 } },
+    { id: 'w150', name: 'Unbroken', desc: 'Clear wave 150', sp: 8, title: 'Unbroken', when: { wave: 150 } },
+    { id: 'dn1', name: 'Giant Slayer', desc: 'Destroy a Dreadnought', sp: 1, when: { dn: 1 } },
+    { id: 'dn10', name: 'Dreadnought Breaker', desc: 'Destroy 10 Dreadnoughts', sp: 3, when: { dn: 10 } },
+    { id: 'dn50', name: 'Fleet Killer', desc: 'Destroy 50 Dreadnoughts', sp: 5, title: 'Fleet Killer', when: { dn: 50 } },
+    { id: 'k10k', name: 'Ten Thousand', desc: 'Destroy 10,000 enemies', sp: 2, when: { kills: 10000 } },
+    { id: 'k100k', name: 'Hundred Thousand', desc: 'Destroy 100,000 enemies', sp: 4, when: { kills: 100000 } },
+    { id: 'perf10', name: 'Spotless', desc: '10 perfect waves in a row in one run', sp: 2, when: { perfectRun: 10 } },
+    { id: 'full20', name: 'Untouched', desc: 'Clear wave 20 with every zone at full health', sp: 2, when: { fullAt: 20 } },
+    { id: 'shield25', name: 'Iron Dome', desc: 'Clear 25 waves in a row without the shield breaking', sp: 2, when: { shieldRun: 25 } },
+    { id: 'last', name: 'By a Thread', desc: 'Clear a wave with one zone left standing', sp: 2, title: 'Last Stand', when: { lastZone: true } },
+    { id: 'pres', name: 'Strategic Withdrawal', desc: 'Prestige by choice', sp: 1, when: { prestige: true } },
+    { id: 'runs10', name: 'Old Hand', desc: 'Finish 10 runs', sp: 2, when: { runs: 10 } },
+    { id: 'cap', name: 'Capstone', desc: 'Own a tier 8 node', sp: 3, when: { tier8: true } },
+    { id: 'tree', name: 'Full Arsenal', desc: 'Complete all three branches of the tree', sp: 5, title: 'Grand Admiral', when: { tree: true } },
+    { id: 'mast', name: 'Master Gunner', desc: 'Buy a Mastery level', sp: 2, when: { mastery: 1 } },
+    { id: 'perm', name: 'Quartermaster', desc: 'Buy a permanent upgrade', sp: 1, when: { perm: 1 } },
+    { id: 'seven', name: 'Seven Guns', desc: 'Build all seven weapons in one run', sp: 3, when: { allBuilt: true } },
+    { id: 'lv100', name: 'Overclocked', desc: 'Take a weapon to level 100', sp: 2, when: { level: 100 } },
+    { id: 'drones12', name: 'Drone Swarm', desc: 'Have 12 drones in the air', sp: 2, when: { drones: 12 } },
+    { id: 'warp', name: 'Warp Jump', desc: 'Start a run with a warp', sp: 1, when: { warp: true } }
+  ],
+  // warp start (#1): a run may begin at share x best wave (only offered from minStart). Scrap there is modelled as every bot of the
+  // skipped waves killed plus perfect clear bonuses, x scrapShare, spent cheapest-first. SP counts only waves fought after the warp.
+  warp: { share: 0.5, minStart: 5, scrapShare: 0.83 },  // 0.83: what the real sim earns by wave 30-60 (measured 0.83-0.84 of the full-kill model)
+  // idle (#7), the owner's rule: away (tab hidden or app backgrounded) the wave in progress plays out with no buying, then play stops.
+  // maxSim: most sim seconds resolved on return (a wave still going after that carries on live); dt: step used for it
+  idle: { maxSim: 900, dt: 1 / 30, minAway: 2 },
+  // ---- enemies and defense (#8, #12): enemies2.js. on = master switch; each feature has its own switch (A/B measurement) ----
+  // The new types join D.bots at sim init.
+  enemies2: {
+    on: true, types: true, elites: true, mods: true, phases: true, defense: true, knock: true,
+    bots: {
+      // Gunship (wave 30): comes in with its gunline, then HOLDS at range (holdR pt from center), strafing sideways and shelling the
+      // guns it can see. It never rams, so it has to be hunted down. strafe: sideways pt/s, flip: s between direction changes.
+      gunship:  { name: 'Gunship', hp: 110, armor: 2, scrap: 24, speed: 13, size: 13, knock: 0.6, first: 30, holdR: [146, 162], strafe: 7, flip: [3, 6], swap: { dropper: 6 },
+                  count: w => w < 30 ? 0 : 1 + Math.floor((soft(w) - 30) / 8),
+                  gun: { type: 'bolt', range: 120, every: 3, dmg: 4, speed: 95, hp: 4 } },
+      // Aegis (wave 50): an armored rammer whose field covers the bots around it: within coverR pt they take `cover` less damage
+      // (not the Aegis itself, and a mortar still one-shots a Mite under it)
+      aegis:    { name: 'Aegis', hp: 220, armor: 6, scrap: 30, speed: 8.5, size: 13, leak: 30, knock: 0.3, first: 50, coverR: 30, cover: 0.4, swap: { bulwark: 1 },
+                  count: w => w < 50 ? 0 : 1 + Math.floor((soft(w) - 40) / 12) },
+      // Jammer (wave 75): holds at range; every jamEvery s it locks onto the nearest gun it can see (jamRange from that gun) and after
+      // jamCharge s an EMP knocks that gun offline for jamDown s, through the shield, and drains jamShield (x wave growth) from the shield.
+      jammer:   { name: 'Jammer', hp: 130, armor: 1, scrap: 22, speed: 15, size: 10, knock: 1, first: 75, holdR: [158, 172], strafe: 10, flip: [3, 5], swap: { dropper: 4 },
+                  jamEvery: 7, jamCharge: 1.4, jamRange: 125, jamDown: [3, 4.5], jamShield: 5,
+                  count: w => w < 75 ? 0 : 1 + Math.floor((soft(w) - 52.5) / 8) },
+      // Splitter (wave 100): a heavy rammer; destroyed, it bursts into `split` Splinters with splitHp of its max HP each (rams do not split)
+      splitter: { name: 'Splitter', hp: 480, armor: 6, scrap: 36, speed: 9, size: 18, leak: 50, knock: 0.3, first: 100, split: 3, splitHp: 0.15, swap: { bulwark: 2 },
+                  count: w => w < 100 ? 0 : 1 + Math.floor((soft(w) - 65) / 8) },
+      splinter: { name: 'Splinter', hp: 60, armor: 0, scrap: 3, speed: 24, size: 7, leak: 10, knock: 1.5, first: 999, count: () => 0 }
+    },
+    // switches above; settings below. elites: from wave `from` any regular non-Mite enemy may spawn elite (chance + perWave per wave past from, at most max):
+    // hp and armor x, scrap x on the kill, a little bigger, its gun fires rof x faster. Marked with a gold halo.
+    swapKeep: 0.35,
+    elite: { from: 22, chance: 0.04, perWave: 0.0015, max: 0.08, hp: 2.2, armor: 1.5, scrap: 3.5, size: 1.15, rof: 1.3 },
+    // wave modifiers: from wave `from`, a wave (not a Dreadnought wave) gets one at random with this chance; shown at wave start.
+    // hp/speed x every enemy, armorX x the armor of armored enemies, mites x the Mite count, rof x enemy fire rate,
+    // elite x the elite chance, scrap x every kill in that wave. The chance grows from 0 at wave from-1 to full over ramp waves.
+    mod: { from: 15, chance: 0.3, ramp: 15, list: [
+      { id: 'armored', name: 'Armored', desc: 'Enemies other than Mites have 20% more HP, armored ones 50% more armor', hp: 1.2, armorX: 1.5, scrap: 1.3 },
+      { id: 'swift', name: 'Swift', desc: 'Enemies fly 20% faster', speed: 1.2, scrap: 1.2 },
+      { id: 'swarm', name: 'Swarm', desc: '40% more Mites', mites: 1.4 },
+      { id: 'barrage', name: 'Barrage', desc: 'Enemy guns fire 50% faster', rof: 1.5, scrap: 1.2 },
+      { id: 'vanguard', name: 'Vanguard', desc: 'Three times as many elites', elite: 3, minWave: 20, scrap: 1.1 } ] },
+    // boss phases at HP share `at`: speed x, rof x (gun fire rate), mites (a pack called in once), bomb / launch x (Dreadnought bomb and
+    // launch rate), salvo (bombs dropped at once across neighbouring zones)
+    phase: {
+      from: { boss: 8, super: 30 },   // first wave whose Warden / Dreadnought has phases
+      boss:  [{ at: 0.5, name: 'Overdrive', rof: 1.4 }, { at: 0.25, name: 'Brood Call', mites: 3 }],
+      super: [{ at: 0.6, name: 'Broadside', launch: 1.3 }, { at: 0.3, name: 'Rage', salvo: 2 }] },
+    // Defense (#12), bought with scrap in the run from wave `from`: each level +shield of the shield's max, and at every wave clear each
+    // zone still standing is repaired by repair x level HP (at most repairCap per wave), up to level max. cost = costBase x costGrowth^level
+    def: { from: 6, max: 8, costBase: 40, costGrowth: 1.55, shield: 0.05, repair: 1, repairCap: 4 },
+    // shield down: heavy rounds knock the guns they hit offline for `down` s (other rounds keep D.shield.down)
+    knockout: { heavy: ['slug', 'torpedo', 'bomb', 'bolt'], down: [2, 3.2] }
+  },
+  // ---- in-run decisions (#3): strike.js, perks.js, ui_inrun.js. on: false turns a feature off entirely (A/B measurement) ----
+  // Orbital Strike: press Strike, then tap a spot. After delay s a strike lands there: dmg x the wave's HP growth (hpm) to every
+  // enemy within r pt (landed Droppers too; enemy rounds in the blast are shot down). One charge, back every cd s; cd0: wait at
+  // the start of a run. maxR: farthest point from the planet center it can be aimed at (the staging band is in reach).
+  strike: { on: true, dmg: 240, r: 34, delay: 0.9, cd: 45, cd0: 15, maxR: 216 },
+  // focus fire: tap an enemy to mark it; every gun that can reach it prefers it while it lives
+  focus: { on: true },
+  // botInfo: the "what it does" line of the enemy card (types without a line show none)
+  botInfo: { mite: 'Swarms in packs, strafes with needles, then rams a zone', dropper: 'Lands on the planet and drills a zone; drones and Bunker Buster dig it out',
+    bulwark: 'Armored rammer: hits a zone for 40 and fires heavy slugs', hive: 'Holds at range and launches Mite packs', boss: 'Lance beams from range, then rams for 100',
+    super: 'Holds at range, bombs the planet, fires torpedoes and launches Mites' },
+  // perks: every `every` waves cleared, pick 1 of `choices` for the rest of the run (no pause, no auto-pick). A perk can come back in a
+  // later offer up to max stacks; stacks add. need: only offered when strike / focus is on, or weapons 4-7 are unlocked (w2).
+  // Effect keys (per stack): dmg { source: +share }, rate { mortar | railgun: +share }, drones (+n), respawn (share sooner), droneRate,
+  // shieldMax, shieldRegen, repair (HP per living zone per wave cleared), scrap (kill scrap), strikeCd (share off), strikeDmg, strikeR,
+  // charges (+n), reboot (knocked-out guns recover x(1 + n) as fast), slow (enemy speed share off), big (Bulwark/Hive/boss damage taken), paint (focused target)
+  perks: { on: true, every: 5, choices: 3, runChoices: true, list: [
+    { id: 'he', name: 'HE Shells', desc: 'Mortar damage +30%', max: 3, dmg: { mortar: 0.3, chain: 0.3, burn: 0.3 } },
+    { id: 'loader', name: 'Autoloader', desc: 'Mortar fires 15% faster', max: 3, rate: { mortar: 0.15 } },
+    { id: 'slugs', name: 'Tungsten Slugs', desc: 'Railgun damage +35%', max: 3, dmg: { railgun: 0.35 } },
+    { id: 'caps', name: 'Capacitor Bank', desc: 'Railgun recharges 20% faster', max: 3, rate: { railgun: 0.2 } },
+    { id: 'ammo', name: 'Drone Ammo', desc: 'Station damage +40%', max: 3, dmg: { station: 0.4 } },
+    { id: 'wing', name: 'Wingmen', desc: '+2 drones', max: 3, drones: 2 },
+    { id: 'hangar', name: 'Hot Hangar', desc: 'Drones relaunch 35% sooner and fire 25% faster', max: 2, respawn: 0.35, droneRate: 0.25 },
+    { id: 'shcap', name: 'Shield Capacitors', desc: 'Shield strength +25%', max: 3, shieldMax: 0.25 },
+    { id: 'regen', name: 'Shield Regenerator', desc: 'Shield recharges 60% faster', max: 3, shieldRegen: 0.6 },
+    { id: 'repair', name: 'Field Repair', desc: 'Each wave cleared repairs up to 5 HP on every zone still standing', max: 3, repair: 5 },
+    { id: 'salvage', name: 'Salvage Crews', desc: '+15% scrap from kills', max: 3, scrap: 0.15 },
+    { id: 'uplink', name: 'Orbital Uplink', desc: 'Strike recharges 25% faster', max: 2, strikeCd: 0.25, need: 'strike' },
+    { id: 'payload', name: 'Heavy Payload', desc: 'Strike damage +50%, blast 15% wider', max: 3, strikeDmg: 0.5, strikeR: 0.15, need: 'strike' },
+    { id: 'twin', name: 'Twin Strike', desc: 'Strike holds a second charge', max: 1, charges: 1, need: 'strike' },
+    { id: 'reboot', name: 'Rapid Reboot', desc: 'Guns knocked offline come back twice as fast', max: 1, reboot: 1 },
+    { id: 'drag', name: 'Ion Drag', desc: 'Every enemy flies 8% slower', max: 2, slow: 0.08 },
+    { id: 'slayer', name: 'Giant Slayer', desc: 'Bulwarks, Hives and bosses take 30% more damage', max: 3, big: 0.3 },
+    { id: 'battery', name: 'Secondary Batteries', desc: 'Flak, Tesla, Missile and Lance damage +30%', max: 3, dmg: { flak: 0.3, tesla: 0.3, missile: 0.3, lance: 0.3 }, need: 'w2' },
+    { id: 'painter', name: 'Target Painter', desc: 'The enemy you focus takes 50% more damage', max: 2, paint: 0.5, need: 'focus' }
+  ] },
+  // ---- Command Core (command.js, ui_armory.js, ui_tutorial.js): the planet's command level, kept in meta.cmd across runs ----
+  // It gates what exists. A level is earned by clearing its wave (`wave`: the best wave cleared in any run counts), so the goal is
+  // always the next wave to beat and it never competes with scrap. Each level `adds` one or two things (weapons, systems, enemy
+  // types in `foes`). cap: highest level a weapon can be upgraded to from this Command level on (later entries override; no entry
+  // = no cap). mounts: most emplacements a weapon may have. fronts: most directions a wave comes from, each aimed at one of the
+  // planet's guns (no entry = the battle's own rule). on: false switches the whole thing off (everything unlocked, the old game).
+  // Levels 12-15 (weapons 4-7) also need lifetime SP (`sp`): the same 150 / 400 / 900 / 1,800 SP the old weapon slots asked
+  // for, so the long-term pace does not speed up (waves come far faster than SP once the tree is bought).
+  // Station and Railgun are built once (their first purchase); every later run starts with them built (meta.cmd.built).
+  // early: spawn window (s) of waves 1-3 for a commander below Command Core earlyBelow (shorter, quicker first wins).
+  command: {
+    on: true, name: 'Command Core',
+    early: [16, 20, 24], earlyBelow: 4,   // the short first waves are for Command Core levels 1-3 only
+    levels: [
+      { lv: 1, wave: 0, adds: ['mortar'], foes: ['mite'], cap: { mortar: 10 }, mounts: { mortar: 99, railgun: 99 }, fronts: 1 },   // guns come from level milestones now, not from Command levels
+      { lv: 2, wave: 3, adds: ['station'], foes: ['dropper'], cap: { mortar: 15, station: 10 }, fronts: 2 },
+      { lv: 3, wave: 5, adds: ['strike'], cap: { mortar: 20, station: 15 } },
+      { lv: 4, wave: 7, adds: ['railgun'], foes: ['bulwark'], cap: { mortar: 25, station: 20, railgun: 10 }, fronts: 3 },
+      { lv: 5, wave: 9, adds: ['pref', 'focus'], cap: { mortar: 30, station: 25, railgun: 15 }, fronts: 0 },
+      { lv: 6, wave: 10, adds: ['perks'], foes: ['hive'], cap: { mortar: 35, station: 30, railgun: 20 } },
+      { lv: 7, wave: 11, adds: ['tree'], cap: { mortar: 40, station: 35, railgun: 25 } },
+      { lv: 8, wave: 14, adds: ['defense', 'stats'], cap: { mortar: 50, station: 45, railgun: 35 } },
+      { lv: 9, wave: 18, adds: ['readout'], cap: { mortar: 60, station: 55, railgun: 45 } },
+      { lv: 10, wave: 22, adds: ['depot', 'awards'], cap: { mortar: 80, station: 75, railgun: 65 } },
+      { lv: 11, wave: 28, adds: ['warp'], cap: { mortar: 1e9, station: 1e9, railgun: 1e9 } },
+      { lv: 12, wave: 30, sp: 150, adds: ['flak'] },
+      { lv: 13, wave: 30, sp: 400, adds: ['tesla'] },
+      { lv: 14, wave: 30, sp: 900, adds: ['missile'] },
+      { lv: 15, wave: 30, sp: 1800, adds: ['lance'] }
+    ],
+    // reveal card text for each unlock (name, what it is, what to do). Short lines, the guide's voice.
+    info: {
+      mortar:  { name: 'Mortar', what: 'Lobs shells that wipe out Mites in one hit.', do: 'It fires on its own. Upgrade it with scrap.' },
+      station: { name: 'Drone Station', what: 'Drones that hunt Droppers, even after they land.', do: 'Tap its + button below to build it.' },
+      strike:  { name: 'Orbital Strike', what: 'A heavy blast from orbit, once every 45 s.', do: 'Press Strike, then tap a spot.' },
+      railgun: { name: 'Railgun', what: 'A long-range beam that punches through armor.', do: 'Tap its + button below to build it.' },
+      pref:    { name: 'Target Orders', what: 'Each gun can shoot the closest, furthest or largest enemy first.', do: 'Tap the i dot on a gun, then pick its target.' },
+      focus:   { name: 'Focus Fire', what: 'Every gun in reach shoots the enemy you mark first.', do: 'Tap an enemy to mark it.' },
+      perks:   { name: 'Perks', what: 'Every 5th wave cleared, pick 1 of 3 boosts for this run.', do: 'Pick one now. The battle keeps going.' },
+      tree:    { name: 'Skill Tree', what: 'Skill points from each run buy lasting power.', do: 'Prestige or fall, then spend SP in Research.' },
+      defense: { name: 'Defense', what: 'More shield, and repairs after every wave.', do: 'Tap it below to upgrade it.' },
+      stats:   { name: 'Battle Stats', what: 'Damage by gun, threats and run history.', do: 'Tap the chart button to open it.' },
+      readout: { name: 'Tactical Readout', what: 'The next wave shown during the break.', do: 'Watch for it after each clear.' },
+      depot:   { name: 'Depot', what: 'Permanent upgrades bought with SP.', do: 'Find it under Research.' },
+      awards:  { name: 'Awards', what: 'Goals that pay SP when the run ends.', do: 'See them under Research.' },
+      warp:    { name: 'Warp Start', what: 'Start a run at half your best wave.', do: 'Pick it on the launch screen.' },
+      flak:    { name: 'Flak Battery', what: 'Fast airbursts that shred Mite packs.', do: 'Tap its + button below to build it.' },
+      tesla:   { name: 'Tesla Coil', what: 'Arcs that jump through swarms at the rim.', do: 'Tap its + button below to build it.' },
+      missile: { name: 'Missile Pod', what: 'Homing salvos that hunt far targets.', do: 'Tap its + button below to build it.' },
+      lance:   { name: 'Beam Lance', what: 'A sweeping beam that burns through armor.', do: 'Tap its + button below to build it.' },
+      dropper: { name: 'Droppers', what: 'They land and drill a district.', do: 'Drones dig them out.', foe: true },
+      bulwark: { name: 'Bulwarks', what: 'Armored rammers that hit for 40.', do: 'The Railgun pierces armor.', foe: true },
+      hive:    { name: 'Hives', what: 'Carriers that hold back and launch Mites.', do: 'Strike them or let the Railgun reach.', foe: true }
+    }
+  }
+};
+if (typeof module !== 'undefined') module.exports = D; else root.SD_DATA = D;
+})(this);

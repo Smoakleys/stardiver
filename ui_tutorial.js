@@ -1,0 +1,602 @@
+/* Stardiver: Planet Defense — the first-session tutorial and the Command Core reveal cards (owner: "add a great tutorial",
+   "I want us to ease into everything"). Rewritten Dec 13 in a quick mobile-game voice (owner: "the wording ... very ai", "in the
+   clash of clans way, with maybe a character popping up"): Lt. Vega, your second-in-command, pops up with a portrait and a
+   speech bubble, the line types on, a tap moves on, and one thing at a time lights up. Short lines, said out loud.
+   - Main steps, one thing at a time, each with a pulsing ring on exactly what to look at or tap: the planet, the shield,
+     begin wave 1, watch the Mortar, spend scrap on the first upgrade, the Command Core goal.
+   - Before wave 1 nothing is attacking, so the break before it waits for the BEGIN tap (sim.js s.hold, honoured only while
+     s.wave is 0). Once a wave runs, nothing here stops the game clock: every card is a small panel, never a modal, never
+     a pause (the owner: "no pause buttons ever").
+   - Every Command Core level-up: a reveal card that says what opened and what to do with it, then one coach mark per
+     new thing the first time it appears (build it, fire the strike once, pick a perk, change a target chip, mark an enemy,
+     spend SP in the tree after the run ends). Things that live on the skill-tree screen show there.
+   - Skip ends the coach marks for good (reveal cards still say what opened, without rings). Everything shown is saved in
+     meta.tut, so nothing repeats after a reload. Settings has Replay tutorial.
+   Hooks: ui.js tick calls SDTutorial.handle(evs, s, meta) every frame; ui.js asks SDTutorial.busy() to hold its small
+   hints back; the settings card adds SDTutorial.settingsRow(). */
+(function () {
+  'use strict';
+  var D = window.SD_DATA, Sim = window.SDSim;
+  if (!D || !Sim || !Sim.CMD || !document.getElementById('game')) return;
+  var CMD = Sim.CMD;
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function setHtml(e, h) { if (e._h !== h) { e._h = h; e.innerHTML = h; } }
+  function setCls(e, c, on) { on = !!on; if (e['_c_' + c] !== on) { e['_c_' + c] = on; e.classList.toggle(c, on); } }
+  function U() { return window.SDUI || null; }
+  function save() { var u = U(); if (u && u.save) try { u.save(); } catch (e) { /* ignore */ } }
+  function visible(e) { return !!(e && !e.classList.contains('hidden') && e.style.display !== 'none' && (!e.closest || !e.closest('.hidden'))); }
+
+  /* ---------- the lines (short, one idea each) ---------- */
+  // tap: a tap on the card (or anywhere on the battlefield) moves on; btn: a real button; neither: the action itself moves on
+  var WHO = 'LT. VEGA';
+  var MAIN = [
+    { id: 'hello', pre: true, line: 'Commander, you\'re back! Good timing. We\'re about to be attacked!', tap: true },
+    { id: 'planet', pre: true, line: 'This is home. We can\'t let them break it.', tap: true },
+    { id: 'shield', pre: true, line: 'See that green ring? That\'s our shield. It takes the hits for us.', tap: true },
+    { id: 'mortar', pre: true, line: 'Quick! Let\'s get our defenses set up. Meet your Mortar!', tap: true },
+    { id: 'start', pre: true, line: 'Here they come! Hit it when you\'re ready.', btn: 'START WAVE 1' },
+    { id: 'scrap', line: 'Nice shot! Every kill drops scrap.', tap: true },
+    { id: 'upgrade', line: 'Let\'s spend it! Tap Upgrades.', open: 'Tap the gold button. Watch it hit harder!' },
+    { id: 'goal', line: 'Way stronger! Win waves to level up Command. Every level unlocks something new.', tap: true }
+  ];
+  var START_I = 0, FIRST_LIVE = 0;
+  MAIN.forEach(function (m, i) { if (m.id === 'start') START_I = i; if (m.pre) FIRST_LIVE = i + 1; });
+  // coach marks after a reveal: where they show (run or tree screen) and the one thing to do
+  var COACH = {
+    station: { act: 'build' }, railgun: { act: 'build' }, flak: { act: 'build' }, tesla: { act: 'build' }, missile: { act: 'build' }, lance: { act: 'build' },
+    defense: { act: 'defense' },
+    strike: { act: 'strike' },
+    pref: { act: 'pref' },
+    focus: { act: 'focus' },
+    perks: { act: 'perk' },
+    tree: { act: 'info', line: 'You can Prestige now! End the run for skill points. Or fight till you fall and keep 60%.' },
+    treeuse: { act: 'treeuse', where: 'tree', line: 'Spend those skill points, then launch the next run!' },
+    stats: { act: 'stats' },
+    readout: { act: 'info' },
+    depot: { act: 'info', where: 'tree' }, awards: { act: 'info', where: 'tree' }, warp: { act: 'info', where: 'tree' },
+    // not a Command Core unlock: the first time the Mortar nears level 10, how you get more of a defense (owner's ask)
+    guns: { act: 'guns' }
+  };
+  var GUNS_FROM = 5, GUNS_AT = (D.mounts && D.mounts.mortar && D.mounts.mortar[1]) || 10;
+  function gunsLine() {
+    var A = window.SDRail, open = A && A.tab === 'up', b = Math.round(100 * (D.gunBonus || 0));
+    return open ? 'Fill the gold bar and you get another Mortar' + (b ? ', ' + b + '% faster' : '') + '. Every defense works like this!'
+      : 'Want a second Mortar? Get it to level ' + GUNS_AT + '! Tap Upgrades.';
+  }
+  // what Vega says for each unlock (the Command data keeps the plain descriptions for the panels)
+  var SAY = {
+    station: 'Drone Station is ready! Tap + to build it. Drones dig out Droppers.',
+    railgun: 'Railgun online! Tap + to build it. It punches through armor.',
+    flak: 'Flak Battery unlocked! Tap + to build it. It shreds swarms.',
+    tesla: 'Tesla Coil unlocked! Tap + to build it. Zap, zap, zap.',
+    missile: 'Missile Pods unlocked! Tap + to build them. They hunt far targets.',
+    lance: 'Beam Lance unlocked! Tap + to build it. It melts armor.',
+    defense: 'Let\'s toughen up the shield. Tap Defense.',
+    strike: 'Orbital Strike is ready! Tap Strike.',
+    strikeArmed: 'Now tap right on top of them!',
+    pref: 'Tell your guns who to shoot first. Tap the i, then pick.',
+    focus: 'Got a big one? Tap it and every gun hits it first.',
+    perks: 'Bonus time! Pick one. The fight keeps going.',
+    stats: 'Want the numbers? Tap the chart.',
+    readout: 'Between waves I\'ll show you what\'s coming next.',
+    depot: 'The Depot\'s open! Spend skill points on upgrades that stick.',
+    awards: 'Awards are up! Hit goals, earn bonus skill points.',
+    warp: 'Warp Start unlocked! Jump in at half your best wave.'
+  };
+
+  /* ---------- styles + elements ----------
+     The look is the game's own warm graphite and gold. One spotlight: a soft veil around a cutout shaped like the thing to look
+     at (circle on the battlefield, the element's own rounded corners in the panels), a thin gold edge with a ripple, and an arrow
+     only when something should be tapped. Positions are eased per frame in JS (never CSS linear transitions), so the light
+     glides from one thing to the next. pointer-events stay off: taps and the battle are never blocked. */
+  var GOLD = '#ffc65a';
+  var css = [
+    '#sdTut{position:absolute;z-index:29;left:12px;top:0;width:min(352px,calc(100vw - 24px));box-sizing:border-box;padding:10px 12px 8px 10px;border-radius:18px;',
+    'background:linear-gradient(180deg,rgba(48,45,41,.97),rgba(30,27,23,.97));border:1px solid rgba(255,198,90,.34);',
+    'box-shadow:0 14px 34px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,240,200,.08);color:#fff0c8;font-size:13px;line-height:1.42;pointer-events:auto;',
+    'transition:opacity .17s cubic-bezier(.4,0,.2,1),filter .17s;will-change:left,top,opacity}',
+    '#sdTut.in{animation:sdTutIn .34s cubic-bezier(.2,.9,.25,1)}@keyframes sdTutIn{0%{opacity:0;transform:translateY(8px) scale(.97)}60%{opacity:1}100%{opacity:1;transform:none}}',
+    '#sdTut.out{opacity:0;filter:blur(1px);pointer-events:none}',
+    '#sdTut::before{content:"";position:absolute;left:var(--nx,50%);width:12px;height:12px;margin-left:-6px;transform:rotate(45deg);display:none;',
+    'background:rgba(30,27,23,.97);border:1px solid rgba(255,198,90,.34)}',
+    '#sdTut.nDown::before{display:block;bottom:-7px;border-left:0;border-top:0}',
+    '#sdTut.nUp::before{display:block;top:-7px;background:rgba(48,45,41,.97);border-right:0;border-bottom:0}',
+    '#sdTut .vg{display:flex;gap:11px;align-items:flex-start}',
+    '#sdTut .pt{flex:0 0 56px;width:56px;height:56px;border-radius:50%;overflow:hidden;background:#24201b;box-shadow:0 0 0 2px rgba(255,198,90,.6),0 6px 14px rgba(0,0,0,.5)}',
+    '#sdTut .pt svg{display:block;width:56px;height:56px}',
+    '#sdTut.pop .pt{animation:sdPop .48s cubic-bezier(.3,1.55,.5,1)}@keyframes sdPop{0%{transform:scale(.35) rotate(-14deg);opacity:0}55%{opacity:1}100%{transform:none;opacity:1}}',
+    '#sdTut .pt .mo{transform-box:fill-box;transform-origin:center}#sdTut.talk .pt .mo{animation:sdTalk .17s steps(2,jump-none) infinite}',
+    '@keyframes sdTalk{0%{transform:scaleY(.35)}100%{transform:scaleY(1.6)}}',
+    '#sdTut .bd{flex:1;min-width:0}',
+    '#sdTut .who{font-size:10.5px;font-weight:800;letter-spacing:.18em;color:' + GOLD + ';margin:2px 0 3px}#sdTut .who i{font-style:normal;color:#a39a8a;font-weight:600}',
+    '#sdTut .tx{color:#fff8e6;font-size:15px;font-weight:600;line-height:1.34}#sdTut .tx .un{visibility:hidden}',
+    '#sdTut .rv{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 1px}',
+    '#sdTut .rv span{font-size:10.5px;font-weight:700;letter-spacing:.12em;padding:3px 7px;border-radius:7px;color:#1c1712;background:' + GOLD + '}',
+    '#sdTut .tap{font-size:10.5px;font-weight:800;letter-spacing:.2em;color:' + GOLD + ';padding:6px 2px 4px;animation:sdBlink 1.3s ease-in-out infinite}',
+    '@keyframes sdBlink{0%,100%{opacity:.45}50%{opacity:1}}#sdTut.typing .tap{visibility:hidden}',
+    '#sdTut .tb{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}',
+    '#sdTut .tb button.go{min-height:40px;padding:0 16px;font-size:12px;font-weight:700;letter-spacing:.16em;border-radius:11px;border:1px solid ' + GOLD + ';',
+    'background:linear-gradient(180deg,rgba(255,198,90,.32),rgba(255,198,90,.1));color:#fff0c8;box-shadow:0 0 14px rgba(255,198,90,.18)}',
+    '#sdTut .tb .sk{min-height:36px;padding:0 4px;border:0;background:transparent;color:#a39a8a;font-size:11px;letter-spacing:.06em;text-decoration:underline;text-underline-offset:3px}',
+    '#sdTut .tb .sp{flex:1}',
+    // the spotlight: the cutout's edge is the gold line; the veil is its box-shadow (set per frame, it relaxes after a few seconds)
+    '#sdRing{position:absolute;z-index:27;left:0;top:0;pointer-events:none;box-sizing:border-box;border:1.5px solid ' + GOLD + ';border-radius:50%;will-change:transform,opacity}',
+    '#sdRing.incard{z-index:30}',
+    '#sdRing::before{content:"";position:absolute;inset:-1.5px;border-radius:inherit;animation:sdRip 1.6s cubic-bezier(.2,.7,.3,1) infinite}',
+    '@keyframes sdRip{0%{box-shadow:0 0 0 0 rgba(255,198,90,.55)}70%,100%{box-shadow:0 0 0 13px rgba(255,198,90,0)}}',
+    '#sdArrow{position:absolute;z-index:30;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;will-change:transform,opacity}',
+    '#sdArrow svg{display:block;width:34px;height:34px;overflow:visible;animation:sdBob 1.1s ease-in-out infinite;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}',
+    '@keyframes sdBob{0%,100%{transform:translateY(2px)}50%{transform:translateY(-5px)}}',
+    '.sdh-calm #sdRing::before,.sdh-calm #sdArrow svg,.sdh-calm #sdTut.in,.sdh-calm #sdTut .pt,.sdh-calm #sdTut .mo,.sdh-calm #sdTut .tap{animation:none !important}'
+  ].join('\n');
+  // Lt. Vega: flat portrait in the game's graphite and gold (mouth flaps while a line types on)
+  var FACE = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#24201b"/><circle cx="32" cy="22" r="26" fill="rgba(255,198,90,.10)"/>' +
+    '<path d="M5 66C7 52 18 47 32 47S57 52 59 66Z" fill="#3b3732"/><path d="M23 48.5L32 57l9-8.5" fill="none" stroke="' + GOLD + '" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<circle cx="14" cy="56" r="1.6" fill="' + GOLD + '"/><circle cx="50" cy="56" r="1.6" fill="' + GOLD + '"/><path d="M27 40h10v9H27z" fill="#c28563"/>' +
+    '<ellipse cx="32" cy="31" rx="10.6" ry="12.6" fill="#e2a780"/><path d="M21 30C19.5 18 26 12.5 33 12.5S45.5 18.5 44 29c-2.5-6-8-8.6-14-7.6-4.2.8-7.2 3.8-9 8.6Z" fill="#2a1c15"/>' +
+    '<path d="M25.6 27.6l4.4-.7M34 26.9l4.4.7" stroke="#2a1c15" stroke-width="1.5" stroke-linecap="round"/>' +
+    '<ellipse cx="28" cy="31.2" rx="1.3" ry="1.7" fill="#1b1410"/><ellipse cx="36" cy="31.2" rx="1.3" ry="1.7" fill="#1b1410"/>' +
+    '<path d="M31.4 33.5l-.9 2.3h2" fill="none" stroke="#b97a5b" stroke-width="1" stroke-linecap="round"/>' +
+    '<ellipse class="mo" cx="32" cy="38.8" rx="2.7" ry="1.1" fill="#7a3b33"/>' +
+    '<path d="M20.3 30C20.3 15.5 43.7 15.5 43.7 30" fill="none" stroke="' + GOLD + '" stroke-width="2.2"/>' +
+    '<rect x="18.2" y="27.8" width="4.4" height="7.4" rx="1.6" fill="#3b3732" stroke="' + GOLD + '" stroke-width="1.2"/>' +
+    '<path d="M20.6 35c.8 4.6 3.6 6 7 5.6" fill="none" stroke="' + GOLD + '" stroke-width="1.5" stroke-linecap="round"/><circle cx="28.2" cy="40.5" r="1.4" fill="' + GOLD + '"/></svg>';
+  var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  var card = el('div', 'hidden'); card.id = 'sdTut'; card.setAttribute('role', 'status'); card.setAttribute('aria-live', 'polite');
+  var ring = el('div', 'hidden'); ring.id = 'sdRing';
+  // an arrow pointing up (its tip at the top); rotated to point at the target from the card's side
+  var arrow = el('div', 'hidden', '<svg viewBox="0 0 34 34"><path d="M17 3 L28 15 H21 V30 H13 V15 H6 Z" fill="' + GOLD + '" stroke="#2a2520" stroke-width="1.5" stroke-linejoin="round"/></svg>');
+  arrow.id = 'sdArrow';
+  document.body.appendChild(ring); document.body.appendChild(arrow); document.body.appendChild(card);
+
+  /* ---------- the frame loop: eases the card, the spotlight and the arrow toward where handle() wants them ---------- */
+  var want = { show: false, html: '', k: '' };    // what handle() asked for this frame
+  var G = null;                                   // spotlight target {x, y, w, h, r, circle, incard, arrow, veil} (screen px)
+  var shownK = '', outAt = -1, stepAt = -1e9, nowT = 0, lastT = 0;
+  var L = { x: 0, y: 0, w: 0, h: 0, r: 0, o: 0, veil: 0, arrow: false, incard: false };   // the light as drawn
+  var C = { x: 0, y: 0, on: false, side: '' };                                             // the card as drawn
+  var AR = { o: 0, x: 0, y: 0, rot: 0 };
+  var BEAT = 260, FADE_IN = 280, FADE_OUT = 180, SWAP = 170;
+  function calm() { return document.body.classList.contains('sdh-calm'); }
+  function rectOf(id) { var e = $(id); if (!e || !visible(e) || !e.getBoundingClientRect) return null; var r = e.getBoundingClientRect(); return r && r.height > 0 ? r : null; }
+  function bounds() {
+    var H = window.innerHeight || 844, tr = rectOf('top'), top = (tr ? tr.bottom : 50) + 8, low = H - 8;
+    var dr = rectOf('dock'); if (dr && dr.top > top) low = Math.min(low, dr.top - 8);
+    var sr = rectOf('sheet'); if (sr && sr.top > top) low = Math.min(low, sr.top - 8);
+    var u = U(); if (u && u.screen === 'tree') { var fr = rectOf('treeFoot'); if (fr && fr.top > top) low = Math.min(low, fr.top - 8); }
+    return { top: top, low: low, H: H, W: window.innerWidth || 390 };
+  }
+  // where the card sits: beside its target with a notch pointing at it, never over it, the Upgrades sheet or the tab bar
+  function cardSpot() {
+    var B = bounds(), cw = card.offsetWidth || Math.min(340, B.W - 24), ch = card.offsetHeight || 96, x = (B.W - cw) / 2, y, side = '';
+    var u = U(), tree = u && u.screen === 'tree';
+    if (G && !G.incard) {   // beside its target from the first frame (it used to start at the top and slide over after the beat)
+      var gap = (G.arrow ? 46 : 0) + 14, tTop = G.y - G.h / 2, tBot = G.y + G.h / 2;
+      if (tBot > B.low + 8) { y = Math.min(tTop, B.low) - gap - ch; side = 'down'; }        // a target in the panel / tab bar: the card waits above it
+      else if (G.y > B.H / 2) { y = tTop - gap - ch; side = 'down'; }
+      else { y = tBot + gap; side = 'up'; }
+      y = Math.max(B.top, Math.min(B.low - ch, y));
+      if (side === 'down' && y + ch > tTop - 6) side = ''; if (side === 'up' && y < tBot + 6) side = '';
+      x = Math.max(12, Math.min(B.W - cw - 12, G.x - cw / 2));
+      C.nx = Math.max(20, Math.min(cw - 20, G.x - x));
+    } else if (tree) { y = Math.max(60, B.low - ch - 62); }
+    else y = B.top + 38;
+    return { x: x, y: y, side: side };
+  }
+  function ease(a, b, k) { return a + (b - a) * k; }
+  // a critically damped spring, solved exactly (stable at any frame time): leaves at rest, arrives without overshoot.
+  // This is what makes the light and the card move like a hand placed them (exponential easing jumps off at full speed).
+  function spring(o, key, target, w, dt) {
+    var x = o[key], v = o['v' + key] || 0, c1 = x - target, c2 = v + w * c1, e = Math.exp(-w * dt);
+    o[key] = target + (c1 + c2 * dt) * e; o['v' + key] = (c2 - w * (c1 + c2 * dt)) * e;
+    if (Math.abs(o[key] - target) < 0.05 && Math.abs(o['v' + key]) < 0.5) { o[key] = target; o['v' + key] = 0; }
+  }
+  // the line types on (about 62 letters a second, Vega's mouth moving); a tap finishes it at once. The untyped rest is already in
+  // place (hidden), so the bubble never grows or reflows while it types.
+  var CPS = 62, TY = { full: '', at: 0, done: true };
+  function typeSync(now, still) {
+    var tx = card.querySelector('.tx'); if (!tx) { setCls(card, 'typing', false); setCls(card, 'talk', false); return; }
+    var full = tx.getAttribute('data-full') || '';
+    if (full !== TY.full) { TY.full = full; TY.at = now; TY.done = false; }
+    var n = still || TY.done ? full.length : Math.max(0, Math.floor((now - TY.at) * CPS / 1000));
+    if (n >= full.length) { n = full.length; TY.done = true; }
+    if (tx._n !== n) { tx._n = n; var a = tx.firstChild, b = tx.lastChild; if (a && b && a !== b) { a.textContent = full.slice(0, n); b.textContent = full.slice(n); } }
+    setCls(card, 'typing', !TY.done); setCls(card, 'talk', !TY.done && !still);
+  }
+  function typed() { return TY.done || !TY.full; }
+  function finishTyping() { TY.done = true; }
+  function px(v) { return (Math.round(v * 10) / 10) + 'px'; }   // tenth-pixel steps: no visible stair-stepping as things settle
+  var W_LIGHT = 15, W_CARD = 13;
+  function frame(now) {
+    window.requestAnimationFrame(frame);
+    var dt = lastT ? Math.max(0, Math.min(0.1, (now - lastT) / 1000)) : 0; lastT = now; nowT = now;
+    var still = calm();
+    // --- the card: shown, swapped (it dips out, the text changes, it rises back in), or faded away
+    var hid = card.classList.contains('hidden');
+    if (want.show) {
+      if (hid) { setHtml(card, want.html); shownK = want.k; stepAt = now; outAt = -1; card.classList.remove('out'); setCls(card, 'hidden', false);
+        card.classList.remove('in'); card.classList.remove('pop'); void card.offsetWidth; if (!still) { card.classList.add('in'); card.classList.add('pop'); } C.on = false; }
+      else if (want.k !== shownK) {
+        if (outAt < 0) { outAt = now; card.classList.add('out'); }
+        else if (now - outAt >= SWAP || still) { setHtml(card, want.html); shownK = want.k; stepAt = now; outAt = -1; card.classList.remove('out');
+          card.classList.remove('in'); void card.offsetWidth; if (!still) card.classList.add('in'); }
+      } else { if (outAt >= 0) { outAt = -1; card.classList.remove('out'); } setHtml(card, want.html); }
+    } else if (!hid) {
+      if (outAt < 0) { outAt = now; card.classList.add('out'); }
+      else if (now - outAt >= FADE_OUT || still) { setCls(card, 'hidden', true); card.classList.remove('out'); outAt = -1; shownK = ''; C.on = false; }
+    }
+    if (!card.classList.contains('hidden')) typeSync(now, still);
+    // --- the light: waits a beat after a new card, glides from where it was, grows in from a little larger when it appears
+    var go = !!G && (now - stepAt >= BEAT || still);
+    if (go) {
+      var t0 = G;
+      if (L.o <= 0.01) { L.x = t0.x; L.y = t0.y; L.w = t0.w * 1.25; L.h = t0.h * 1.25; L.r = t0.r * 1.25; L.veil = 0; L.vx = L.vy = L.vw = L.vh = L.vr = 0; }
+      if (still) { L.x = t0.x; L.y = t0.y; L.w = t0.w; L.h = t0.h; L.r = t0.r; }
+      else { spring(L, 'x', t0.x, W_LIGHT, dt); spring(L, 'y', t0.y, W_LIGHT, dt); spring(L, 'w', t0.w, W_LIGHT, dt); spring(L, 'h', t0.h, W_LIGHT, dt); spring(L, 'r', t0.r, W_LIGHT, dt); }
+      L.o = still ? 1 : Math.min(1, L.o + dt * 1000 / FADE_IN); L.arrow = !!t0.arrow; L.incard = !!t0.incard;
+      // the veil draws the eye, then relaxes so a long step does not keep the battle dark
+      var vt = t0.veil || 0; if (now - stepAt > 3000) vt *= 0.4;
+      L.veil = ease(L.veil, vt, still ? 1 : 1 - Math.exp(-dt * 4));
+    } else if (!G) L.o = still ? 0 : Math.max(0, L.o - dt * 1000 / FADE_OUT);
+    var lo = L.o * L.o * (3 - 2 * L.o);   // eased fade
+    if (L.o > 0.01) {
+      // position by transform (moves on the compositor); size and the veil only change when they really change
+      ring.style.transform = 'translate3d(' + px(L.x - L.w / 2) + ',' + px(L.y - L.h / 2) + ',0)';
+      ring.dataset.cx = L.x.toFixed(1); ring.dataset.cy = L.y.toFixed(1);
+      var ws = px(L.w), hs = px(L.h); if (ring.style.width !== ws) ring.style.width = ws; if (ring.style.height !== hs) ring.style.height = hs;
+      var br = Math.round(Math.min(L.r, Math.min(L.w, L.h) / 2)) + 'px'; if (ring.style.borderRadius !== br) ring.style.borderRadius = br;
+      var op = lo.toFixed(2); if (ring.style.opacity !== op) ring.style.opacity = op;
+      var bs = '0 0 14px rgba(255,198,90,' + (0.4 * lo).toFixed(2) + '),0 0 0 200vmax rgba(10,8,6,' + (L.veil * lo).toFixed(2) + ')';
+      if (ring._bs !== bs) { ring._bs = bs; ring.style.boxShadow = bs; }
+      setCls(ring, 'incard', L.incard); setCls(ring, 'hidden', false);
+    } else setCls(ring, 'hidden', true);
+    // --- the card's place: straight to its spot beside the target when it appears, then it glides on a spring
+    if (!card.classList.contains('hidden')) {
+      var sp = cardSpot();
+      if (!C.on || still) { C.x = sp.x; C.y = sp.y; C.vx = C.vy = 0; C.on = true; } else { spring(C, 'x', sp.x, W_CARD, dt); spring(C, 'y', sp.y, W_CARD, dt); }
+      var cl = px(C.x), ct = px(C.y); if (card.style.left !== cl) card.style.left = cl; if (card.style.top !== ct) card.style.top = ct;
+      var near = Math.abs(C.y - sp.y) < 3 && L.o > 0.6;
+      setCls(card, 'nDown', near && sp.side === 'down'); setCls(card, 'nUp', near && sp.side === 'up');
+      if (C.nx !== undefined) { var nx = Math.round(C.nx) + 'px'; if (card._nx !== nx) { card._nx = nx; card.style.setProperty('--nx', nx); } }
+    }
+    // --- the arrow: outside the light, on the card's side, pointing in
+    var showA = L.arrow && L.o > 0.01 && (!!G || L.o > 0.01);
+    if (showA) {
+      var cy = C.on ? C.y + (card.offsetHeight || 96) / 2 : 0, side = L.incard ? 'left' : (C.on && cy > L.y ? 'bottom' : 'top');
+      var ax = L.x, ay = L.y, rot = 180;
+      if (side === 'top') { ay = L.y - L.h / 2 - 24; rot = 180; }
+      else if (side === 'bottom') { ay = L.y + L.h / 2 + 24; rot = 0; }
+      else { ax = L.x - L.w / 2 - 24; rot = 90; }
+      arrow.style.transform = 'translate3d(' + px(ax) + ',' + px(ay) + ',0) rotate(' + rot + 'deg)';
+      arrow.style.opacity = lo.toFixed(2); setCls(arrow, 'hidden', false);
+    } else setCls(arrow, 'hidden', true);
+  }
+  window.requestAnimationFrame(frame);
+
+  /* ---------- saved state: meta.tut = { v, main, skip, seen } ---------- */
+  function T(meta) {
+    if (!meta) return null;
+    var t = meta.tut;
+    if (!t || typeof t !== 'object') t = meta.tut = { v: 1, main: 0, skip: 0, seen: {} };
+    if (!t.seen || typeof t.seen !== 'object') t.seen = {};
+    if (typeof t.main !== 'number' || !isFinite(t.main)) t.main = 0;
+    return t;
+  }
+  function mainDone(t) { return t.skip || t.main >= MAIN.length; }
+
+  /* ---------- the current card ---------- */
+  // cur = { kind: 'main', i } | { kind: 'coach', key, lv, adds, foes, j } ; null = nothing on screen
+  var cur = null, curMeta = null, lastS = null, stepT = 0, kills = 0, prefAt = null, armedSeen = false, autoT = 0;
+  function line(k) { var c = COACH[k]; return (c && c.line) || SAY[k] || CMD.info(k).do || ''; }
+  function where(k) { var c = COACH[k]; return (c && c.where) || 'run'; }
+
+  // does a tap (on the card or the battlefield) move this card on?
+  function tapOK(meta) {
+    var t = T(meta); if (!cur || !t) return false;
+    if (cur.kind === 'main') return !!MAIN[cur.i].tap;
+    var act = (COACH[cur.key] || {}).act;
+    if (t.skip || act === 'info' || act === 'stats' || !COACH[cur.key]) return true;
+    if (act === 'guns') return !!(window.SDRail && window.SDRail.tab === 'up');
+    return false;
+  }
+  function renderCard(meta, s) {
+    var t = T(meta), btn = null, tx = '', who = WHO, chips = '', skipLink = !t.skip;
+    if (cur.kind === 'main') {
+      var m = MAIN[cur.i];
+      tx = m.open && window.SDRail && window.SDRail.tab === 'up' ? m.open : m.line;
+      btn = m.btn || null;
+    } else {
+      var k = cur.key;
+      if (cur.j === 0 && cur.lv) {
+        who += ' <i>\u00b7 LEVEL ' + cur.lv + '</i>';
+        // a new Command level: the things it opened, as gold chips (new enemy types get their own intro when they first spawn)
+        (cur.adds || []).forEach(function (a) { if (a === 'treeuse') return; chips += '<span>' + esc(String(CMD.info(a).name || a).toUpperCase()) + '</span>'; });
+      }
+      tx = k === 'guns' ? gunsLine() : line(k);
+      if (k === 'strike' && window.SDInRunUI && window.SDInRunUI.armed) tx = SAY.strikeArmed;
+      var act = (COACH[k] || {}).act;
+      if (act === 'build' && !t.skip) btn = 'LATER';
+    }
+    var tap = !btn && tapOK(meta);
+    var h = '<div class="vg"><div class="pt">' + FACE + '</div><div class="bd"><div class="who">' + who + '</div>' +
+      '<div class="tx" data-full="' + esc(tx) + '"><span class="ty"></span><span class="un">' + esc(tx) + '</span></div>' +
+      (chips ? '<div class="rv">' + chips + '</div>' : '') + '</div></div>';
+    h += '<div class="tb">' + (skipLink ? '<button class="sk" data-tut="skip" type="button">Skip tutorial</button>' : '<span></span>') + '<span class="sp"></span>' +
+      (btn ? '<button class="go" data-tut="go" type="button">' + esc(btn) + '</button>' : tap ? '<span class="tap">TAP \u25b8</span>' : '') + '</div>';
+    want.show = true; want.html = h; want.k = cur.kind === 'main' ? 'm' + cur.i : 'c' + cur.key;
+  }
+  function hideCard() { want.show = false; G = null; }
+
+  /* ---------- ring targets ---------- */
+  function view() { var R = window.SDRender; return R && R.worldToScreen ? R : null; }
+  // these set the spotlight's target (G); the frame loop eases the light there
+  function noRing() { G = null; }
+  function ringAt(x, y, r, box, w, h, rad, incard) {
+    if (!isFinite(x) || !isFinite(y)) { noRing(); return; }
+    var W = box ? w : 2 * r, H = box ? h : 2 * r;
+    G = { x: x, y: y, w: W, h: H, r: box ? (rad || 12) : W / 2, circle: !box, incard: !!incard };
+  }
+  function radiusOf(e) {
+    var v = NaN; try { v = parseFloat(window.getComputedStyle(e).borderTopLeftRadius); } catch (x) { /* no styles */ }
+    return isFinite(v) && v > 0 ? v : 10;
+  }
+  function ringEl(e, pad) {
+    if (!e || !visible(e)) { noRing(); return false; }
+    var r = e.getBoundingClientRect(); pad = pad || 5;
+    if (!(r.width > 0)) { noRing(); return false; }
+    ringAt(r.left + r.width / 2, r.top + r.height / 2, 0, true, r.width + 2 * pad, r.height + 2 * pad, radiusOf(e) + pad, card.contains(e));
+    return true;
+  }
+  function ringWorld(wx, wy, wr) {
+    var R = view(); if (!R) { noRing(); return; }
+    var p = R.worldToScreen(wx, wy), q = R.worldToScreen(wx + wr, wy), r = Math.max(22, Math.hypot(q.x - p.x, q.y - p.y));
+    ringAt(p.x, p.y, r, false);
+  }
+  function mortarMount(s) { var ms = s.mounts || []; for (var i = 0; i < ms.length; i++) if (ms[i].wp === 'mortar') return ms[i]; return null; }
+  function nearestBot(s) { var b = null, bd = Infinity; for (var i = 0; i < s.bots.length; i++) { var o = s.bots[i]; if (!(o.hp > 0) || o.boss) continue; var d = Math.hypot(o.x, o.y); if (d < bd) { bd = d; b = o; } } return b; }
+  // the Upgrades panel (ui_tabs.js): while it is closed (or Research is open) the Upgrades tab that opens it; once open, the buy
+  // button of that defense's section (brought to the top once, then the scrolling is the player's)
+  function railEl(k) { var A = window.SDRail; if (!A) return null; if (A.tab !== 'up') return A.tabUpEl; if (A.reveal) A.reveal(k); return A.btnEl(k); }
+
+  function placeRing(meta, s) {
+    var t = T(meta);
+    if (t.skip) { noRing(); return; }
+    placeTarget(meta, s);
+    if (G) { var tap = tapStep(); G.arrow = tap; G.veil = G.incard ? 0 : tap ? 0.42 : 0.34; }
+  }
+  // steps where something is to be tapped get the arrow; "look at this" steps get the light alone
+  function tapStep() {
+    if (!cur) return false;
+    if (cur.kind === 'main') { var id0 = MAIN[cur.i].id; return id0 === 'start' || id0 === 'upgrade'; }
+    var a0 = (COACH[cur.key] || {}).act;
+    if (a0 === 'guns') return !(window.SDRail && window.SDRail.tab === 'up');
+    return a0 === 'build' || a0 === 'defense' || a0 === 'strike' || a0 === 'pref' || a0 === 'focus' || a0 === 'perk' || a0 === 'stats' || a0 === 'treeuse' || cur.key === 'tree';
+  }
+  function placeTarget(meta, s) {
+    var P = D.world.planetR;
+    if (cur.kind === 'main') {
+      var id = MAIN[cur.i].id;
+      if (id === 'hello') noRing();
+      else if (id === 'planet') ringWorld(0, 0, P + 4);
+      else if (id === 'shield') ringWorld(0, 0, (D.shield && D.shield.r) || P + 6);
+      else if (id === 'start') ringEl(card.querySelector('[data-tut="go"]'), 4);
+      else if (id === 'mortar') { var m = mortarMount(s); if (m) ringWorld(Math.cos(m.ang) * P, Math.sin(m.ang) * P, 12); else noRing(); }
+      else if (id === 'scrap') ringEl($('res'), 5);
+      else if (id === 'upgrade') ringEl(railEl('mortar'), 4);
+      else if (id === 'goal') { var A2 = window.SDRail; ringEl(A2 && A2.cmdEl, 3); }
+      return;
+    }
+    var k = cur.key, act = (COACH[k] || {}).act;
+    if (act === 'guns') { var A9 = window.SDRail;
+      if (A9 && A9.tab === 'up') { if (A9.reveal) A9.reveal('mortar'); var sec9 = A9.infoEl && A9.infoEl('mortar'), lb9 = sec9 && sec9.querySelector('.lb'); if (!ringEl(lb9, 6)) ringEl(sec9, 3); }
+      else ringEl(A9 && A9.tabUpEl, 4);
+      return; }
+    if (act === 'build') ringEl(railEl(k), 4);
+    else if (act === 'defense') ringEl(railEl('defense'), 4);
+    else if (act === 'strike') {
+      if (window.SDInRunUI && window.SDInRunUI.armed) { var b = nearestBot(s); if (b) ringWorld(b.x, b.y, Math.max(10, b.size)); else noRing(); }
+      else ringEl($('sdStrike'), 3);
+    }
+    else if (act === 'pref') { var A5 = window.SDRail, upOn = A5 && A5.tab === 'up'; if (upOn && A5.reveal) A5.reveal('mortar');
+      // the target chips live in the details bubble: light the row's icon until the bubble is open, then the chips
+      var ch = (upOn && A5.chipsEl && A5.chipsEl('mortar')) || document.querySelector('#gbBub:not(.hidden) .tsel');
+      if (!(ch && ringEl(ch, 5))) ringEl(upOn ? A5.infoEl('mortar') : railEl('mortar'), upOn ? 6 : 4); }
+    else if (act === 'focus') { var bb = nearestBot(s); if (bb) ringWorld(bb.x, bb.y, Math.max(10, bb.size)); else noRing(); }
+    else if (act === 'perk') { ringEl($('sdPerk'), 3) || ringEl($('sdPerkPill'), 3); }
+    else if (act === 'stats') ringEl($('statsBtn'), 3);
+    else if (k === 'tree') ringEl(window.SDRail ? window.SDRail.tabResEl : $('prestigeBtn'), 3);
+    else if (k === 'treeuse') { var tb = document.querySelector('#rsTree .gb.can'); if (!ringEl(tb, 4)) ringEl($('launchBtn'), 3); }
+    else if (k === 'depot' || k === 'awards') ringEl(window.SDRail && window.SDRail.secEl(k, true), 4);
+    else if (k === 'warp') ringEl($('warpRow'), 4);
+    else noRing();
+  }
+
+  /* ---------- advancing ---------- */
+  function isBuilt(s, k) { var W2 = window.SDWeapons2; if (W2 && W2.isW2 && W2.isW2(k)) return (s.levels[k] || 0) > 0; return Sim.built(s, k); }
+  function finishMain(t) { t.main++; cur = null; stepT = 0; save(); }
+  function finishCoach(t) {
+    if (!cur) return;
+    t.seen[cur.key] = 1;
+    cur = null;   // the next one (this level's next thing, on its own screen) is picked by pendingCoach
+    stepT = 0; armedSeen = false; prefAt = null; autoT = 0;
+    save();
+  }
+  function go(meta) {
+    var t = T(meta), u = U(), s = u && u.state; if (!cur || !t) return;
+    if (cur.kind === 'main') {
+      var id = MAIN[cur.i].id;
+      if (id === 'start' && s) { s.hold = false; if (s.wave === 0 && s.phase === 'break') s.phaseT = Math.min(s.phaseT, 0.4); }
+      if (id === 'mortar' && window.SDIntro && window.SDIntro.play && !(meta.seen && meta.seen['def:mortar'])) window.SDIntro.play('def:mortar');
+      finishMain(t);
+    } else finishCoach(t);
+  }
+  function skip(meta) {
+    var t = T(meta); if (!t) return;
+    t.skip = 1; t.main = MAIN.length;
+    var u = U(), s = u && u.state; if (s) s.hold = false;
+    if (cur) { if (cur.kind === 'coach') t.seen[cur.key] = 1; cur = null; }
+    hideCard(); save();
+  }
+  card.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+  card.addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-tut]') : null;
+    var u = U(), meta = u && u.meta; if (!meta || !cur) return;
+    if (b && b.getAttribute('data-tut') === 'skip') { skip(meta); return; }
+    if (!typed()) { finishTyping(); return; }   // the first tap finishes the line, the next one moves on
+    if (b || tapOK(meta)) go(meta);
+  });
+  // a tap anywhere on the battlefield does the same for "tap to go on" cards (never on the HUD, the panel or a menu)
+  var downAt = null;
+  document.addEventListener('pointerdown', function (ev) { downAt = { x: ev.clientX, y: ev.clientY }; }, true);
+  document.addEventListener('pointerup', function (ev) {
+    var d = downAt; downAt = null; if (!d || !cur || card.classList.contains('hidden') || !want.show) return;
+    if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 12) return;   // a drag or pan, not a tap
+    var tg = ev.target; if (tg && tg.closest && tg.closest('#sdTut,#top,#dock,#sheet,#modal,#tree,#stack,#gbBub,#sdStrike,#sdPerk,#sdPerkPill,button')) return;
+    if (window.SDIntro && window.SDIntro.active && window.SDIntro.active()) return;
+    var u = U(), meta = u && u.meta; if (!meta || !tapOK(meta)) return;
+    if (!typed()) { finishTyping(); return; }
+    go(meta);
+  }, true);
+
+  // what is still owed a card: unlocked keys not yet seen, grouped by Command level, for the screen we are on
+  function pendingCoach(meta, screen) {
+    var t = T(meta), lv = CMD.level(meta), ls = CMD.levels();
+    for (var i = 0; i < ls.length; i++) {
+      var e = ls[i]; if (e.lv > lv) break;
+      var adds = (e.adds || []).slice(); if (adds.indexOf('tree') >= 0) adds.push('treeuse');
+      for (var j = 0; j < adds.length; j++) {
+        var k = adds[j]; if (t.seen[k] || k === 'mortar') continue;
+        if (where(k) !== screen) continue;
+        // the reveal lists the level's things once (at its first card)
+        var first = true; for (var q = 0; q < j; q++) if (t.seen[adds[q]]) first = false;
+        return { kind: 'coach', key: k, lv: first ? e.lv : 0, adds: adds, foes: first ? (e.foes || []) : [], j: j };
+      }
+    }
+    return null;
+  }
+
+  // the condition that ends a step by itself (the real action), checked every frame
+  function check(meta, s, evs, dt) {
+    var t = T(meta);
+    for (var i = 0; i < evs.length; i++) if (evs[i].k === 'kill') kills++;
+    stepT += dt;
+    if (cur.kind === 'main') {
+      var id = MAIN[cur.i].id;
+      if (MAIN[cur.i].pre && !(s.wave === 0)) { finishMain(t); return; }   // the wave already began (a reload): skip ahead
+      if (id === 'scrap' && ((kills >= 4 && stepT > 3) || stepT > 10)) finishMain(t);   // a few kills to see scrap come in
+      else if (id === 'upgrade') { for (var j = 0; j < evs.length; j++) if (evs[j].k === 'upgrade' || evs[j].k === 'build') { finishMain(t); return; } }
+      else if (id === 'goal' && stepT > 12) finishMain(t);
+      return;
+    }
+    var k = cur.key, act = (COACH[k] || {}).act;
+    if (t.skip) { autoT += dt; if (autoT > 7) finishCoach(t); return; }   // skipped: the reveal card alone, gone after 7 s
+    if (act === 'build' && isBuilt(s, k)) finishCoach(t);
+    else if (act === 'defense' && (s.defense || 0) > 0) finishCoach(t);
+    else if (act === 'strike') { if (window.SDInRunUI && window.SDInRunUI.armed) armedSeen = true;
+      for (var a = 0; a < evs.length; a++) if (evs[a].k === 'strikeaim' || evs[a].k === 'strike') { finishCoach(t); return; } }
+    else if (act === 'pref') { var p = JSON.stringify(meta.pref || {}); if (prefAt === null) prefAt = p; else if (p !== prefAt) finishCoach(t); }
+    else if (act === 'focus') { if (s.focus) finishCoach(t); }
+    else if (act === 'perk') { for (var b = 0; b < evs.length; b++) if (evs[b].k === 'perk') { finishCoach(t); return; }
+      if (window.SDPerks && !window.SDPerks.offer(s) && stepT > 1) finishCoach(t); }   // no offer waiting (picked elsewhere)
+    else if (act === 'stats' && window.SDStats && window.SDStats.isOpen) finishCoach(t);
+    else if (act === 'guns' && ((s.levels.mortar || 0) >= GUNS_AT || stepT > 90)) finishCoach(t);   // it happened, or long enough
+    else if (act === 'build' && stepT > 120) finishCoach(t);   // never stuck for good on a build the player puts off
+  }
+
+  /* ---------- per frame (ui.js tick) ---------- */
+  var lastNow = 0, wasScreen = null, treeUsed = false;
+  function handle(evs, s, meta) {
+    var u = U(); if (!u || !meta) return;
+    // step timers run on game time (the sim clock), so they never race ahead of play at any speed
+    var gt = s && isFinite(s.t) ? s.t : 0, dt = s && s === lastS ? Math.max(0, Math.min(0.5, gt - lastNow)) : 0; lastNow = gt;
+    if (u.screen === 'tree') dt = 1 / 60;
+    if (meta !== curMeta) { curMeta = meta; cur = null; }
+    var t = T(meta), screen = u.screen;
+    if (s !== lastS) { lastS = s; kills = 0; if (cur && cur.kind === 'main') stepT = 0; }
+    // Command Core level-ups: a toast for every level (its card may wait for its screen)
+    for (var i = 0; i < evs.length; i++) if (evs[i].k === 'cmdup') {
+      var e = evs[i], names = (e.adds || []).map(function (k) { return CMD.info(k).name; });
+      if (u.toast) u.toast('Command Core level ' + e.lv + (names.length ? ': ' + names.join(' + ') : ''));
+    }
+    // the break before wave 1 waits for BEGIN while the tutorial is on its first steps
+    if (s && s.wave === 0) s.hold = !mainDone(t) && t.main <= START_I && screen === 'run';
+    var modal = $('modal'), modalOpen = modal && !modal.classList.contains('hidden');
+    if (treeUsed) { treeUsed = false; if (cur && cur.key === 'treeuse') finishCoach(t); }
+    if (screen !== wasScreen) { wasScreen = screen;
+      if (cur && cur.kind === 'coach' && cur.key === 'tree' && screen === 'tree') finishCoach(t);   // they prestiged: the Prestige card did its job
+      if (cur && cur.kind === 'coach' && where(cur.key) !== (screen === 'tree' ? 'tree' : 'run')) cur = null; }
+    if (modalOpen || (screen !== 'run' && screen !== 'tree')) { hideCard(); return; }
+    // an intro (a new enemy or defense) has the screen: the card steps aside and comes back after
+    var I = window.SDIntro; if (screen === 'run' && I && ((I.active && I.active()) || (I.queue && I.queue.length && s && !s.overrun && !s.ended))) { hideCard(); return; }
+    if (!cur) {
+      if (screen === 'run' && s && !s.ended && !s.overrun && !mainDone(t)) {
+        cur = { kind: 'main', i: t.main }; stepT = 0;
+        if (MAIN[t.main].pre && s.wave > 0) { t.main = FIRST_LIVE; cur.i = FIRST_LIVE; }
+        t.seen.mortar = 1;
+      } else if (mainDone(t)) {
+        cur = pendingCoach(meta, screen === 'tree' ? 'tree' : 'run');
+        // more of a defense: once, when the Mortar first gets near level 10 (a save already past it never sees it)
+        if (!cur && screen === 'run' && s && !t.skip && !t.seen.guns) {
+          var mL = s.levels.mortar || 0;
+          if (mL >= GUNS_AT) t.seen.guns = 1;
+          else if (mL >= GUNS_FROM && !s.ended && !s.overrun) cur = { kind: 'coach', key: 'guns', lv: 0, adds: [], foes: [], j: 1 };
+        }
+        stepT = 0; autoT = 0;
+      }
+    }
+    // a Command Core reveal outranks the more-guns lesson: it steps aside (unseen) and comes back after
+    if (cur && cur.kind === 'coach' && cur.key === 'guns' && pendingCoach(meta, 'run')) { cur = pendingCoach(meta, 'run'); stepT = 0; autoT = 0; }
+    if (!cur) { hideCard(); return; }
+    if (screen === 'run' && (!s || s.ended || s.overrun)) { hideCard(); return; }
+    // the real action ends a step (checked before any wait below hides the card, so no event is missed)
+    if (s && screen === 'run') { check(meta, s, evs, dt); if (!cur) { hideCard(); return; } }
+    // the upgrade step waits, card hidden, until the Mortar's next level is affordable (or bought)
+    if (cur.kind === 'main' && MAIN[cur.i].id === 'upgrade' && s && s.scrap < Sim.upgradeCost(s, 'mortar')) { hideCard(); return; }
+    // perk coach waits for the offer card; focus waits for an enemy; strike waits for a charge
+    if (cur.kind === 'coach' && !t.skip && s && screen === 'run') {
+      var act = (COACH[cur.key] || {}).act;
+      if (act === 'perk' && !visible($('sdPerk')) && !visible($('sdPerkPill'))) { if (window.SDPerks && !window.SDPerks.offer(s)) finishCoach(t); hideCard(); return; }
+      if (act === 'focus' && !nearestBot(s)) { hideCard(); return; }
+      if (act === 'strike' && window.SDStrike && !window.SDStrike.ready(s)) { hideCard(); return; }
+    }
+    if (screen === 'tree' && cur && cur.kind === 'coach' && t.skip) { autoT += dt; if (autoT > 7) finishCoach(t); }
+    if (!cur) { hideCard(); return; }
+    renderCard(meta, s);
+    if (s || screen === 'tree') placeRing(meta, s);
+  }
+  // the tree screen's own coach: buying a tier or launching ends it
+  document.addEventListener('click', function (ev) {
+    if (!cur || cur.kind !== 'coach' || cur.key !== 'treeuse') return;
+    var b = ev.target.closest ? ev.target.closest('#rsTree .gb.can,.buyTier,#launchBtn') : null; if (!b) return;
+    treeUsed = true;   // finished on the next frame (handle), after the tree's own click handler has run
+  }, true);
+
+  /* ---------- settings: replay ---------- */
+  function replay() {
+    var u = U(), meta = u && u.meta; if (!meta) return;
+    meta.tut = { v: 1, main: 0, skip: 0, seen: {} };
+    cur = null; stepT = 0; kills = 0;
+    save();
+  }
+  function settingsRow() {
+    return '<div class="stat"><span class="dim">Tutorial</span><span><button data-tutset="replay" class="sdh-opt" type="button">REPLAY</button></span></div>';
+  }
+  var modal = $('modal');
+  if (modal) modal.addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-tutset]') : null; if (!b) return;
+    var u = U(); if (u && u.closeModal) u.closeModal();
+    replay();
+  });
+
+  window.SDTutorial = {
+    handle: handle, settingsRow: settingsRow, replay: replay,
+    skip: function () { var u = U(); if (u && u.meta) skip(u.meta); },
+    next: function () { var u = U(); if (u && u.meta) go(u.meta); },
+    busy: function () { return !card.classList.contains('hidden'); },
+    get step() { return cur ? (cur.kind === 'main' ? MAIN[cur.i].id : cur.key) : null; },
+    get card() { return card; }, get ring() { return ring; }, MAIN: MAIN
+  };
+})();

@@ -1,0 +1,265 @@
+/* Stardiver: Planet Defense — first-sighting intro for each enemy kind and each new defense.
+   window.SDIntro = { handle(evs, s, meta, dtReal), view(), active(), timeScale(), seen(meta, key), reset(), KINDS, DEFS }
+   The first time ever (per save: meta.seen = { mite: 1, ... }) an enemy kind spawns in live play, or a defense is first built,
+   a cinematic plays (owner: "we should almost pause or zoom in on them hard", then "tap to move off of the visual intro"):
+     0.00-0.55  punch-in: the camera drives in hard on the unit (3.2x-3.6x) on a spring curve (leaves at rest, most of the way
+                in 0.35 s, no overshoot), the unit gliding in a straight line to its spot, while the game eases into heavy slow
+                motion (time scale 1 -> 0.1 over 0.25 s; ui.js steps the sim every frame, so slow motion is smooth). Never a full
+                stop, never a pause control.
+     0.30-1.70  the warp-in plays out in slow motion, letterbox bars in, the name tag slams in at 1.0 s, the rest of the
+                battle dims around the unit and the unit is drawn on top of everything (render.js), the HUD fades away.
+     1.70-      it holds there, in near-pause slow motion (0.05), until the player taps anywhere (taps count from 1.15 s, once
+                the name is up). The shown enemy takes no damage while it is shown (sim.js skips bot.spot).
+     tap        release: game speed eases back to 1x over 0.4 s, the camera eases back out (0.8 s), the bars and dim leave.
+   The intro itself runs on real time. Not in away play (window.SDAway hook moves the watermark past bots born there), not
+   while the player drags or pinches (it waits). Every tap during an intro is the intro's: it never reaches the battle.
+   Queued kinds play one at a time; after two in a row normal speed runs 1.5 s before the next. Reduced motion (body class
+   sdh-calm): a softer zoom (x0.75) and a milder slow motion (0.3). Splinters share their Splitter's intro. Elites (any type)
+   get one intro of their own. */
+(function (root) {
+'use strict';
+
+var T = 2.9, HOLD = 1.7, TAP_MIN = 1.15, OUT = 0.8, SLOW_HOLD = 0.05, GAP = 0.6, CHAIN_GAP = 1.5, BAR_IN = 0.3, BAR_OUT = 0.4, RETURN_AT = 2.1, END_FAST = 0.25;
+var PUNCH = 0.55, SLOW = 0.1, SLOW_CALM = 0.3, SLOW_IN = 0.25, SLOW_OUT = 0.4, TAG_AT = 1.0, BACK_T = 0.8;
+// name, role (2-3 words): what the tag shows
+var KINDS = {
+  mite:     { name: 'MITE', role: 'swarms in' },
+  dropper:  { name: 'DROPPER', role: 'lands, drills' },
+  bulwark:  { name: 'BULWARK', role: 'armored rammer' },
+  hive:     { name: 'HIVE', role: 'launches Mites' },
+  boss:     { name: 'WARDEN', role: 'wave boss' },
+  super:    { name: 'DREADNOUGHT', role: 'super boss' },
+  gunship:  { name: 'GUNSHIP', role: 'shoots back' },
+  aegis:    { name: 'AEGIS', role: 'shields allies' },
+  jammer:   { name: 'JAMMER', role: 'knocks out guns' },
+  splitter: { name: 'SPLITTER', role: 'bursts apart' },
+  elite:    { name: 'ELITE', role: 'tougher, richer' }
+};
+// defenses: the first time each one is built, it gets the same kind of intro, in the defenses' gold (key 'def:<wp>')
+var DEFS = {
+  mortar:  { name: 'MORTAR', role: 'one-shots Mites' },   // the first defense: shown by the tutorial (or at wave 1 if skipped)
+  station: { name: 'DRONE STATION', role: 'drones hunt' },
+  railgun: { name: 'RAILGUN', role: 'pierces lines' },
+  flak:    { name: 'FLAK BATTERY', role: 'shreds swarms' },
+  tesla:   { name: 'TESLA COIL', role: 'chain arcs' },
+  missile: { name: 'MISSILE POD', role: 'homing salvos' },
+  lance:   { name: 'BEAM LANCE', role: 'burns armor' }
+};
+var SILENT = { splinter: 1 };   // seen without an intro of their own
+// the first time a defense gets its second gun (level 10; data.js mounts / mounts2), the same intro on the new gun (key 'gun2:<wp>')
+var GUN_NAMES = { mortar: 'MORTAR', railgun: 'RAILGUN', flak: 'FLAK BATTERY', tesla: 'TESLA COIL', missile: 'MISSILE POD', lance: 'BEAM LANCE' };
+var gunN = {};         // guns per defense as of the last frame (only increases start an intro)
+
+var cur = null;        // { key, bot, t, tag, prev, end, ended, endT, took }
+var queue = [];        // [{ key, bot }]
+var gapT = 0, lastS = null, mark = 0, played = 0, chain = 0, sinceEnd = 99;
+
+function Cam() { var c = root.SDCamera; return c && c.pinTo && c.get ? c : null; }
+function seenMap(meta) { if (!meta) return {}; if (!meta.seen || typeof meta.seen !== 'object') meta.seen = {}; return meta.seen; }
+function seen(meta, key) { return !!seenMap(meta)[key]; }
+function queued(key) { if (cur && cur.key === key) return true; for (var i = 0; i < queue.length; i++) if (queue[i].key === key) return true; return false; }
+function alive(s, b) { return !!(b && b.hp > 0 && s.bots.indexOf(b) >= 0); }
+function keyOf(b, which) { return which === 'elite' ? 'elite' : b.type; }
+function matches(b, key) { return key === 'elite' ? !!b.elite : b.type === key; }
+function calm() { var d = root.document; return !!(d && d.body && d.body.classList && d.body.classList.contains('sdh-calm')); }
+// hard zoom: 3.6x on small units down to 3.2x on the biggest, never so far that the unit is wider than 40% of the short screen side
+function drawK(size) { return 1 + 0.35 * Math.max(0, Math.min(1, (30 - (+size || 6)) / 25)); }   // render.js draws units this much bigger
+function zoomFor(b) {
+  var sz = +b.size || 6, z = sz >= 24 ? 3.2 : sz >= 16 ? 3.3 : sz >= 11 ? 3.4 : 3.6;
+  var R = root.SDRender, v = R && R.getView ? R.getView() : null;
+  if (v && v.K > 0 && v.zoom > 0) { var base = v.K / v.zoom, short = Math.min(v.w || 390, v.h || 844), fit = 0.4 * short / (sz * drawK(sz) * 1.6 * base); if (fit > 1) z = Math.min(z, fit); }
+  return calm() ? 1 + (z - 1) * 0.75 : z;
+}
+function defZoom(wp) { var z = wp === 'station' ? 2.3 : 2.6; return calm() ? 1 + (z - 1) * 0.75 : z; }
+function label(b, key) {
+  var k = KINDS[key] || { name: String(key).toUpperCase(), role: '' }, name = k.name;
+  if (key === 'elite' && KINDS[b.type]) name = 'ELITE ' + KINDS[b.type].name;
+  return { name: name, role: k.role, text: name + (k.role ? ' · ' + k.role : '') };
+}
+
+// away play: bots born there were never seen spawning, so they never start an intro
+(function hookAway() {
+  var A = root.SDAway = root.SDAway || {}, prev = typeof A.events === 'function' ? A.events : null;
+  A.events = function (evs, st) {
+    if (prev) { try { prev(evs, st); } catch (e) { /* other hooks never break this one */ } }
+    if (st && st.nextId !== undefined) { lastS = st; mark = st.nextId; queue.length = 0; }   // and nothing queued before leaving plays late
+  };
+})();
+
+function defPoint(s, wp) {
+  var Sm = root.SDSim, Dd = root.SD_DATA, P = Dd && Dd.world ? Dd.world.planetR : 60;
+  if (wp === 'station' && Sm && Sm.stationPos) return Sm.stationPos(s, 0);
+  var ms = (s.mounts || []).filter(function (m) { return m.wp === wp; });
+  if (!ms.length) return null;
+  var m = ms[ms.length - 1]; for (var i = 0; i < ms.length; i++) if ((+ms[i].id || 0) > (+m.id || 0)) m = ms[i];   // the newest gun
+  return { x: Math.cos(m.ang) * P, y: Math.sin(m.ang) * P };
+}
+function startDef(s, meta, q) {
+  var p = defPoint(s, q.wp); if (!p) return false;
+  seenMap(meta)[q.key] = 1;
+  var C = Cam(), g = C ? C.get() : null, prev = null, sx, sy, z = defZoom(q.wp);
+  if (g) {
+    prev = { x: g.x, y: g.y, zoom: g.zoom, pin: g.pin && g.pin.key !== 'intro' ? g.pin : null };
+    var R = root.SDRender, v = R && R.getView ? R.getView() : null;
+    sx = v ? v.cx : undefined; sy = v ? v.cy : undefined;
+    C.pinTo(p.x, p.y, sx, sy, z, PUNCH, 'intro', 'out');
+    var np = C.get().pin; if (np) { sx = np.sx; sy = np.sy; }
+  }
+  var k = q.tag || DEFS[q.wp];
+  cur = { key: q.key, def: q.wp, bot: null, type: 'def', t: 0, tag: { name: k.name, role: k.role, text: k.name + ' \u00b7 ' + k.role }, prev: prev, sx: sx, sy: sy,
+    ended: false, endT: 0, took: g ? g.took : 0, returned: false, rel: Infinity, wait: 0, x: p.x, y: p.y, size: 16, elite: false, zoom: z, slow: calm() ? SLOW_CALM : SLOW };
+  played++; noteStart();
+  var A = root.SDAudio; if (A && typeof A.cue === 'function') { try { A.cue('intro', p.x, p.y); } catch (e) { /* sound never breaks this */ } }
+  return true;
+}
+function start(s, meta, q) {
+  if (q.def) return startDef(s, meta, q);
+  var C = Cam(), g = C ? C.get() : null;
+  var b = alive(s, q.bot) ? q.bot : null;
+  if (!b) for (var i = 0; i < s.bots.length; i++) if (s.bots[i].hp > 0 && matches(s.bots[i], q.key)) { b = s.bots[i]; break; }
+  if (!b) return false;   // none left alive: stays unseen, the next one starts it
+  seenMap(meta)[q.key] = 1;
+  if (q.key === 'splitter') seenMap(meta).splinter = 1;
+  var prev = null, sx, sy, bz = zoomFor(b);
+  if (g) {
+    prev = { x: g.x, y: g.y, zoom: g.zoom, pin: g.pin && g.pin.key !== 'intro' ? g.pin : null };
+    var R = root.SDRender, v = R && R.getView ? R.getView() : null;
+    sx = v ? v.cx : undefined; sy = v ? v.cy : undefined;
+    C.pinTo(b.x, b.y, sx, sy, bz, PUNCH, 'intro', 'out');
+    var np = C.get().pin; if (np) { sx = np.sx; sy = np.sy; }   // the resolved screen point, so per-frame re-pins keep the same key
+  }
+  cur = { key: q.key, bot: b, type: b.type, t: 0, tag: label(b, q.key), prev: prev, sx: sx, sy: sy, ended: false, endT: 0, took: g ? g.took : 0, returned: false, rel: Infinity, wait: 0,
+    x: b.x, y: b.y, size: b.size || 6, elite: q.key === 'elite', zoom: bz, slow: calm() ? SLOW_CALM : SLOW };
+  b.spot = true;   // shown: it takes no damage until the player taps on (sim.js damage)
+  played++; noteStart();
+  var A = root.SDAudio; if (A && typeof A.cue === 'function') { try { A.cue('intro', b.x, b.y); } catch (e) { /* sound never breaks this */ } }
+  return true;
+}
+function noteStart() { if (sinceEnd > CHAIN_GAP) chain = 0; }
+function unspot() { if (cur && cur.bot) cur.bot.spot = false; }
+function finish() { unspot(); cur = null; chain++; sinceEnd = 0; gapT = chain >= 2 ? CHAIN_GAP : GAP; if (chain >= 2) chain = 0; }
+function giveBack() {
+  if (!cur || cur.returned) return; cur.returned = true;
+  var C = Cam(); if (!C) return;
+  var g = C.get(); if (!g.pin || g.pin.key !== 'intro' || g.took !== cur.took) return;   // someone else has the camera now
+  var p = cur.prev;
+  if (p && p.pin) C.pinTo(p.pin.wx, p.pin.wy, p.pin.sx, p.pin.sy, p.pin.z, BACK_T, p.pin.key);   // back to the Upgrades sheet's pin
+  else if (p && p.zoom >= 1.3 && C.focus) C.focus(p.x, p.y, p.zoom);
+  else if (C.recenter) C.recenter();
+}
+// the player took over (drag, pinch, wheel, double tap) or another pin replaced ours: end now, leave the camera alone
+function cut() { if (!cur || cur.ended) return; unspot(); cur.cutScale = scaleNow(); cur.ended = true; cur.returned = true; cur.endT = 0; }
+
+function handle(evs, s, meta, dtReal) {
+  if (!s || !s.bots) return;
+  var dt = Math.min(0.1, Math.max(0, +dtReal || 0));
+  sinceEnd += dt;
+  if (s !== lastS) { lastS = s; mark = s.nextId || 0; queue.length = 0; gunN = {}; if (cur) { cut(); unspot(); cur = null; } }
+  var C = Cam();
+  // new bots since the last frame (live play only)
+  if (!s.overrun && !s.ended) {
+    var i0 = s.bots.length; while (i0 > 0 && s.bots[i0 - 1].id >= mark) i0--;   // bots are pushed in id order: the new ones are at the end
+    for (var i = i0; i < s.bots.length; i++) {
+      var b = s.bots[i];   // oldest first, so a kind's first spawned unit is the one shown
+      if (SILENT[b.type]) { seenMap(meta)[b.type] = 1; continue; }
+      if (KINDS[b.type] && !seen(meta, b.type) && !queued(b.type)) queue.push({ key: b.type, bot: b });
+      if (b.elite && !seen(meta, 'elite') && !queued('elite')) queue.push({ key: 'elite', bot: b });
+    }
+  }
+  for (var j = 0; j < (evs ? evs.length : 0); j++) {
+    var e = evs[j]; if (!e || !DEFS[e.wp] || !(e.k === 'build' || (e.k === 'upgrade' && e.L === 1 && e.wp !== 'station' && e.wp !== 'railgun'))) continue;   // weapons 4-7 are built by their first level
+    var dk = 'def:' + e.wp; if (!seen(meta, dk) && !queued(dk)) queue.unshift({ key: dk, def: true, wp: e.wp });
+  }
+  // the first Mortar: the tutorial asks for it (play('def:mortar')); a skipped tutorial gets it as wave 1 starts
+  if (s.wave >= 1 && !s.overrun && !s.ended && !seen(meta, 'def:mortar') && !queued('def:mortar') && defPoint(s, 'mortar')) queue.unshift({ key: 'def:mortar', def: true, wp: 'mortar' });
+  // a defense's second gun: its own intro, once per save
+  var cnt = {}; for (var mi = 0; mi < (s.mounts || []).length; mi++) { var mw = s.mounts[mi].wp; cnt[mw] = (cnt[mw] || 0) + 1; }
+  for (var gw in GUN_NAMES) {
+    var was = gunN[gw], n = cnt[gw] || 0, gk = 'gun2:' + gw;
+    if (was !== undefined && n >= 2 && was < 2 && !s.overrun && !s.ended && !seen(meta, gk) && !queued(gk)) {
+      var bonus = Math.round(100 * (((root.SD_DATA || {}).gunBonus) || 0));
+      queue.unshift({ key: gk, def: true, wp: gw, tag: { name: 'SECOND ' + GUN_NAMES[gw], role: bonus ? '+' + bonus + '% fire rate' : 'more coverage' } });
+    }
+    gunN[gw] = n;
+  }
+  mark = s.nextId || mark;
+  if (cur) {
+    cur.t += dt;
+    if (cur.def) { var dp = defPoint(s, cur.def); if (dp) { cur.x = dp.x; cur.y = dp.y; } }
+    else if (alive(s, cur.bot)) { cur.x = cur.bot.x; cur.y = cur.bot.y; }
+    if (!cur.ended) {
+      var g = C ? C.get() : null;
+      if (g && (g.took !== cur.took || !g.pin || g.pin.key !== 'intro') && !cur.returned) cut();
+      else if (C && !cur.returned && (cur.def || alive(s, cur.bot))) C.pinTo(cur.x, cur.y, cur.sx, cur.sy, cur.zoom, PUNCH, 'intro', 'out');   // same key: only the held point moves
+      if (!cur.ended && cur.rel === Infinity && cur.t > HOLD) { cur.wait += cur.t - HOLD; cur.t = HOLD; }   // held until a tap
+      if (!cur.ended && cur.t >= cur.rel) { unspot(); giveBack(); }
+      if (!cur.ended && cur.t >= cur.rel + OUT) finish();
+    } else { cur.endT += dt; if (cur.endT >= END_FAST) finish(); }
+  } else if (gapT > 0) gapT -= dt;
+  if (!cur && gapT <= 0 && queue.length && !s.overrun && !s.ended) {
+    var busy = C && ((C.isInteracting && C.isInteracting()) || C.get().following);
+    if (!busy) { var q = queue.shift(); if (!start(s, meta, q)) { /* nothing alive to show */ } }
+  }
+  hudSync();
+}
+
+function smooth(e0, e1, v) { var t = (v - e0) / (e1 - e0); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
+// what render.js draws: bars 0..1, the unit's spot, charge 0..1, resolve flash 0..1, tag alpha and text
+function view() {
+  if (!cur) return null;
+  var t = cur.t, rel = cur.rel, end = isFinite(rel) ? rel + OUT : HOLD + 10, bars, tagA, tagS, tapA;
+  if (cur.ended) { var k = 1 - Math.min(1, cur.endT / END_FAST); bars = smooth(0, BAR_IN, t) * k; tagA = 0; tagS = 1; tapA = 0; }
+  else { bars = Math.min(smooth(0, BAR_IN, t), 1 - smooth(end - BAR_OUT, end, t)); tagA = smooth(TAG_AT, TAG_AT + 0.1, t) * (isFinite(rel) ? 1 - smooth(rel, rel + 0.3, t) : 1);
+    tagS = 1 + 0.4 * (1 - smooth(TAG_AT, TAG_AT + 0.16, t));   // the tag slams in: 1.4x down to 1x in 0.16 s
+    tapA = isFinite(rel) ? 0 : smooth(TAP_MIN + 0.1, TAP_MIN + 0.45, t); }
+  return { key: cur.key, type: cur.type, def: cur.def || null, elite: cur.elite, x: cur.x, y: cur.y, size: cur.size, t: t, T: end, bars: bars,
+    tapA: tapA, wait: cur.wait, held: !isFinite(rel),
+    charge: smooth(0, 0.95, t), burst: t >= 0.95 && t < 1.6 ? 1 - (t - 0.95) / 0.65 : 0, fx: cur.ended ? 0 : 1, bot: cur.bot || null,
+    sy: cur.sy, tagA: tagA, tagS: tagS, name: cur.tag.name, role: cur.tag.role, text: cur.tag.text, scale: scaleNow() };
+}
+// the game clock multiplier the intro asks for (render.js folds it into SDRender.timeScaleHint, which ui.js multiplies the sim
+// step by): eases down to 0.1 (0.3 with reduced motion), holds, eases back to 1. A cut eases back from wherever it was in 0.25 s.
+function scaleNow() {
+  if (!cur) return 1;
+  if (cur.ended) { var c = cur.cutScale === undefined ? 1 : cur.cutScale; return c + (1 - c) * smooth(0, END_FAST, cur.endT); }
+  var lo0 = cur.slow || SLOW, lo = lo0 > SLOW ? lo0 : lo0 + (SLOW_HOLD - lo0) * smooth(PUNCH, HOLD, cur.t);   // deeper as it holds
+  var d = smooth(0, SLOW_IN, cur.t), u = isFinite(cur.rel) ? smooth(cur.rel, cur.rel + SLOW_OUT, cur.t) : 0;
+  return 1 - (1 - lo) * d * (1 - u);
+}
+function timeScale() { var v = scaleNow(); return isFinite(v) ? Math.max(0.05, Math.min(1, v)) : 1; }
+function active() { return !!cur && !cur.ended; }
+function reset() { unspot(); cur = null; queue.length = 0; gapT = 0; lastS = null; mark = 0; chain = 0; sinceEnd = 99; }
+
+// the player's tap: moves off the intro once the name is up (earlier taps are swallowed and do nothing)
+function next() {
+  if (!cur || cur.ended || isFinite(cur.rel) || cur.t < TAP_MIN) return false;
+  cur.rel = cur.t; return true;
+}
+// the tutorial asks for an intro by key (only def:<wp> for now); it plays first
+function play(key) {
+  var m = /^def:(\w+)$/.exec(key || ''); if (!m || !DEFS[m[1]] || queued(key)) return false;
+  queue.unshift({ key: key, def: true, wp: m[1] }); return true;
+}
+var tapEat = 0;
+function hudSync() {
+  var d = root.document; if (!d || !d.body) return;
+  var on = !!cur && !cur.ended && cur.t < (isFinite(cur.rel) ? cur.rel + 0.15 : 1e9);
+  if (d.body._sdIntroOn !== on) { d.body._sdIntroOn = on; d.body.classList.toggle('sdIntroOn', on); }
+}
+if (root.document && root.addEventListener) {
+  var st = root.document.createElement('style');
+  st.textContent = '#top,#dock,#sheet,#stack,#fx,#sdTut,#sdRing,#sdArrow,#sdStrike,#sdPerk,#sdPerkPill{transition:opacity .28s cubic-bezier(.4,0,.2,1)}' +
+    'body.sdIntroOn #top,body.sdIntroOn #dock,body.sdIntroOn #sheet,body.sdIntroOn #stack,body.sdIntroOn #fx,body.sdIntroOn #sdTut,body.sdIntroOn #sdRing,' +
+    'body.sdIntroOn #sdArrow,body.sdIntroOn #sdStrike,body.sdIntroOn #sdPerk,body.sdIntroOn #sdPerkPill{opacity:0 !important;pointer-events:none !important}';
+  (root.document.head || root.document.documentElement).appendChild(st);
+  // every tap during an intro is the intro's (never a focus-fire tap, a pan or a button under the faded HUD)
+  var eat = function (ev) { if (active() || root.performance && root.performance.now() < tapEat) { ev.stopPropagation(); if (ev.cancelable) ev.preventDefault(); return true; } return false; };
+  root.addEventListener('pointerdown', function (ev) { if (active()) { next(); tapEat = (root.performance ? root.performance.now() : 0) + 400; } eat(ev); }, true);
+  ['pointerup', 'pointermove', 'click', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'wheel'].forEach(function (n) { root.addEventListener(n, eat, { capture: true, passive: false }); });
+  root.addEventListener('keydown', function (ev) { if (active() && (ev.key === ' ' || ev.key === 'Enter')) { next(); ev.preventDefault(); ev.stopPropagation(); } }, true);
+}
+
+root.SDIntro = { handle: handle, next: next, play: play, view: view, active: active, timeScale: timeScale, seen: seen, reset: reset, KINDS: KINDS, DEFS: DEFS, T: T,
+  get queue() { return queue.map(function (q) { return q.key; }); }, get played() { return played; } };
+if (typeof module !== 'undefined' && module.exports) module.exports = root.SDIntro;
+})(typeof window !== 'undefined' ? window : this);
