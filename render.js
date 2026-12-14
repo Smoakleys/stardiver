@@ -931,6 +931,10 @@ function onEvent(e, s) {
       break;
     }
     case 'w2boom': w2Boom(e); break;
+    // EMP (strike.js): the pulse itself is drawn by ui_inrun.js; here a jolt as it leaves and a cyan spark on each enemy it fries
+    case 'emp': addTrauma(0.42); break;
+    case 'empzap': { const sz = e.size || 6; flash(e.x, e.y, sz * 1.4, 0.22, '#9fe8ff', 3 + sz * 0.25, 0.75);
+      if (dd >= 0.7) burst(e.x, e.y, 3, 30 + sz * 3, 0.3, 0.5, '#bff2ff', 1, 3); break; }
     case 'blast': {
       const col = e.src === 'chain' ? '#ffb45a' : e.src === 'railgun' ? '#cfe6ff' : e.src === 'station' ? powCol(s.levels.station) : powCol(s.levels.mortar);
       if (IMG.fireball && (e.src === 'mortar' || e.src === 'chain' || e.big || !e.src)) {

@@ -265,10 +265,11 @@ const D = {
     knockout: { heavy: ['slug', 'torpedo', 'bomb', 'bolt'], down: [2, 3.2] }
   },
   // ---- in-run decisions (#3): strike.js, perks.js, ui_inrun.js. on: false turns a feature off entirely (A/B measurement) ----
-  // Orbital Strike: press Strike, then tap a spot. After delay s a strike lands there: dmg x the wave's HP growth (hpm) to every
-  // enemy within r pt (landed Droppers too; enemy rounds in the blast are shot down). One charge, back every cd s; cd0: wait at
-  // the start of a run. maxR: farthest point from the planet center it can be aimed at (the staging band is in reach).
-  strike: { on: true, dmg: 240, r: 34, delay: 0.9, cd: 45, cd0: 15, maxR: 216 },
+  // EMP (strike.js; the key keeps its old name for saves): tap EMP and a pulse leaves the planet's shield and races out to reach pt
+  // in T s. Every enemy it passes takes dmg x the wave's HP growth (hpm; landed Droppers x landedMult, size 10+ heavies x heavyMult),
+  // is pushed out shove pt and frozen for stun s (bosses stunBoss s). Enemy rounds it passes are shot down. One charge, back every cd s; cd0: wait at the
+  // start of a run. reach stops short of the staging band (stageR 204+), so it pays to wait until they close in.
+  strike: { on: true, dmg: 10, landedMult: 4, heavyMult: 8, reach: 186, T: 0.62, stun: 3, stunBoss: 2, shove: 14, cd: 45, cd0: 12 },
   // focus fire: tap an enemy to mark it; every gun that can reach it prefers it while it lives
   focus: { on: true },
   // botInfo: the "what it does" line of the enemy card (types without a line show none)
@@ -278,7 +279,7 @@ const D = {
   // perks: every `every` waves cleared, pick 1 of `choices` for the rest of the run (no pause, no auto-pick). A perk can come back in a
   // later offer up to max stacks; stacks add. need: only offered when strike / focus is on, or weapons 4-7 are unlocked (w2).
   // Effect keys (per stack): dmg { source: +share }, rate { mortar | railgun: +share }, drones (+n), respawn (share sooner), droneRate,
-  // shieldMax, shieldRegen, repair (HP per living zone per wave cleared), scrap (kill scrap), strikeCd (share off), strikeDmg, strikeR,
+  // shieldMax, shieldRegen, repair (HP per living zone per wave cleared), scrap (kill scrap), strikeCd (share off), strikeDmg, empStun (EMP stun share longer),
   // charges (+n), reboot (knocked-out guns recover x(1 + n) as fast), slow (enemy speed share off), big (Bulwark/Hive/boss damage taken), paint (focused target)
   perks: { on: true, every: 5, choices: 3, runChoices: true, list: [
     { id: 'he', name: 'HE Shells', desc: 'Mortar damage +30%', max: 3, dmg: { mortar: 0.3, chain: 0.3, burn: 0.3 } },
@@ -292,9 +293,9 @@ const D = {
     { id: 'regen', name: 'Shield Regenerator', desc: 'Shield recharges 60% faster', max: 3, shieldRegen: 0.6 },
     { id: 'repair', name: 'Field Repair', desc: 'Each wave cleared repairs up to 5 HP on every zone still standing', max: 3, repair: 5 },
     { id: 'salvage', name: 'Salvage Crews', desc: '+15% scrap from kills', max: 3, scrap: 0.15 },
-    { id: 'uplink', name: 'Orbital Uplink', desc: 'Strike recharges 25% faster', max: 2, strikeCd: 0.25, need: 'strike' },
-    { id: 'payload', name: 'Heavy Payload', desc: 'Strike damage +50%, blast 15% wider', max: 3, strikeDmg: 0.5, strikeR: 0.15, need: 'strike' },
-    { id: 'twin', name: 'Twin Strike', desc: 'Strike holds a second charge', max: 1, charges: 1, need: 'strike' },
+    { id: 'uplink', name: 'Fast Capacitors', desc: 'EMP recharges 25% faster', max: 2, strikeCd: 0.25, need: 'strike' },
+    { id: 'payload', name: 'Overcharge', desc: 'EMP damage +50%, stuns 30% longer', max: 3, strikeDmg: 0.5, empStun: 0.3, need: 'strike' },
+    { id: 'twin', name: 'Twin Pulse', desc: 'EMP holds a second charge', max: 1, charges: 1, need: 'strike' },
     { id: 'reboot', name: 'Rapid Reboot', desc: 'Guns knocked offline come back twice as fast', max: 1, reboot: 1 },
     { id: 'drag', name: 'Ion Drag', desc: 'Every enemy flies 8% slower', max: 2, slow: 0.08 },
     { id: 'slayer', name: 'Giant Slayer', desc: 'Bulwarks, Hives and bosses take 30% more damage', max: 3, big: 0.3 },
@@ -335,7 +336,7 @@ const D = {
     info: {
       mortar:  { name: 'Mortar', what: 'Long-range explosive artillery.', do: 'It fires on its own. Upgrade it with scrap.' },
       station: { name: 'Drone Station', what: 'Drones that hunt Droppers, even after they land.', do: 'Tap its + button below to build it.' },
-      strike:  { name: 'Orbital Strike', what: 'A heavy blast from orbit, once every 45 s.', do: 'Press Strike, then tap a spot.' },
+      strike:  { name: 'EMP', what: 'A pulse from the planet: fries small enemies, freezes the rest.', do: 'Tap EMP when they close in.' },
       railgun: { name: 'Railgun', what: 'A long-range beam that punches through armor.', do: 'Tap its + button below to build it.' },
       pref:    { name: 'Target Orders', what: 'Each gun can shoot the closest, furthest or largest enemy first.', do: 'Tap the i dot on a gun, then pick its target.' },
       focus:   { name: 'Focus Fire', what: 'Every gun in reach shoots the enemy you mark first.', do: 'Tap an enemy to mark it.' },
@@ -353,7 +354,7 @@ const D = {
       lance:   { name: 'Beam Lance', what: 'A sweeping beam that burns through armor.', do: 'Tap its + button below to build it.' },
       dropper: { name: 'Droppers', what: 'They land and drill a district.', do: 'Drones dig them out.', foe: true },
       bulwark: { name: 'Bulwarks', what: 'Armored rammers that hit for 40.', do: 'The Railgun pierces armor.', foe: true },
-      hive:    { name: 'Hives', what: 'Carriers that hold back and launch Mites.', do: 'Strike them or let the Railgun reach.', foe: true }
+      hive:    { name: 'Hives', what: 'Carriers that hold back and launch Mites.', do: 'EMP them or let the Railgun reach.', foe: true }
     }
   }
 };

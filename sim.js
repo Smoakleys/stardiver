@@ -226,7 +226,7 @@ function stepSquads(s, dt) {
     let speed = Infinity; for (const b of alive) speed = Math.min(speed, b.speed);
     if (sq.state === 'stage') {
       sq.r += Math.max(-speed, Math.min(speed, (sq.sr - sq.r) * 2)) * dt; sq.ang += sq.dir * BT.stageDrift / sq.r * dt;
-      if (lead) { lead.state = 'stage'; lead.x = Math.cos(sq.ang) * sq.r; lead.y = Math.sin(sq.ang) * sq.r; }
+      if (lead && !(lead.stun > 0)) { lead.state = 'stage'; lead.x = Math.cos(sq.ang) * sq.r; lead.y = Math.sin(sq.ang) * sq.r; }
     } else if (lead) {
       if (lead.state === 'stage') lead.state = 'fly';
       sq.r = Math.hypot(lead.x, lead.y); sq.ang = angOf(lead.x, lead.y);
@@ -238,7 +238,7 @@ function stepSquads(s, dt) {
     }
     // members steer to their slots (catching up a little faster than they fly)
     const ux = Math.cos(sq.ang), uy = Math.sin(sq.ang), tx = -uy, ty = ux, cx = lead ? lead.x : ux * sq.r, cy = lead ? lead.y : uy * sq.r;
-    for (const b of alive) { if (b === lead) continue;
+    for (const b of alive) { if (b === lead || b.stun > 0) continue;
       const m = b.slot; let gx, gy;
       if (m.ring !== undefined) { const a = sq.spin + m.ring * TAU; gx = cx + Math.cos(a) * sq.ringR; gy = cy + Math.sin(a) * sq.ringR; }
       else { gx = cx - ux * m.f + tx * m.l; gy = cy - uy * m.f + ty * m.l; }
@@ -712,6 +712,7 @@ function stepBots(s, dt) {
   for (const b of s.bots) {
     if (b.hp <= 0) continue;
     if (b.flash > 0) b.flash -= dt;
+    if (b.stun > 0) { b.stun -= dt; continue; }   // EMP (strike.js): frozen, no move, fire, drill or launch
     if (E2 && E2.moveBot(s, b, dt)) continue;   // Gunships and Jammers hold at range (enemies2.js)
     const r = Math.hypot(b.x, b.y) || 1, ux = b.x / r, uy = b.y / r;
     let v = b.speed * (ion && r < fx('ion', 'r', D.world.orbitR) ? fx('ion', 'slow', 0.7) : 1);
@@ -986,7 +987,7 @@ function resolveWave(s, maxT, dt, onEvents) {
 const API = { init(d) { D = d; if (CMD) CMD.init(d);
     const cm = { unlocked, cmdOn, cmdHas, cmdMounts: (meta, wp) => cmdOn() ? CMD.mounts(meta, wp) : Infinity };
     if (W2) W2.bind(d, Object.assign({ rnd, damage, shootDown, mountSees, clearLine, pref, prefScore, lvlMult, prestigePower, PREF_DEFAULT }, cm));
-    if (STK) STK.bind(d, Object.assign({ blast, hpm }, cm)); if (PRK) PRK.bind(d, Object.assign({ droneCount, stationPos, w2Available: m => !!(W2 && W2.available && W2.available(m).length) }, cm));
+    if (STK) STK.bind(d, Object.assign({ blast, hpm, damage, shoveOut, shootDown }, cm)); if (PRK) PRK.bind(d, Object.assign({ droneCount, stationPos, w2Available: m => !!(W2 && W2.available && W2.available(m).length) }, cm));
     if (E2) E2.bind(d, Object.assign({ rnd, hpm, eDmg, spawnBot, enemyGun, mountSees, planetHit }, cm)); }, bossType, buildMortar, newMeta, newRun, step, buy, upgradeCost, doPrestige, prestigeValue, spFor, buyTier, tierCost, setPick, has,
   waveList, upcoming, mortarRange, warpWave, warpScrap, warpCredit, nextPayWave, runSnapshot, saveState, restoreRun, resolveWave, wpMult, hpm, rwm, droneCount, syncDrones, stationPos, layoutMounts, mountCount, nearestMount,
   mountXY, mountSees, seenBy, clearLine, stationSees, railRange, mortarRate, railEvery, rampCount, rampSpeed, shieldMax, eDmg,

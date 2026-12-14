@@ -400,12 +400,21 @@
     osc('square', 900, 180, t, 0.12, filt('lowpass', 1800, 0.7, env(o, t, 0.002, 0.04, 0.11)), 0.11);
     hiss(o, t, 'bandpass', 1800, 700, 1.2, 0.002, 0.09, 0.1);
   } });
-  // Orbital Strike landing (ui_inrun.js / strike.js): a short falling whistle into one deep thump, at the level of 'orbital'
-  def('strike', { gap: 0.4, rate: 2, burst: 1, prio: 3, life: 1.6, fn: function (t, g, p) {
-    var o = out(g, p, 0.4, 1.6), k = vary(1, 0.05);
-    osc('sine', 1800 * k, 260 * k, t, 0.22, env(o, t, 0.02, 0.035, 0.2), 0.22);
-    thump(o, t + 0.2, 72 * k, 28, 0.9, 0.5);
-    hiss(o, t + 0.2, 'lowpass', 1400, 100, 0.7, 0.005, 0.8, 0.32);
+  // EMP (strike.js): a quick rising charge, then the release: a sub drop, an electric buzz and a crackle that sweeps out with the front
+  def('emp', { gap: 0.4, rate: 2, burst: 1, prio: 3, life: 1.8, fn: function (t, g) {
+    var o = out(g, 0, 0.45, 1.8), k = vary(1, 0.03), r = t + 0.09;
+    osc('sine', 180 * k, 520 * k, t, 0.1, env(o, t, 0.06, 0.12, 0.05), 0.09);
+    thump(o, r, 95 * k, 32, 0.8, 0.75);
+    osc('sawtooth', 118 * k, 70 * k, r, 0.55, filt('lowpass', 900, 2, env(o, r, 0.005, 0.16, 0.5)), 0.55);
+    osc('square', 236 * k, 140 * k, r, 0.35, filt('bandpass', 1400, 4, env(o, r, 0.004, 0.06, 0.32)), 0.35);
+    hiss(o, r, 'bandpass', 7000, 900, 1.6, 0.004, 0.6, 0.22);
+    hiss(o, r, 'lowpass', 1600, 120, 0.7, 0.005, 0.7, 0.18);
+  } });
+  // a small zap as the front fries one enemy (rate-limited: a dense pack reads as a crackle, not a wall)
+  def('empzap', { gap: 0.035, rate: 14, burst: 2, prio: 1, life: 0.2, fn: function (t, g, p) {
+    var o = out(g, p, 0.05, 0.2), k = vary(1, 0.25);
+    hiss(o, t, 'highpass', 5200 * k, 2600 * k, 0.8, 0.001, 0.05, 0.07);
+    osc('square', 1700 * k, 600 * k, t, 0.05, filt('bandpass', 2400, 3, env(o, t, 0.001, 0.025, 0.04)), 0.05);
   } });
   def('orbital', { gap: 0.3, rate: 2, burst: 1, prio: 2, life: 1, fn: function (t, g, p) {
     var o = out(g, p, 0.35, 1);
@@ -595,7 +604,8 @@
       case 'launch': play('launch', e, e.x, e.y); break;
       case 'dronedie': play('dronedie', e, e.x, e.y); break;
       case 'orbital': play('orbital', e, e.x, e.y); break;
-      case 'strike': play('strike', e, e.x, e.y); break;
+      case 'emp': play('emp', e); break;
+      case 'empzap': play('empzap', e, e.x, e.y); break;
       case 'perkoffer': play('chime', e); break;
       case 'sun': play('sun', e); break;
       case 'reserve': play('chime', e); break;

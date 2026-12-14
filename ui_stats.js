@@ -53,7 +53,7 @@
     if (kind === 'shot') return (gunOwner[t] ? botName(gunOwner[t]) : cap(t)) + ' fire';
     return cap(k);
   }
-  function wpName(wp) { var W = D.weapons && D.weapons[wp]; return (W && W.name) || cap(wp); }
+  function wpName(wp) { var W = D.weapons && D.weapons[wp]; return (W && W.name) || (wp === 'emp' ? 'EMP' : cap(wp)); }
   function wpOf(src) { return SRC_WP[src] || src || 'other'; }
   // weapons to list: in this run's levels and either levelled, or with an upgrade button that is not hidden (locked slots stay out)
   function weaponKeys(s) {

@@ -1,6 +1,6 @@
-/* Stardiver: Planet Defense — in-run decisions UI (#3): Orbital Strike button, tap cards and focus fire, the perk pick card.
-   - Strike: the round button over the dock's left edge shows the recharge ring. Press it (it turns red: "aim"), then tap a
-     spot in the arena; press it again or Esc to cancel. A tap while aiming is always the strike, never a card.
+/* Stardiver: Planet Defense — in-run decisions UI (#3): EMP button, tap cards and focus fire, the perk pick card.
+   - EMP: the round button over the dock's left edge shows the recharge ring. One tap sends the pulse out from the planet
+     (strike.js); there is nothing to aim. draw() paints the front and the crackle on every enemy it froze.
    - Tap an enemy: its card (name, HP now / max, armor, what it does) and focus fire on it (guns that reach it prefer it while
      it lives). Tap a gun emplacement or the drone station: its card (level, damage, rate, range, target preference) and its
      range drawn on the field. Tap empty space: cards close. A tap is a press and release that barely moves; drags, pinches
@@ -8,7 +8,7 @@
    - Perks: when the sim holds an offer (perks.js s.pk.offers) a card sits above the dock while the battle keeps running.
      It waits for the player (no auto-pick, no pause); Hide folds it into a pill. It shows once no dialog is open, so an
      offer that came due while the wave played out on its own (away resolve) appears when the player is back.
-   Hooks: render.js frame() calls SDInRunFx.draw (markers, focus reticle, range rings); ui_stats.js calls SDInRunUI.statsHtml. */
+   Hooks: render.js frame() calls SDInRunFx.draw (EMP front, stun crackle, focus reticle, range rings); ui_stats.js calls SDInRunUI.statsHtml. */
 (function () {
   'use strict';
   var D = window.SD_DATA, Sim = window.SDSim, K = window.SDStrike, PK = window.SDPerks, W2 = window.SDWeapons2;
@@ -44,15 +44,14 @@
     '-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);touch-action:manipulation;transition:color .2s,border-color .2s,box-shadow .2s}',
     '#sdStrike::after{content:"";position:absolute;inset:-6px}',
     '#sdStrike svg.ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}',
-    '#sdStrike .tr{fill:none;stroke:rgba(255,255,255,.08);stroke-width:2.5}#sdStrike .pg{fill:none;stroke:rgba(255,160,90,.55);stroke-width:2.5;stroke-linecap:round;transition:stroke-dashoffset .12s linear}',
-    '#sdStrike b{font-size:11px;font-weight:600;letter-spacing:.12em;line-height:1;position:relative}',
+    '#sdStrike .tr{fill:none;stroke:rgba(255,255,255,.08);stroke-width:2.5}#sdStrike .pg{fill:none;stroke:rgba(120,220,255,.5);stroke-width:2.5;stroke-linecap:round;transition:stroke-dashoffset .12s linear}',
+    '#sdStrike b{font-size:13px;font-weight:700;letter-spacing:.1em;line-height:1;position:relative}',
     '#sdStrike i{font-style:normal;font-size:11px;font-variant-numeric:tabular-nums;line-height:1;position:relative}',
-    '#sdStrike .ch{display:flex;gap:3px;height:4px;position:relative}#sdStrike .ch span{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.18)}#sdStrike .ch span.on{background:#ffb070}',
-    '#sdStrike.ready{color:#ffd2b0;border-color:rgba(255,160,90,.6);box-shadow:0 0 14px rgba(255,140,70,.28)}#sdStrike.ready .pg{stroke:#ffb070}',
-    '#sdStrike.armed{color:#fff;border-color:#ff5a4a;background:rgba(90,16,16,.82);box-shadow:0 0 18px rgba(255,70,60,.5);animation:sdArm 1s ease-in-out infinite}',
-    '@keyframes sdArm{50%{box-shadow:0 0 6px rgba(255,70,60,.25)}}',
-    '#sdStrikeHint{position:absolute;z-index:11;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:10px;font-size:12px;letter-spacing:.06em;',
-    'background:rgba(60,10,10,.78);border:1px solid rgba(255,90,74,.5);color:#ffe0da;pointer-events:none;white-space:nowrap}',
+    '#sdStrike .ch{display:flex;gap:3px;height:4px;position:relative}#sdStrike .ch span{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.18)}#sdStrike .ch span.on{background:#8fe6ff}',
+    '#sdStrike.ready{color:#e6f9ff;border-color:rgba(130,225,255,.75);background:rgba(10,40,58,.78);animation:sdEmpRdy 1.8s ease-in-out infinite}#sdStrike.ready .pg{stroke:#9fe8ff}',
+    '@keyframes sdEmpRdy{50%{border-color:rgba(130,225,255,.35)}}',
+    '#sdStrike.fired{animation:sdEmpGo .45s cubic-bezier(.2,.8,.3,1)}',
+    '@keyframes sdEmpGo{0%{transform:scale(.86);background:rgba(170,240,255,.55);color:#fff}100%{transform:scale(1)}}',
     '#sdInfo{position:absolute;z-index:12;left:calc(var(--sal) + 8px);width:236px;max-width:calc(100vw - 70px);padding:9px 11px 10px;border-radius:12px;',
     'background:rgba(6,10,22,.88);border:1px solid var(--hair2);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:12px;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.45)}',
     '#sdInfo .hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 -4px 4px 0}#sdInfo .hd b{font-size:13px;font-weight:600;letter-spacing:.04em}',
@@ -73,22 +72,20 @@
     'color:var(--gold);border-color:rgba(232,193,112,.55);background:var(--glass-hi);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:sdPill 1.6s ease-in-out infinite}',
     '@keyframes sdPill{50%{border-color:rgba(232,193,112,.2)}}',
     '.sdi-toast{border-color:rgba(232,193,112,.45) !important}',
-    '.sdh-calm #sdStrike.armed,.sdh-calm #sdPerkPill{animation:none !important}',
-    '#game.sd-aim{cursor:crosshair}'
+    '.sdh-calm #sdStrike,.sdh-calm #sdPerkPill{animation:none !important}'
   ].join('\n');
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   /* ---------- elements ---------- */
   var C = 2 * Math.PI * 25;
   var btn = el('button', 'hidden', '<svg class="ring" viewBox="0 0 58 58"><circle class="tr" cx="29" cy="29" r="25"/><circle class="pg" cx="29" cy="29" r="25" stroke-dasharray="' +
-    C.toFixed(2) + '" stroke-dashoffset="' + C.toFixed(2) + '"/></svg><b>STRIKE</b><i></i><span class="ch"></span>');
-  btn.id = 'sdStrike'; btn.type = 'button'; btn.setAttribute('aria-label', 'Orbital Strike');
+    C.toFixed(2) + '" stroke-dashoffset="' + C.toFixed(2) + '"/></svg><b>EMP</b><i></i><span class="ch"></span>');
+  btn.id = 'sdStrike'; btn.type = 'button'; btn.setAttribute('aria-label', 'EMP pulse');
   var btnPg = btn.querySelector('.pg'), btnT = btn.querySelector('i'), btnCh = btn.querySelector('.ch');
-  var hint = el('div', 'hidden', 'Tap a spot to strike'); hint.id = 'sdStrikeHint';
   var info = el('div', 'hidden'); info.id = 'sdInfo'; info.setAttribute('role', 'dialog');
   var perk = el('div', 'hidden'); perk.id = 'sdPerk'; perk.setAttribute('role', 'dialog'); perk.setAttribute('aria-label', 'Choose a perk');
   var pill = el('button', 'hidden', 'PERK READY · CHOOSE'); pill.id = 'sdPerkPill'; pill.type = 'button';
-  [btn, hint, info, perk, pill].forEach(function (e) { document.body.appendChild(e); });
+  [btn, info, perk, pill].forEach(function (e) { document.body.appendChild(e); });
   var canvas = $('game');
 
   function toast(text) {
@@ -97,28 +94,19 @@
     setTimeout(function () { t.remove(); }, 2700);
   }
 
-  /* ---------- Orbital Strike ---------- */
-  var armed = false, tipShown = false;
-  function setArmed(on) {
-    armed = !!on && strikeOn();
-    setCls(btn, 'armed', armed); setCls(hint, 'hidden', !armed); setCls(canvas, 'sd-aim', armed);
-    btn.setAttribute('aria-pressed', armed ? 'true' : 'false');
-  }
-  btn.addEventListener('click', function (ev) {
-    ev.preventDefault();
-    var s = cur(); if (!live() || !strikeOn()) return;
-    if (armed) { setArmed(false); return; }
-    if (!K.ready(s)) { toast('Strike ready in ' + dec(K.cdLeft(s), 1) + ' s'); return; }
-    closeCard(); setArmed(true);
-  });
-  btn.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
-  function fireAt(wx, wy) {
-    var s = cur(); if (!s) return false;
-    var ok = K.fire(s, wx, wy);
-    setArmed(false);
-    if (!ok) toast('Strike not ready');
+  /* ---------- EMP ---------- */
+  var armed = false;   // kept for the tutorial and old callers: the EMP has no aim step, so it is never armed
+  function setArmed() { armed = false; }
+  function pulse() {
+    var s = cur(); if (!live() || !strikeOn()) return false;
+    if (!K.ready(s)) { toast('EMP in ' + dec(K.cdLeft(s), 0) + ' s'); return false; }
+    var ok = K.fire(s);
+    if (ok) { closeCard(); btn.classList.remove('fired'); void btn.offsetWidth; btn.classList.add('fired'); }
     return ok;
   }
+  btn.addEventListener('click', function (ev) { ev.preventDefault(); pulse(); });
+  btn.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+  function fireAt() { return pulse(); }
 
   /* ---------- taps on the field ---------- */
   var ptrs = {}, nPtr = 0, multi = false;
@@ -156,7 +144,6 @@
   function tapAt(sx, sy) {
     var s = cur(); if (!live()) return;
     var w = toWorld(sx, sy);
-    if (armed) { fireAt(w.x, w.y); return; }
     var hit = pickAt(s, w.x, w.y);
     if (!hit) { closeCard(); return; }
     if (hit.kind === 'bot') { sel = { kind: 'bot', bot: hit.bot }; if (focusOn()) K.setFocus(s, hit.bot); }
@@ -170,7 +157,7 @@
     else { var ms = s.mounts || [], m = null; for (var i = 0; i < ms.length; i++) if (ms[i].wp === wp) { m = ms[i]; break; } if (!m) return false; sel = { kind: 'mount', id: m.id }; }
     selT = 0; renderCard(true); return true;
   }
-  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { if (armed) setArmed(false); else closeCard(); } });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { closeCard(); } });
 
   /* ---------- cards ---------- */
   var sel = null, selT = 0, goneT = 0;
@@ -316,8 +303,8 @@
   function frame(now) {
     requestAnimationFrame(frame);
     var s = cur(), on = live();
-    if (s !== lastS) { lastS = s; closeCard(); setArmed(false); hiddenOffer = null; shownOffer = null; lastOffer = null; impacts.length = 0; prevQ = []; }
-    if (!on) { setCls(btn, 'hidden', true); if (armed) setArmed(false); if (sel) closeCard(); updatePerk(); return; }
+    if (s !== lastS) { lastS = s; closeCard(); hiddenOffer = null; shownOffer = null; lastOffer = null; waves.length = 0; }
+    if (!on) { setCls(btn, 'hidden', true); if (sel) closeCard(); updatePerk(); return; }
     if (now < nextT) return;
     nextT = now + 100;
     // strike button
@@ -326,15 +313,12 @@
     if (sOn) {
       placeLow(btn);
       var rd = K.ready(s), p = K.progress(s), mx = K.maxCharges(s), ch = K.charges(s);
-      if (rd && !tipShown) { tipShown = true; toast('Orbital Strike ready: press it, then tap a spot'); }
-      setCls(btn, 'ready', rd && !armed);
+      setCls(btn, 'ready', rd);
       var off = (C * (1 - (rd && ch >= mx ? 1 : p))).toFixed(2); if (btnPg._o !== off) { btnPg._o = off; btnPg.setAttribute('stroke-dashoffset', off); }
-      setText(btnT, armed ? 'AIM' : rd && ch >= mx ? 'READY' : dec(K.cdLeft(s), 0) + ' s');
+      setText(btnT, rd && ch >= mx ? 'READY' : dec(K.cdLeft(s), 0) + ' s');
       var dots = ''; if (mx > 1) for (var i = 0; i < mx; i++) dots += '<span' + (i < ch ? ' class="on"' : '') + '></span>';
       setHtml(btnCh, dots);
-      if (armed && !rd) setArmed(false);
-      var top = $('top'); hint.style.top = Math.round((top ? top.getBoundingClientRect().bottom : 40) + 44) + 'px';
-    } else if (armed) setArmed(false);
+    }
     // cards follow the live numbers
     if (sel) {
       if (sel.kind === 'bot' && !(sel.bot.hp > 0 && s.bots.indexOf(sel.bot) >= 0)) { if (!goneT) goneT = now + 1200; else if (now > goneT) { closeCard(); } }
@@ -345,35 +329,61 @@
   requestAnimationFrame(frame);
 
   /* ---------- drawing on the field (called by render.js frame, screen space) ---------- */
-  var impacts = [], prevQ = [];
+  var waves = [];   // EMP pulses being drawn: { n, r0, R, T, t0 } (sim time), kept a moment after the sim is done with them
+  // a ring whose edge crackles: n points, each nudged in or out by up to j px (fresh every frame, so it buzzes)
+  function jagRing(ctx, x, y, r, j, n) {
+    ctx.beginPath();
+    for (var i = 0; i <= n; i++) { var a = i / n * Math.PI * 2, rr = r + (i % n ? (Math.random() * 2 - 1) * j : 0);
+      if (i) ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    ctx.stroke();
+  }
   function draw(ctx, s, dt, v) {
     if (!s || !v || !v.w2s) return;
     var u = U(); if (u && u.screen !== 'run') return;
     var dpr = v.dpr || 1, Kp = v.K || 1, t = (window.performance && performance.now ? performance.now() : Date.now()) / 1000;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.setLineDash && ctx.setLineDash([]);
-    var q = (s.stk && s.stk.q) || [];
-    for (var i = 0; i < prevQ.length; i++) if (prevQ[i].done && q.indexOf(prevQ[i]) < 0) impacts.push({ x: prevQ[i].x, y: prevQ[i].y, r: prevQ[i].r, t: 0 });
-    prevQ = q.slice();
-    // aim mode: the reach of the strike
-    if (armed && D.strike) { var c0 = v.w2s(0, 0); ctx.strokeStyle = 'rgba(255,90,74,0.35)'; ctx.lineWidth = 1; ctx.setLineDash && ctx.setLineDash([4, 6]);
-      ctx.beginPath(); ctx.arc(c0.x, c0.y, (D.strike.maxR || D.world.spawnR) * Kp, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash && ctx.setLineDash([]); }
-    // incoming strikes: target ring that closes in as the strike falls
-    for (i = 0; i < q.length; i++) { var a = q[i], p = v.w2s(a.x, a.y), R = a.r * Kp, f = Math.min(1, a.t / a.T);
-      ctx.strokeStyle = 'rgba(255,96,72,0.9)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,200,150,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(2, R * (1 - f)), 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,80,60,' + (0.06 + 0.12 * f).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,120,90,0.8)'; ctx.lineWidth = 1; ctx.beginPath();
-      ctx.moveTo(p.x - R - 6, p.y); ctx.lineTo(p.x - R * 0.5, p.y); ctx.moveTo(p.x + R * 0.5, p.y); ctx.lineTo(p.x + R + 6, p.y);
-      ctx.moveTo(p.x, p.y - R - 6); ctx.lineTo(p.x, p.y - R * 0.5); ctx.moveTo(p.x, p.y + R * 0.5); ctx.lineTo(p.x, p.y + R + 6); ctx.stroke();
-      // the beam from orbit, brightening as it lands
-      ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,170,130,' + (0.15 + 0.5 * f * f).toFixed(3) + ')'; ctx.lineWidth = 1 + 3 * f * f;
-      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 40, p.y - 900); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
-    // landed strikes: a shock ring
-    for (i = impacts.length - 1; i >= 0; i--) { var m = impacts[i]; m.t += dt; if (m.t > 0.6) { impacts.splice(i, 1); continue; }
-      var pm = v.w2s(m.x, m.y), g = m.t / 0.6; ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = 'rgba(255,190,140,' + (0.9 * (1 - g)).toFixed(3) + ')'; ctx.lineWidth = 3 * (1 - g) + 1;
-      ctx.beginPath(); ctx.arc(pm.x, pm.y, m.r * Kp * (0.6 + 0.9 * g), 0, Math.PI * 2); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
+    var calm = document.body.classList.contains('sdh-calm');
+    // EMP: pick up a new pulse from the sim
+    var p = s.stk && s.stk.p;
+    if (p && (!waves.length || waves[waves.length - 1].n !== p.n)) waves.push({ n: p.n, r0: p.r0, R: p.R, T: p.T, t0: s.t - p.t });
+    if (waves.length) {
+      var c0 = v.w2s(0, 0);
+      ctx.globalCompositeOperation = 'lighter';
+      for (var i = waves.length - 1; i >= 0; i--) {
+        var wv = waves[i], age = s.t - wv.t0, FADE = 0.35;
+        if (age > wv.T + FADE || age < -0.5) { waves.splice(i, 1); continue; }
+        var f = Math.max(0, Math.min(1, age / wv.T)), R = K.front(wv, age) * Kp, out = Math.max(0, (age - wv.T) / FADE), al = (1 - out) * (1 - 0.45 * f);
+        // the shield rim flares as the pulse leaves it
+        if (age < 0.3) { ctx.strokeStyle = 'rgba(200,245,255,' + (0.7 * (1 - age / 0.3)).toFixed(3) + ')'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(c0.x, c0.y, wv.r0 * Kp, 0, Math.PI * 2); ctx.stroke(); }
+        // a soft band trailing the front
+        var band = Math.min(R - wv.r0 * Kp, 34 * Kp);
+        if (band > 2 && ctx.createRadialGradient) {
+          var gr = ctx.createRadialGradient(c0.x, c0.y, Math.max(0, R - band), c0.x, c0.y, R);
+          gr.addColorStop(0, 'rgba(60,170,255,0)'); gr.addColorStop(1, 'rgba(110,215,255,' + (0.26 * al).toFixed(3) + ')');
+          ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(c0.x, c0.y, R, 0, Math.PI * 2); ctx.arc(c0.x, c0.y, Math.max(0, R - band), 0, Math.PI * 2, true); ctx.fill();
+        }
+        // the front: a crisp line that crackles, with a fainter echo just behind it
+        ctx.strokeStyle = 'rgba(150,230,255,' + (0.5 * al).toFixed(3) + ')'; ctx.lineWidth = 1;
+        jagRing(ctx, c0.x, c0.y, R - 7 * Kp * (1 - f * 0.5), calm ? 0 : 2.5, 96);
+        ctx.strokeStyle = 'rgba(225,250,255,' + (0.95 * al).toFixed(3) + ')'; ctx.lineWidth = 2 - f;
+        jagRing(ctx, c0.x, c0.y, R, calm ? 0 : 1.6 + 2 * f, 140);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    // EMP stun: a few short arcs that flicker around each frozen enemy (thin, so the unit stays readable)
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 1;
+    for (var bi = 0; bi < s.bots.length; bi++) { var bt = s.bots[bi]; if (!(bt.stun > 0) || bt.hp <= 0) continue;
+      var pb = v.w2s(bt.x, bt.y), rb = Math.max(5, bt.size * 0.7 * Kp + 2), la = Math.min(1, bt.stun / 0.6);
+      if (Math.random() < 0.25 && !calm) continue;   // flicker
+      ctx.strokeStyle = 'rgba(170,235,255,' + (0.75 * la).toFixed(3) + ')';
+      var nArc = bt.size >= 11 ? 3 : 2;
+      for (var aj = 0; aj < nArc; aj++) { var a0 = Math.random() * Math.PI * 2, sp = 0.5 + Math.random() * 0.5; ctx.beginPath();
+        for (var q = 0; q <= 4; q++) { var aa = a0 + sp * q / 4, rr2 = rb * (0.85 + Math.random() * 0.35);
+          if (q) ctx.lineTo(pb.x + Math.cos(aa) * rr2, pb.y + Math.sin(aa) * rr2); else ctx.moveTo(pb.x + Math.cos(aa) * rr2, pb.y + Math.sin(aa) * rr2); }
+        ctx.stroke(); } }
+    ctx.globalCompositeOperation = 'source-over';
     // focus fire reticle
     var fb = K && K.focused ? K.focused(s) : null;
     if (fb) { var pf = v.w2s(fb.x, fb.y), rf = Math.max(9, fb.size * 0.75 * Kp + 5), sp = t * 1.6;
@@ -402,10 +412,11 @@
     if (!s) return '';
     var h = '', row = function (k, v2) { return '<div class="sds-row"><span class="dim">' + k + '</span><span class="num">' + v2 + '</span></div>'; };
     if (strikeOn()) {
-      h += '<div class="sds-h">ORBITAL STRIKE</div>';
+      h += '<div class="sds-h">EMP</div>';
       h += row('Status', K.ready(s) ? 'ready' + (K.maxCharges(s) > 1 ? ' · ' + K.charges(s) + ' of ' + K.maxCharges(s) + ' charges' : '') : 'recharging · ' + dec(K.cdLeft(s), 1) + ' s');
-      h += row('Damage', num(K.dmgNow(s)) + ' within ' + dec(K.radius(s), 1) + ' pt');
-      h += row('Recharge', dec(K.cdFull(s), 1) + ' s · lands ' + dec(D.strike.delay, 1) + ' s after the tap');
+      h += row('Damage', num(K.dmgNow(s)) + ' out to ' + dec(K.reach(s), 0) + ' pt');
+      h += row('Stun', dec(K.stunFor(s, {}), 1) + ' s · bosses ' + dec(K.stunFor(s, { boss: true }), 1) + ' s');
+      h += row('Recharge', dec(K.cdFull(s), 1) + ' s');
     }
     if (perksOn()) {
       var pk = s.pk, ord = pk ? pk.order : [], cnt = {};

@@ -26,7 +26,7 @@ function ensure(s) {
   return s.pk;
 }
 function blankM() { return { dmg: {}, rate: {}, drones: 0, respawn: 0, droneRate: 0, shieldMax: 0, shieldRegen: 0, repair: 0, scrap: 0,
-  strikeCd: 0, strikeDmg: 0, strikeR: 0, charges: 0, reboot: 0, slow: 0, big: 0, paint: 0 }; }
+  strikeCd: 0, strikeDmg: 0, strikeR: 0, empStun: 0, charges: 0, reboot: 0, slow: 0, big: 0, paint: 0 }; }
 // sum every picked stack into one table the hooks read
 function rebuild(s) {
   const pk = s.pk, m = blankM();

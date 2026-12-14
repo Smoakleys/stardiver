@@ -302,7 +302,7 @@
     plus: '<path d="M8 3v10M3 8h10"/>', tick: '<path d="M3.5 8.5l3 3 6-7"/>',
     info: '<path d="M5 4.2v.1M5 6.5v4"/>',
     flag: '<path d="M3 14V2.5M3 3h8l-2 3 2 3H3"/>',
-    strike: '<path d="M8 1.5v7M5 6l3 3 3-3"/><path d="M3 13.5h10"/>', pref: '<circle cx="8" cy="8" r="4.5"/><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"/>',
+    strike: '<circle cx="8" cy="8" r="2"/><path d="M3.8 3.8a6 6 0 0 0 0 8.4M12.2 3.8a6 6 0 0 1 0 8.4"/>', pref: '<circle cx="8" cy="8" r="4.5"/><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"/>',
     focus: '<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.5"/>', perks: '<path d="M8 2l1.7 3.6 4 .5-2.9 2.7.7 3.9L8 10.8l-3.5 1.9.7-3.9L2.3 6.1l4-.5z"/>',
     tree: '<path d="M6 2.5h4M6.8 2.5v4L3.5 13a1 1 0 0 0 .9 1.5h7.2a1 1 0 0 0 .9-1.5L9.2 6.5v-4"/>',
     defense: '<path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/>', stats: '<path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5"/>',

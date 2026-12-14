@@ -75,8 +75,7 @@
     missile: 'Missile Pods unlocked! Tap + to build them. They hunt far targets.',
     lance: 'Beam Lance unlocked! Tap + to build it. It melts armor.',
     defense: 'Let\'s toughen up the shield. Tap Defense.',
-    strike: 'Orbital Strike is ready! Tap Strike.',
-    strikeArmed: 'Now tap right on top of them!',
+    strike: 'EMP is ready! Tap it when they close in.',
     pref: 'Tell your guns who to shoot first. Tap the i, then pick.',
     focus: 'Got a big one? Tap it and every gun hits it first.',
     perks: 'Bonus time! Pick one. The fight keeps going.',
@@ -323,7 +322,6 @@
         (cur.adds || []).forEach(function (a) { if (a === 'treeuse') return; chips += '<span>' + esc(String(CMD.info(a).name || a).toUpperCase()) + '</span>'; });
       }
       tx = k === 'guns' ? gunsLine() : line(k);
-      if (k === 'strike' && window.SDInRunUI && window.SDInRunUI.armed) tx = SAY.strikeArmed;
       var act = (COACH[k] || {}).act;
       if (act === 'build' && !t.skip) btn = 'LATER';
     }
@@ -518,7 +516,7 @@
     if (act === 'build' && isBuilt(s, k)) finishCoach(t);
     else if (act === 'defense' && (s.defense || 0) > 0) finishCoach(t);
     else if (act === 'strike') { if (window.SDInRunUI && window.SDInRunUI.armed) armedSeen = true;
-      for (var a = 0; a < evs.length; a++) if (evs[a].k === 'strikeaim' || evs[a].k === 'strike') { finishCoach(t); return; } }
+      for (var a = 0; a < evs.length; a++) if (evs[a].k === 'emp') { finishCoach(t); return; } }
     else if (act === 'pref') { var p = JSON.stringify(meta.pref || {}); if (prefAt === null) prefAt = p; else if (p !== prefAt) finishCoach(t); }
     else if (act === 'focus') { if (s.focus) finishCoach(t); }
     else if (act === 'perk') { for (var b = 0; b < evs.length; b++) if (evs[b].k === 'perk') { finishCoach(t); return; }
