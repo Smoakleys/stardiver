@@ -12,6 +12,11 @@ const D = {
           bossAt: 0.75,  // boss warps in at 75% of the spawn window
           bossFrom: 5,   // the first Warden: wave 5 (about 3 minutes in), not seconds into the first fight (owner's ask)
           // calm opening: waves 1..until ramp Mite/Dropper counts from count0 and every bot's speed from speed0 up to full
+          // the opening (waves 1..5, up to the first Warden), x on top of the ramp: more Mites, flying looser (spacing) so one
+          // shell can't wipe a whole wing, faster, and a shorter stand-off before they dive (skirm). Measured with a player who
+          // buys every Mortar level: wave 1 shield ~92%, waves 2-4 ~70-85% with a few Mites slipping through, wave 5 ~55%, then
+          // back to the normal curve. Pressure, never a loss (owner's ask)
+          opening: { count: [2, 3.5, 3, 2.6, 1.3], spacing: [2, 3.4, 3.4, 3, 1.6], speed: [1.2, 1.5, 1.4, 1.3, 1.1], skirm: [0.5, 0.3, 0.3, 0.3, 0.6] },
           ramp: { until: 9, count0: 0.15, speed0: 0.6, bossHp0: 0.25, scrap0: 2.4 } },  // bossHp0: Warden HP; scrap0: scrap per Mite/Dropper (fewer but richer)
   bots: {
     // Mites are a swarm: 3x the count of the old Mite at 1/3 HP, scrap and leak each

@@ -121,6 +121,7 @@ function hpm(w) { return Math.pow(D.wave.hpGrowth, w - 1); }
 function rwm(w) { return Math.pow(D.wave.scrapGrowth, w - 1); }
 // calm opening: 0 at wave 1, 1 from wave ramp.until on
 function rampF(w) { const R = D.wave.ramp; if (!R) return 1; return Math.max(0, Math.min(1, (w - 1) / Math.max(1, R.until - 1))); }
+function opening(w, k) { const O = D.wave.opening, a = O && O[k]; return a && w >= 1 && w <= a.length ? a[w - 1] : 1; }
 function rampCount(w) { const R = D.wave.ramp; return R ? R.count0 + (1 - R.count0) * rampF(w) : 1; }
 function rampLerp(w, k) { const R = D.wave.ramp; return R && R[k] !== undefined ? R[k] + (1 - R[k]) * rampF(w) : 1; }
 function rampSpeed(w) { const R = D.wave.ramp; return R ? R.speed0 + (1 - R.speed0) * rampF(w) : 1; }
@@ -128,7 +129,7 @@ function baseCounts(w, meta) {
   const c = {}, BT = D.battle;
   for (const k of ['mite', 'dropper', 'bulwark', 'hive']) {
     const b = D.bots[k]; if (w < b.first || (meta && cmdOn() && !CMD.foe(meta, k))) { c[k] = 0; continue; }   // Command Core: enemy types arrive level by level
-    let n = b.count(w); if (k === 'mite' || k === 'dropper') n = Math.max(1, Math.round(n * rampCount(w)));
+    let n = b.count(w); if (k === 'mite' || k === 'dropper') n = Math.max(1, Math.round(n * rampCount(w) * (k === 'mite' ? opening(w, 'count') : 1)));
     if (k === 'mite' && BT) n = Math.round(n * BT.miteMult);
     c[k] = n;
   }
@@ -136,7 +137,7 @@ function baseCounts(w, meta) {
 }
 // every bot of the regular wave, as squads (no boss); counts and the clear bonus use this
 function waveSquads(w, s, meta) {
-  const BT = D.battle, c = baseCounts(w, meta || (s && s.meta)), sp = BT.spacing, out = [], rr = () => s ? rnd(s) : 0.5;
+  const BT = D.battle, c = baseCounts(w, meta || (s && s.meta)), sp = BT.spacing * opening(w, 'spacing'), out = [], rr = () => s ? rnd(s) : 0.5;
   if (E2) E2.counts(w, s, c);   // wave modifiers (Swarm)
   let mites = c.mite;
   const take = n => { const k = Math.min(mites, n); mites -= k; return k; };
@@ -206,7 +207,7 @@ function spawnSquad(s, q) {
 }
 function breakFormation(s, b) {
   const BT = D.battle; b.sq = 0; b.slot = null; b.state = 'fly';
-  if (b.type === 'mite') { b.skR = BT.skirm.r[0] + (BT.skirm.r[1] - BT.skirm.r[0]) * rnd(s); b.skT = BT.skirm.time[0] + (BT.skirm.time[1] - BT.skirm.time[0]) * rnd(s); b.skDir = b.skDir || (rnd(s) < 0.5 ? -1 : 1); }
+  if (b.type === 'mite') { b.skR = BT.skirm.r[0] + (BT.skirm.r[1] - BT.skirm.r[0]) * rnd(s); b.skT = (BT.skirm.time[0] + (BT.skirm.time[1] - BT.skirm.time[0]) * rnd(s)) * opening(s.wave, 'skirm'); b.skDir = b.skDir || (rnd(s) < 0.5 ? -1 : 1); }
 }
 function releaseSquad(s, sq) { if (sq.state !== 'stage') return; sq.state = 'advance'; s.events.push({ k: 'assault', ang: sq.ang, kind: sq.kind }); }
 function stepSquads(s, dt) {
@@ -252,7 +253,7 @@ function spawnBot(s, type, elite, ang, x, y) {
   const b = D.bots[type], m = hpm(s.wave) * (type === 'super' ? superStep(s.wave) : type === 'boss' ? rampLerp(s.wave, 'bossHp0') : 1);
   const R = D.world.spawnR;
   const bot = { id: s.nextId++, type, elite, x: x !== undefined ? x : Math.cos(ang) * R, y: y !== undefined ? y : Math.sin(ang) * R,
-    hp: b.hp * m, maxhp: b.hp * m, armor: (b.armor || 0) * hpm(s.wave), speed: b.speed * rampSpeed(s.wave), size: b.size, boss: type === 'boss' || type === 'super', bombCd: b.bombEvery || 0,
+    hp: b.hp * m, maxhp: b.hp * m, armor: (b.armor || 0) * hpm(s.wave), speed: b.speed * rampSpeed(s.wave) * opening(s.wave, 'speed'), size: b.size, boss: type === 'boss' || type === 'super', bombCd: b.bombEvery || 0,
     state: 'fly', flash: 0, shred: 0, marked: 0, launchCd: b.launchEvery || 0, wob: rnd(s) * TAU, zone: -1, counted: x === undefined };
   if (E2) E2.onSpawn(s, bot);   // elites, wave modifiers, hold radius
   s.bots.push(bot); return bot;
