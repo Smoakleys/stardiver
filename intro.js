@@ -37,13 +37,13 @@ var KINDS = {
 };
 // defenses: the first time each one is built, it gets the same kind of intro, in the defenses' gold (key 'def:<wp>')
 var DEFS = {
-  mortar:  { name: 'MORTAR', role: 'one-shots Mites' },   // the first defense: shown by the tutorial (or at wave 1 if skipped)
-  station: { name: 'DRONE STATION', role: 'drones hunt' },
-  railgun: { name: 'RAILGUN', role: 'pierces lines' },
-  flak:    { name: 'FLAK BATTERY', role: 'shreds swarms' },
-  tesla:   { name: 'TESLA COIL', role: 'chain arcs' },
-  missile: { name: 'MISSILE POD', role: 'homing salvos' },
-  lance:   { name: 'BEAM LANCE', role: 'burns armor' }
+  mortar:  { name: 'MORTAR', role: 'long-range explosive' },   // the first defense: shown by the tutorial (or at wave 1 if skipped)
+  station: { name: 'DRONE STATION', role: 'hunter drones' },
+  railgun: { name: 'RAILGUN', role: 'piercing beam' },
+  flak:    { name: 'FLAK BATTERY', role: 'airburst shells' },
+  tesla:   { name: 'TESLA COIL', role: 'chain lightning' },
+  missile: { name: 'MISSILE POD', role: 'homing missiles' },
+  lance:   { name: 'BEAM LANCE', role: 'sweeping beam' }
 };
 var SILENT = { splinter: 1 };   // seen without an intro of their own
 // the first time a defense gets its second gun (level 10; data.js mounts / mounts2), the same intro on the new gun (key 'gun2:<wp>')

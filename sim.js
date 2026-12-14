@@ -161,7 +161,9 @@ function waveList(w, meta) {  // flat list of every bot in the wave, escorts inc
   if (!D.battle) { const list = [], c = baseCounts(w, meta); for (const k in c) for (let i = 0; i < c[k]; i++) list.push({ type: k, elite: false }); return list; }
   const list = []; for (const q of waveSquads(w, null, meta)) for (const m of q.members) list.push({ type: m.type, elite: false }); return list;
 }
-function bossType(w) { return w % D.wave.superEvery === 0 ? 'super' : 'boss'; }
+function bossType(w) { return w < (D.wave.bossFrom || 1) ? null : w % D.wave.superEvery === 0 ? 'super' : 'boss'; }   // null: no boss this wave
+// a wave with no boss pays its Warden's kill scrap into the clear bonus instead, so the opening economy stays as it was
+function noBossScrap(w) { return bossType(w) ? 0 : killScrap('boss', w); }
 function startWave(s) {
   s.snap = runSnapshot(s);   // start-of-wave save point (a reload replays this wave from here, it never keeps mid-wave gains)
   s.wave++; s.win = (CMD && CMD.early(s.wave, s.meta)) || D.wave.spawnWindow; s.phase = 'spawning'; s.phaseT = s.win; s.leakedThisWave = false; s.waveScrap = 0; s.bossOut = false; s.boss = null;
@@ -780,16 +782,18 @@ function step(s, dt) {
     // the boss warps in at bossAt of the spawn window, or early once the last regular bot has spawned and the rest are dead
     if (!s.bossOut && (el >= (D.wave.bossAt || 1) * W || (!s.queue.length && !s.bots.length))) {
       s.bossOut = true; const bt = bossType(s.wave);
+      if (bt) {
       const F = s.fronts, ba = F && F.aim ? F.rot + Math.floor(rnd(s) * F.n) * TAU / F.n + (rnd(s) - 0.5) * 0.3 : rnd(s) * TAU;   // Command Core: aimed at a gun early on
       if (D.battle) { const r = spawnSquad(s, Object.assign(bossSquad(s.wave, bt), { ang: ba })); s.boss = r.lead; } else s.boss = spawnBot(s, bt, false, rnd(s) * TAU);
       s.events.push({ k: 'boss', type: bt, name: D.bots[bt].name, w: s.wave });
+      }
     }
     if (s.bossOut && !s.queue.length && !s.bots.length) {
       // wave cleared: the bonus pays after the boss is gone
-      const list = waveList(s.wave, s.meta); list.push({ type: bossType(s.wave) });
+      const list = waveList(s.wave, s.meta), bt0 = bossType(s.wave); if (bt0) list.push({ type: bt0 });
       const full = list.reduce((a, e) => a + D.bots[e.type].scrap * (e.type === 'mite' && D.battle ? D.battle.miteScrapMult : 1), 0) * rwm(s.wave);
       const perfect = !s.leakedThisWave;
-      const bonus = Math.ceil(D.wave.clearBonus * full * (perfect ? D.wave.perfectMult : 1));
+      const bonus = Math.ceil(D.wave.clearBonus * full * (perfect ? D.wave.perfectMult : 1) + noBossScrap(s.wave));
       s.scrap += bonus; s.earned += bonus; s.highestCleared = s.wave;
       s.events.push({ k: 'clear', w: s.wave, bonus, perfect });
       s.phase = 'break'; s.phaseT = s.breakTime && s.wave <= ((D.perm && D.perm.deploy && D.perm.deploy.until) || 1e9) ? s.breakTime : D.wave.breakTime; restoreShield(s); if (E2) E2.onClear(s);   // Defense repair
@@ -833,8 +837,8 @@ function warpWave(meta) { const W = D.warp; if (!W || !meta || !cmdHas(meta, 'wa
 function killScrap(type, w) { return D.bots[type].scrap * rwm(w) * (type === 'mite' || type === 'dropper' ? rampLerp(w, 'scrap0') : 1) * (type === 'mite' && D.battle ? D.battle.miteScrapMult : 1); }
 function waveScrapFull(w) {
   const list = waveList(w); let kills = 0; for (const e of list) kills += killScrap(e.type, w);
-  const bt = bossType(w); kills += killScrap(bt, w); if (D.battle) kills += D.battle.escort[bt](w) * killScrap('mite', w);
-  let full = 0; for (const e of list.concat([{ type: bt }])) full += D.bots[e.type].scrap * (e.type === 'mite' && D.battle ? D.battle.miteScrapMult : 1);
+  const bt = bossType(w); if (bt) { kills += killScrap(bt, w); if (D.battle) kills += D.battle.escort[bt](w) * killScrap('mite', w); } else kills += noBossScrap(w);
+  let full = 0; for (const e of list.concat(bt ? [{ type: bt }] : [])) full += D.bots[e.type].scrap * (e.type === 'mite' && D.battle ? D.battle.miteScrapMult : 1);
   return kills + Math.ceil(D.wave.clearBonus * full * rwm(w) * D.wave.perfectMult);
 }
 function warpScrap(W) { let t = 0; for (let w = 1; w < W; w++) t += waveScrapFull(w); return Math.floor(t * D.warp.scrapShare); }

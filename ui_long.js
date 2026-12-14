@@ -56,7 +56,7 @@
       var k = order[i], nm = BNAME[k] || (D.bots[k] && D.bots[k].name ? D.bots[k].name + 's' : k);
       parts.push(n.counts[k] + ' ' + nm);
     }
-    parts.push(n.boss === 'super' ? 'a Dreadnought' : 'a Warden');
+    if (n.boss) parts.push(n.boss === 'super' ? 'a Dreadnought' : 'a Warden');
     toast('Next, wave ' + n.w + ' from ' + n.fronts + ' fronts: ' + parts.join(', '), 'sdl-read', 4200);
   }
 

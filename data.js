@@ -10,6 +10,7 @@ const D = {
   wave: { spawnWindow: 27, breakTime: 6, hpGrowth: 1.10, scrapGrowth: 1.075,
           clearBonus: 0.25, perfectMult: 2, superEvery: 10,
           bossAt: 0.75,  // boss warps in at 75% of the spawn window
+          bossFrom: 5,   // the first Warden: wave 5 (about 3 minutes in), not seconds into the first fight (owner's ask)
           // calm opening: waves 1..until ramp Mite/Dropper counts from count0 and every bot's speed from speed0 up to full
           ramp: { until: 9, count0: 0.15, speed0: 0.6, bossHp0: 0.25, scrap0: 2.4 } },  // bossHp0: Warden HP; scrap0: scrap per Mite/Dropper (fewer but richer)
   bots: {
@@ -27,7 +28,7 @@ const D = {
     hive:    { hp: 90,  armor: 0, scrap: 18, speed: 14, size: 11, holdR: 160, orbitDeg: 6, launchEvery: 3, launchCount: 3, knock: 1, first: 10,
                count: w => 1 + Math.floor((soft(w) - 10) / 10),
                gun: { type: 'spore', range: 130, every: 3.5, dmg: 6, speed: 40, hp: 6 } },
-    // Every wave ends with a boss. Every 10th wave it is a super boss instead.
+    // Every wave from wave.bossFrom ends with a boss. Every 10th wave it is a super boss instead.
     boss:    { name: 'Warden', hp: 160, armor: 2, scrap: 12, speed: 11.5, size: 18, leak: 100, knock: 0.5,
                gun: { type: 'lance', range: 140, every: 3, dmg: 10, speed: 0, T: 0.12 } },  // speed 0: instant beam, lands after T s
     super:   { name: 'Dreadnought', hp: 1000, armor: 5, scrap: 120, speed: 8, size: 28, holdR: 150, orbitDeg: 4, knock: 0,
@@ -327,7 +328,7 @@ const D = {
     ],
     // reveal card text for each unlock (name, what it is, what to do). Short lines, the guide's voice.
     info: {
-      mortar:  { name: 'Mortar', what: 'Lobs shells that wipe out Mites in one hit.', do: 'It fires on its own. Upgrade it with scrap.' },
+      mortar:  { name: 'Mortar', what: 'Long-range explosive shells.', do: 'It fires on its own. Upgrade it with scrap.' },
       station: { name: 'Drone Station', what: 'Drones that hunt Droppers, even after they land.', do: 'Tap its + button below to build it.' },
       strike:  { name: 'Orbital Strike', what: 'A heavy blast from orbit, once every 45 s.', do: 'Press Strike, then tap a spot.' },
       railgun: { name: 'Railgun', what: 'A long-range beam that punches through armor.', do: 'Tap its + button below to build it.' },

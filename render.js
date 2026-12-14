@@ -2952,13 +2952,24 @@ function drawIntroFx() {   // world space: a charge-up portal and a glow that bu
     for (let i = 0; i < 3; i++) { const a0 = time * (2.2 + c * 3) + i * TAU / 3; ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(v.x, v.y, nn(rr), a0, a0 + 1.1); ctx.stroke(); }
     ctx.globalAlpha = 0.18 + 0.3 * c; ctx.lineWidth = Math.max(0.8 * px1, R * 0.05); circle(v.x, v.y, rr * 1.18); ctx.stroke();
   }
-  glow(v.x, v.y, R * (2.2 + 2.6 * c), col, (0.2 + 0.45 * c) * (v.burst > 0 ? 1 : 0.35 + 0.65 * fade));
-  if (c > 0.55) glow(v.x, v.y, R * 1.2, '#ffffff', Math.min(0.9, (c - 0.55) * 1.8) * (v.burst > 0 ? v.burst : 0.25 * fade));
+  // the glow only lives while the unit warps in; once it has resolved nothing bright sits on it, so the unit itself reads (owner's ask)
+  const live = c < 1 ? 1 : v.burst;
+  if (live > 0.01) {
+    glow(v.x, v.y, R * (2 + 1.6 * c), col, (0.16 + 0.22 * c) * live);
+    if (c > 0.55) glow(v.x, v.y, R * 1.1, '#ffffff', Math.min(0.5, (c - 0.55) * 1.1) * live * live);
+  }
   if (v.burst > 0) {
     const p = 1 - v.burst, e = 1 - (1 - p) * (1 - p);
-    ctx.strokeStyle = col; ctx.globalAlpha = 0.85 * v.burst; ctx.lineWidth = Math.max(1.4 * px1, R * 0.1) * (1 - p * 0.5);
+    ctx.strokeStyle = col; ctx.globalAlpha = 0.7 * v.burst; ctx.lineWidth = Math.max(1.2 * px1, R * 0.08) * (1 - p * 0.5);
     circle(v.x, v.y, R * (1.3 + 4.5 * e)); ctx.stroke();
-    glow(v.x, v.y, R * (3 + 2 * e), col, 0.5 * v.burst * v.burst);
+  }
+  // held on screen: a thin pulsing outline around the unit (gold for our defenses, the enemy's own colour for enemies)
+  const o = c >= 1 ? (1 - v.burst) * fade : 0;
+  if (o > 0.01) {
+    const ph = 0.5 + 0.5 * Math.sin(time * 4.2), rr = R * (1.75 + 0.1 * ph), lw = Math.max(1.6 * px1, R * 0.07);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = 'rgba(2,3,8,0.55)'; ctx.globalAlpha = o; ctx.lineWidth = lw * 2.6; circle(v.x, v.y, rr); ctx.stroke();   // dark under-line: reads on a bright planet
+    ctx.strokeStyle = v.def ? FR : col; ctx.globalAlpha = o * (0.55 + 0.45 * ph); ctx.lineWidth = lw; circle(v.x, v.y, rr); ctx.stroke();
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'butt';
 }
@@ -2984,20 +2995,26 @@ function drawIntroBars() {   // screen space: thin letterbox bars inside the pla
   const top = insetTop, bot = Math.min(cssH - insetBot, isFinite(v.sy) ? 2 * v.sy - insetTop : cssH - insetBot), bh = Math.round(Math.max(0, (bot - top)) * 0.11 * clamp01(v.bars));
   if (bh > 0) { ctx.globalAlpha = 0.9; ctx.fillStyle = '#020306'; ctx.fillRect(0, top, cssW, bh); ctx.fillRect(0, bot - bh, cssW, bh); }
   if (v.tagA > 0.01 && isFinite(v.x) && isFinite(v.y)) {
-    const col = v.def ? FR : (INTRO_COL[v.type] || '#ff5a3a'), sp = worldToScreen(v.x, v.y), rs = Math.max(6, nn(v.size) * 0.5 * (v.def ? 1 : drawK(v.size)) * K * 1.5);
+    const col = v.def ? FR : (INTRO_COL[v.type] || '#ff5a3a'), sp = worldToScreen(v.x, v.y), rs = Math.max(6, nn(v.size) * 0.5 * (v.def ? 1 : drawK(v.size)) * K * 1.9);   // clears the pulsing outline (drawIntroFx)
     const F1 = '700 15px -apple-system, "SF Pro Text", system-ui, sans-serif', F2 = '500 12px -apple-system, "SF Pro Text", system-ui, sans-serif';
     ctx.font = F1; const w1 = ctx.measureText(v.name).width || 0; ctx.font = F2; let role = v.role || ''; let w2 = role ? (ctx.measureText('\u00b7 ' + role).width || 0) : 0;
     const pad = 10, gap = 7, h = 30; let w = pad * 2 + w1 + (role ? gap + w2 : 0);
     if (w > cssW - 16 && role) { role = ''; w2 = 0; w = pad * 2 + w1; }
-    let x = sp.x + rs + 12; if (x + w > cssW - 8) x = sp.x - rs - 12 - w; x = Math.max(8, Math.min(cssW - 8 - w, x));
-    let y = sp.y - h / 2; y = Math.max(top + bh + 6, Math.min(bot - bh - 6 - h, y));
+    // beside the unit when it fits; otherwise above it (below if there is no room), never over it
+    let x = sp.x + rs + 12, y = sp.y - h / 2, side = true;
+    if (x + w > cssW - 8) { x = sp.x - rs - 12 - w; if (x < 8) side = false; }
+    if (!side) { x = sp.x - w / 2; y = sp.y - rs - 12 - h; if (y < top + bh + 6) y = sp.y + rs + 12; }
+    x = Math.max(8, Math.min(cssW - 8 - w, x)); y = Math.max(top + bh + 6, Math.min(bot - bh - 6 - h, y));
     const ts = v.tagS > 1 && !calmFx() ? v.tagS : 1;   // the tag slams in (scaled about its own centre)
     if (ts !== 1) { const qx = x + w / 2, qy = y + h / 2; ctx.setTransform(dpr * ts, 0, 0, dpr * ts, dpr * (qx - qx * ts), dpr * (qy - qy * ts)); }
     ctx.globalAlpha = v.tagA;
     ctx.fillStyle = 'rgba(8,10,16,0.84)'; ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = col; ctx.globalAlpha = v.tagA * 0.7; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     ctx.fillStyle = col; ctx.fillRect(x, y, 2, h);
-    const lx = x > sp.x ? x : x + w; ctx.beginPath(); ctx.moveTo(lx, y + h / 2); ctx.lineTo(sp.x + (x > sp.x ? rs : -rs), sp.y); ctx.stroke();
+    ctx.beginPath();
+    if (side) { const lx = x > sp.x ? x : x + w; ctx.moveTo(lx, y + h / 2); ctx.lineTo(sp.x + (x > sp.x ? rs : -rs), sp.y); }
+    else { const up = y < sp.y; ctx.moveTo(sp.x, up ? y + h : y); ctx.lineTo(sp.x, sp.y + (up ? -rs : rs)); }
+    ctx.stroke();
     ctx.globalAlpha = v.tagA; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.font = F1; ctx.fillStyle = '#ffffff'; ctx.fillText(v.name, x + pad, y + h / 2 + 0.5);
     if (role) { ctx.font = F2; ctx.fillStyle = v.def ? FR_HI : '#ffb4a4'; ctx.fillText('\u00b7 ' + role, x + pad + w1 + gap, y + h / 2 + 0.5); }
