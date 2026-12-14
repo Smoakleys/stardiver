@@ -390,24 +390,96 @@ function pickClusters(s, n, rad, range, ground, mount) {
 }
 function mountCount(s, wp) { if (!built(s, wp)) return 0; const L = D.mounts && D.mounts[wp]; if (!L) return 1; let n = 0; for (const t of L) if (s.levels[wp] >= t) n++;
   return Math.max(1, Math.min(n, cmdOn() ? CMD.mounts(s.meta, wp) : Infinity)); }   // Command Core: most emplacements at this level
-// lay every emplacement out evenly around the planet, weapons interleaved; existing mounts keep their ids so the renderer can glide them
+// Lay the emplacements out around the planet. Each weapon spaces its own guns exactly evenly (two face each other,
+// three make a triangle, four a cross...), so every type covers the whole rim. The types are then turned against each
+// other (1-degree steps) to keep every gap between neighbours as even as the counts allow. At the full build (6 of each
+// type, data.js mounts / mounts2) the 36 guns interlock exactly 10 degrees apart. The first type's first gun stays on
+// top; existing mounts keep their ids and move as little as they can, so the renderer glides them to their new spots.
+const LAY_DEG = TAU / 360, LAY_TOP = -Math.PI / 2;
+function layRand(k) { k = (k * 1664525 + 1013904223) >>> 0; return k; }   // own RNG: layout must not touch s.seed
+function layDist(a, b) { let d = ((a - b) % TAU + TAU) % TAU; return d > Math.PI ? TAU - d : d; }
+function laySlots(n, p) { const out = []; for (let j = 0; j < n; j++) out.push(LAY_TOP + p * LAY_DEG + j * TAU / n); return out; }
+// how crowded a layout is: the sum of 1/gap^2 over neighbouring guns (least when every gap is equal); prior angles break ties
+function layScore(ks, ph, prev) {
+  const a = [];
+  for (let i = 0; i < ks.length; i++) for (const x of laySlots(ks[i].n, ph[i])) a.push(((x % TAU) + TAU) % TAU);
+  a.sort((x, y) => x - y);
+  let e = 0;
+  for (let i = 0; i < a.length; i++) { const g = (i + 1 < a.length ? a[i + 1] : a[0] + TAU) - a[i]; e += 1 / (g * g + 1e-6); }
+  let mv = 0;
+  for (let i = 0; i < ks.length; i++) if (prev[i].length) { const sl = laySlots(ks[i].n, ph[i]); for (const x of prev[i]) { let d = 9; for (const y of sl) d = Math.min(d, layDist(x, y)); mv += d; } }
+  return e * (1 + 1e-6 * mv);
+}
+function layPhases(ks, prev) {
+  const K = ks.length, span = ks.map(k => Math.max(1, Math.floor(360 / k.n + 1e-9)));
+  const starts = [];
+  // where the guns are now, an even spread of the types, then a few fixed pseudo-random starts
+  starts.push(ks.map((k, i) => i && prev[i].length ? Math.round((((prev[i][0] - LAY_TOP) % (TAU / k.n)) + TAU / k.n) % (TAU / k.n) / LAY_DEG) % span[i] : 0));
+  starts.push(ks.map((k, i) => Math.round(i * span[i] / K) % span[i]));
+  let r = 12345;
+  for (let t = 0; t < 3; t++) starts.push(ks.map((k, i) => { if (!i) return 0; r = layRand(r); return r % span[i]; }));
+  let best = null, bs = Infinity;
+  for (const st of starts) {
+    const ph = st.slice(); let cur = layScore(ks, ph, prev);
+    for (let sweep = 0; sweep < 40; sweep++) { let moved = false;
+      for (let i = 1; i < K; i++) { const keep = ph[i]; let bp = keep, bv = cur;
+        for (let p = keep & 1; p < span[i]; p += 2) { if (p === keep) continue; ph[i] = p; const v = layScore(ks, ph, prev); if (v < bv - 1e-12) { bv = v; bp = p; } }
+        ph[i] = bp; if (bp !== keep) { moved = true; cur = bv; } }
+      if (!moved) break; }
+    // then single-degree steps from there
+    for (let sweep = 0; sweep < 20; sweep++) { let moved = false;
+      for (let i = 1; i < K; i++) for (const dp of [-1, 1]) { const keep = ph[i]; ph[i] = (keep + dp + span[i]) % span[i]; const v = layScore(ks, ph, prev); if (v < cur - 1e-12) { cur = v; moved = true; } else ph[i] = keep; }
+      if (!moved) break; }
+    if (cur < bs - 1e-12) { bs = cur; best = ph.slice(); }
+  }
+  return best;
+}
+// mid-build counts rarely interlock exactly (5 of one type against 6 of another), so guns closer than a base's width
+// are eased apart, each by at most a few degrees from its exact spot: every type still reads as evenly spaced
+function layEase(ms, ks) {
+  const N = ms.length; if (N < 3) return;
+  const ideal = ms.map(m => m.ang), per = {};
+  for (const k of ks) per[k.wp] = TAU / k.n;
+  const gmin = Math.min(9 * LAY_DEG, 0.92 * TAU / N);
+  for (let it = 0; it < 80; it++) {
+    const push = new Float64Array(N); let any = false;
+    for (let i = 0; i < N; i++) { const j = (i + 1) % N, g = ((ms[j].ang - ms[i].ang) % TAU + TAU) % TAU;
+      if (g < gmin) { const d = (gmin - g) * 0.25; push[i] -= d; push[j] += d; any = true; } }
+    if (!any) break;
+    for (let i = 0; i < N; i++) { const lim = Math.min(5 * LAY_DEG, 0.08 * per[ms[i].wp]);
+      ms[i].ang = ideal[i] + Math.max(-lim, Math.min(lim, ms[i].ang + push[i] - ideal[i])); }
+  }
+}
 function layoutMounts(s) {
   if (!s.mounts) s.mounts = [];
-  // weapons 4-7 (weapons2.js) join the same even spread once built
+  // weapons 4-7 (weapons2.js) join the same layout once built
   const kinds = W2 ? ['mortar', 'railgun'].concat(W2.LIST) : ['mortar', 'railgun'], want = {}, have = {};
   let changed = false, n = 0;
   for (const wp of kinds) { want[wp] = W2 && W2.isW2(wp) ? W2.mountCount(s, wp) : mountCount(s, wp); n += want[wp]; have[wp] = s.mounts.filter(m => m.wp === wp); }
-  for (const wp of kinds) while (have[wp].length < want[wp]) { const m = { id: ++s.mountSeq, wp, ang: 0, born: s.t, down: 0, hit: 0 }; have[wp].push(m); changed = true; if (s.mountSeq > 2) s.events.push({ k: 'mount', wp, id: m.id }); }
+  for (const wp of kinds) {
+    while (have[wp].length < want[wp]) { const m = { id: ++s.mountSeq, wp, ang: NaN, born: s.t, down: 0, hit: 0 }; have[wp].push(m); changed = true; if (s.mountSeq > 2) s.events.push({ k: 'mount', wp, id: m.id }); }
+    if (have[wp].length > want[wp]) { have[wp].length = want[wp]; changed = true; }
+  }
   if (!changed && s.mounts.length === n) return;
-  const order = [], used = {};
-  // interleave so the kinds alternate as evenly as their counts allow: each slot goes to the kind furthest behind its share
-  // (ties to the earlier kind, so mortar + railgun alone lay out exactly as before)
-  for (const wp of kinds) used[wp] = 0;
-  for (let i = 0; i < n; i++) { let bk = null, bf = Infinity;
-    for (const wp of kinds) if (used[wp] < want[wp]) { const f = (used[wp] + 0.5) / want[wp]; if (f < bf) { bf = f; bk = wp; } }
-    order.push(have[bk][used[bk]++]); }
-  for (let i = 0; i < n; i++) order[i].ang = -Math.PI / 2 + i * TAU / n;
-  s.mounts = order;
+  const ks = kinds.filter(wp => want[wp] > 0).map(wp => ({ wp, n: want[wp] }));
+  const prev = ks.map(k => have[k.wp].filter(m => isFinite(m.ang)).map(m => m.ang));
+  const ph = ks.length ? layPhases(ks, prev) : [];
+  const out = [];
+  ks.forEach((k, i) => {
+    const sl = laySlots(k.n, ph[i]), free = sl.map(() => true), ms = have[k.wp], olds = ms.filter(m => isFinite(m.ang));
+    // guns already standing take the nearest free spot (closest pairs first); new ones fill the rest
+    const pairs = [];
+    for (const m of olds) sl.forEach((a, j) => pairs.push({ m, j, d: layDist(m.ang, a) }));
+    pairs.sort((x, y) => x.d - y.d || x.m.id - y.m.id || x.j - y.j);
+    const done = new Set();
+    for (const q of pairs) if (!done.has(q.m) && free[q.j]) { done.add(q.m); free[q.j] = false; q.m.ang = sl[q.j]; }
+    for (const m of ms) if (!done.has(m)) { const j = free.indexOf(true); free[j] = false; m.ang = sl[j]; }
+    for (const m of ms) out.push(m);
+  });
+  const key = a => ((a - LAY_TOP) % TAU + TAU) % TAU;
+  out.sort((x, y) => key(x.ang) - key(y.ang));
+  layEase(out, ks);
+  s.mounts = out;
 }
 function nearestMount(s, wp, x, y) {
   const a = angOf(x, y); let best = null, bd = 9;

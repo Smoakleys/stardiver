@@ -74,7 +74,7 @@ const D = {
     railgun: { dmg: 100, every: 3, every0: 4.5, rateFullAt: 12, range: 200, charge: 0.6, width: 8, nearBias: 3, landedBias: 8, unguardedBias: 3, costBase: 12 }
   },
   // gun emplacements on the planet: a new one is built at each listed weapon level; all of them spread evenly around the planet
-  mounts: { mortar: [0, 10, 20, 30, 50, 80, 120, 200], railgun: [0, 10, 20, 30, 50, 80, 120] },   // another gun at levels 10, 20, 30, 50, 80, 120, 200 (owner: hit 10 upgrades, get another one)
+  mounts: { mortar: [0, 10, 20, 30, 50, 80], railgun: [0, 10, 20, 30, 50, 80] },   // another gun at levels 10, 20, 30, 50, 80 (owner: hit 10 upgrades, get another one). Six of every type: the full build interlocks evenly (sim.js layoutMounts)
   // weapons 4-7 (weapons2.js). Each opens at tree.weaponUnlocks[unlock] lifetime SP, then is bought and levelled in the run;
   // level 0 = not built (the first purchase builds its first emplacement). Damage scales like the first three (level x prestige).
   // standIn: true brings back the old flat damage bonus (weaponsBonus) and keeps these locked (for A/B balance measurement).
@@ -99,7 +99,7 @@ const D = {
     lance:   { unlock: 3, name: 'Lance', title: 'Beam Lance', job: 'A steady beam that sweeps a lane and burns through armor', pref: 'largest', dps: 0.25, range: 175, width: 5, turn: 0.8, tick: 0.2, costBase: 20 }
   },
   gunBonus: 0.08,   // each extra gun of a weapon: +8% to its total fire rate (keeps the first run near wave 25, as before) (sim.js gunBonus, weapons2.js)
-  mounts2: { flak: [1, 10, 25, 50, 100, 200], tesla: [1, 10, 25, 50, 100], missile: [1, 10, 25, 50, 100], lance: [1, 10, 25, 50, 100] },   // the same milestones as the first three
+  mounts2: { flak: [1, 10, 25, 50, 100, 200], tesla: [1, 10, 25, 50, 100, 200], missile: [1, 10, 25, 50, 100, 200], lance: [1, 10, 25, 50, 100, 200] },   // six of each, like the first two
   power: { perLevel: 0.1, doubleEvery: 25, costGrowth: 1.12, costEarly: { until: 10, f0: 0.5 } },   // costEarly: start small (sim.js costEarly)
   prestige: { minWave: 11, exp: 1.3, div: 4, overrunShare: 0.6 },
   tree: {
