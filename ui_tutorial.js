@@ -173,7 +173,10 @@
   function cardSpot() {
     var B = bounds(), cw = card.offsetWidth || Math.min(340, B.W - 24), ch = card.offsetHeight || 96, x = (B.W - cw) / 2, y, side = '';
     var u = U(), tree = u && u.screen === 'tree';
-    if (G && !G.incard) {   // beside its target from the first frame (it used to start at the top and slide over after the beat)
+    if (G && G.moving) {   // a moving enemy: the card parks for the step (opposite half of the screen from where the enemy was), no notch
+      if (pin.y === null) pin.y = G.y > (B.top + B.low) / 2 ? 'top' : 'low';
+      y = pin.y === 'top' ? B.top + 8 : B.low - ch;
+    } else if (G && !G.incard) {   // beside its target from the first frame (it used to start at the top and slide over after the beat)
       var gap = (G.arrow ? 46 : 0) + 14, tTop = G.y - G.h / 2, tBot = G.y + G.h / 2;
       if (tBot > B.low + 8) { y = Math.min(tTop, B.low) - gap - ch; side = 'down'; }        // a target in the panel / tab bar: the card waits above it
       else if (G.y > B.H / 2) { y = tTop - gap - ch; side = 'down'; }
@@ -356,6 +359,16 @@
     ringAt(p.x, p.y, r, false);
   }
   function mortarMount(s) { var ms = s.mounts || []; for (var i = 0; i < ms.length; i++) if (ms[i].wp === 'mortar') return ms[i]; return null; }
+  // an enemy to point at: the same one until it dies (picking the nearest every frame made the light and the card jump
+  // between Mites), and the card parks in one place for the whole step instead of chasing it (owner's report)
+  var pin = { key: null, bot: null, y: null };
+  function pinKey() { return cur ? (cur.kind === 'main' ? 'm' + cur.i : cur.key) : null; }
+  function ringBot(s) {
+    var k = pinKey(); if (pin.key !== k) { pin.key = k; pin.bot = null; pin.y = null; }
+    var b = pin.bot; if (!(b && b.hp > 0 && s.bots.indexOf(b) >= 0)) b = pin.bot = nearestBot(s);
+    if (!b) { noRing(); return null; }
+    ringWorld(b.x, b.y, Math.max(10, b.size)); if (G) G.moving = true; return b;
+  }
   function nearestBot(s) { var b = null, bd = Infinity; for (var i = 0; i < s.bots.length; i++) { var o = s.bots[i]; if (!(o.hp > 0) || o.boss) continue; var d = Math.hypot(o.x, o.y); if (d < bd) { bd = d; b = o; } } return b; }
   // the Upgrades panel (ui_tabs.js): while it is closed (or Research is open) the Upgrades tab that opens it; once open, the buy
   // button of that defense's section (brought to the top once, then the scrolling is the player's)
@@ -397,14 +410,14 @@
     if (act === 'build') ringEl(railEl(k), 4);
     else if (act === 'defense') ringEl(railEl('defense'), 4);
     else if (act === 'strike') {
-      if (window.SDInRunUI && window.SDInRunUI.armed) { var b = nearestBot(s); if (b) ringWorld(b.x, b.y, Math.max(10, b.size)); else noRing(); }
+      if (window.SDInRunUI && window.SDInRunUI.armed) ringBot(s);
       else ringEl($('sdStrike'), 3);
     }
     else if (act === 'pref') { var A5 = window.SDRail, upOn = A5 && A5.tab === 'up'; if (upOn && A5.reveal) A5.reveal('mortar');
       // the target chips live in the details bubble: light the row's icon until the bubble is open, then the chips
       var ch = (upOn && A5.chipsEl && A5.chipsEl('mortar')) || document.querySelector('#gbBub:not(.hidden) .tsel');
       if (!(ch && ringEl(ch, 5))) ringEl(upOn ? A5.infoEl('mortar') : railEl('mortar'), upOn ? 6 : 4); }
-    else if (act === 'focus') { var bb = nearestBot(s); if (bb) ringWorld(bb.x, bb.y, Math.max(10, bb.size)); else noRing(); }
+    else if (act === 'focus') ringBot(s);
     else if (act === 'perk') { ringEl($('sdPerk'), 3) || ringEl($('sdPerkPill'), 3); }
     else if (act === 'stats') ringEl($('statsBtn'), 3);
     else if (k === 'tree') ringEl(window.SDRail ? window.SDRail.tabResEl : $('prestigeBtn'), 3);
