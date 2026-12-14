@@ -52,11 +52,38 @@
     '#dockRow .up{min-height:64px}.side{position:relative}',
     '#speedBtn::after{content:"";position:absolute;left:-3px;right:-6px;top:-16px;bottom:-3px}',
     '#prestigeBtn::after{content:"";position:absolute;left:-3px;right:-6px;top:-3px;bottom:-16px}',
-    // wave label over the zone dots + exact planet health
-    '#sdhWave{display:flex;flex-direction:column;justify-content:center;gap:2px;line-height:1.05;min-width:0}',
-    '#sdhZones{display:flex;align-items:center;gap:6px}#sdhZones #pips{margin-left:0}',
-    '#sdhHp{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;letter-spacing:.02em;white-space:nowrap;transition:color .3s}',
-    '#sdhHp b{color:var(--text);font-weight:600}#sdhHp.low b{color:var(--crimson)}#sdhHp.hit b{color:#ff8a9b}',
+    // top bar: planet health (left) | the wave number, big (centre) | scrap, SP and menu (right)
+    '#top{padding-top:calc(var(--sat) + 6px);background:linear-gradient(180deg,rgba(4,7,15,.88) 0%,rgba(4,7,15,.6) 70%,rgba(4,7,15,0) 100%)}',
+    '#strip{height:auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:10px}',
+    '#hudL,#hudR{min-width:0;display:flex;padding-top:6px}#hudL{flex-direction:column;gap:5px}#hudR{justify-content:flex-end;align-items:flex-start;gap:8px}',
+    '#hudC{display:flex;flex-direction:column;align-items:center;min-width:112px}',
+    '#waveLbl{flex-direction:column;align-items:center;gap:0;font-size:10px;letter-spacing:.32em;padding-left:.32em;line-height:1;color:var(--dim)}',
+    '#waveNum{display:block;font-size:34px;font-weight:700;letter-spacing:-.01em;line-height:1;margin-top:2px;color:#fff;',
+    'text-shadow:0 0 14px rgba(143,216,255,.35),0 1px 2px rgba(0,0,0,.9);transition:color .3s,text-shadow .3s}',
+    '#waveNum.bump{animation:sdhBump .55s var(--ease)}@keyframes sdhBump{0%{transform:scale(1.35);color:var(--accent)}100%{transform:scale(1)}}',
+    '#hudC.dread #waveNum{color:#ff6b80;text-shadow:0 0 16px rgba(226,52,79,.6),0 1px 2px rgba(0,0,0,.9)}#hudC.dread #waveLbl{color:#ff8a9b}',
+    '#waveLbl #sdModTag{font-size:10px;line-height:1;margin-top:4px;letter-spacing:.2em;padding-left:.2em}',
+    '#hudC #prog{width:112px;margin:7px 0 0;gap:2px}#hudC #notch{display:none}',
+    '#pips,#sndBtn,#spacer{display:none !important}',
+    // planet health: number over the health bar, the shield bar under it
+    '#sdhHpRow{display:flex;align-items:center;gap:6px;height:16px}',
+    '#sdhHpRow svg{width:13px;height:13px;flex:none;fill:none;stroke:var(--dim);stroke-width:1.5}',
+    '#sdhHp{font-size:15px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:nowrap;transition:color .3s}',
+    '#sdhHp.low{color:var(--crimson)}#sdhHp.hit{color:#ff8a9b}',
+    '#sdhBars{display:flex;flex-direction:column;gap:3px;width:100%;max-width:112px}',
+    '#sdhHpBar{height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}',
+    '#sdhHpBar i{display:block;height:100%;background:rgba(233,238,246,.85);transform-origin:left center;transition:transform .25s linear,background .3s}',
+    '#sdhHpBar.low i{background:var(--crimson)}',
+    '#hudL #shield{position:static;height:3px;display:block}#hudL #shield b{display:none}#hudL #shield .tr{height:3px;border-radius:2px}',
+    // scrap over SP, right-aligned
+    '#hudR #res{flex-direction:column;align-items:flex-end;gap:3px;padding-top:0}',
+    '#hudR #scrapVal{font-size:15px;line-height:16px}#hudR #spBox{font-size:11px;letter-spacing:.1em}',
+    '#hudR #gearBtn{margin:-4px -4px 0 0;flex:none}#hudR #scrapVal,#hudR #spBox{white-space:nowrap}',
+    '@media (max-width:360px){#strip{gap:6px}#hudC{min-width:100px}#hudC #prog{width:100px}#hudR{gap:4px}#hudR #scrapVal,#sdhHp{font-size:14px}#waveNum{font-size:32px}}',
+    // Command Core line: secondary, under the bar
+    '#top #cmdLine{height:18px;margin:8px 0 4px;gap:7px;opacity:.82}#top #cmdLine .hex{width:18px;height:18px}#top #cmdLine .hex svg{width:18px;height:18px}',
+    '#top #cmdLine .hex b{line-height:18px;font-size:10px !important}#top #cmdLine .cbar{height:3px}#top #cmdLine .cgoal{color:var(--dim);font-size:11px !important}',
+    '#top #cmdLine .crew{width:18px;height:18px}#top #cmdLine .crew svg{inset:2px}',
     // stats + pause buttons under the top strip, right edge
     '#sdhRail{position:absolute;right:calc(var(--sar) + 8px);top:100%;margin-top:10px;display:flex;flex-direction:column;gap:8px;pointer-events:none}',
     '#sdhRail button{pointer-events:auto;position:relative;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;border-color:var(--hair2);',
@@ -84,14 +111,22 @@
   ].join('\n');
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
-  /* ---------- top strip: wave label over the zone dots and the planet health total ---------- */
-  var strip = $('strip'), waveLbl = $('waveLbl'), pips = $('pips'), hpEl = null;
-  if (waveLbl && pips) {
-    var box = el('div'); box.id = 'sdhWave';
-    var zr = el('div'); zr.id = 'sdhZones';
-    hpEl = el('span'); hpEl.id = 'sdhHp'; hpEl.setAttribute('aria-label', 'Planet health');
-    strip.insertBefore(box, waveLbl);
-    box.appendChild(waveLbl); zr.appendChild(pips); zr.appendChild(hpEl); box.appendChild(zr);
+  /* ---------- top bar: planet health | WAVE n (the hero) | scrap, SP, menu ---------- */
+  var strip = $('strip'), waveLbl = $('waveLbl'), hpEl = null, hpBar = null, hudC = null, waveNumEl = $('waveNum');
+  if (strip && waveLbl) {
+    var L = el('div'); L.id = 'hudL';
+    var C = el('div'); C.id = 'hudC'; hudC = C;
+    var R = el('div'); R.id = 'hudR';
+    var hr = el('div'); hr.id = 'sdhHpRow';
+    hr.innerHTML = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M2.2 9.6c3.6 1.2 8 1.2 11.6-1.4"/></svg>';
+    hpEl = el('span'); hpEl.id = 'sdhHp'; hpEl.setAttribute('aria-label', 'Planet health'); hr.appendChild(hpEl);
+    var bars = el('div'); bars.id = 'sdhBars';
+    hpBar = el('div'); hpBar.id = 'sdhHpBar'; hpBar.appendChild(el('i')); bars.appendChild(hpBar);
+    var shEl = $('shield'); if (shEl) bars.appendChild(shEl);
+    L.appendChild(hr); L.appendChild(bars);
+    C.appendChild(waveLbl); var pg = $('prog'); if (pg) C.appendChild(pg);
+    var res = $('res'), gear = $('gearBtn'); if (res) R.appendChild(res); if (gear) R.appendChild(gear);
+    strip.insertBefore(R, strip.firstChild); strip.insertBefore(C, R); strip.insertBefore(L, C);
   }
 
   /* ---------- stats button (owner: "no pause buttons ever", so there is no pause control) ---------- */
@@ -213,9 +248,19 @@
       var shown = Math.ceil(hp - 1e-9);
       if (lastHp >= 0 && shown < lastHp) hitT = now + 450;
       lastHp = shown;
-      setHtml(hpEl, '<b>' + commas(shown) + '</b> / ' + commas(totHP));
+      setText(hpEl, commas(shown));
       setCls(hpEl, 'hit', now < hitT);
       setCls(hpEl, 'low', hp < totHP * 0.25);
+      if (hpBar) { var hf = Math.max(0, Math.min(1, hp / totHP)).toFixed(3), hi = hpBar.firstChild;
+        if (hi._f !== hf) { hi._f = hf; hi.style.transform = 'scaleX(' + hf + ')'; } setCls(hpBar, 'low', hp < totHP * 0.25); }
+    }
+    if (hudC && waveNumEl) {   // the wave number: a pop when it changes, red on the Dreadnought wave
+      var wn = waveNumEl.textContent;
+      if (hudC._w !== wn) { var first = hudC._w === undefined; hudC._w = wn;
+        if (!first && !document.body.classList.contains('sdh-calm')) { waveNumEl.classList.remove('bump'); void waveNumEl.offsetWidth; waveNumEl.classList.add('bump'); } }
+      var blk = (D.wave && D.wave.superEvery) || 10;
+      setCls(hudC, 'dread', (parseInt(wn, 10) || 1) % blk === 0);
+      if (hudC._al !== wn) { hudC._al = wn; hudC.setAttribute('aria-label', 'Wave ' + wn); }
     }
     if (run) refresh();
   }
