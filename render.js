@@ -1366,7 +1366,7 @@ function shadowTex() {
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64); } else shadowCan = null;
   return shadowCan;
 }
-function mountList(s) { return s.mounts && s.mounts.length ? s.mounts : FALLBACK_MOUNTS; }
+function mountList(s) { return s.mounts ? s.mounts : FALLBACK_MOUNTS; }   // an empty list is real: nothing built yet (the first Mortar)
 function mountSt(id) { return MST.get(id) || null; }
 function headLift(B) { const d = B && B.d; const v = d && (+d.head_r || +d.pivot || +d.head_offset); return v > 0 ? (v > 6 ? v / V2PX : v) : 1.2; }
 // recoil: damped spring, semi-implicit Euler in fixed small steps (frame-rate independent); an impulse kicks the barrel back

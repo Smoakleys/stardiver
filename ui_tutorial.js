@@ -36,7 +36,7 @@
     { id: 'hello', pre: true, line: 'Commander, you\'re back! Good timing. We\'re about to be attacked!', tap: true },
     { id: 'planet', pre: true, line: 'This is home. We can\'t let them break it.', tap: true },
     { id: 'shield', pre: true, line: 'See that green ring? That\'s our shield. It takes the hits for us.', tap: true },
-    { id: 'mortar', pre: true, line: 'Quick! Let\'s get our defenses set up. Meet your Mortar!', tap: true },
+    { id: 'mortar', pre: true, line: 'Quick! Build our first Mortar. Tap Upgrades.', open: 'Tap Build!' },
     { id: 'start', pre: true, line: 'Here they come! Hit it when you\'re ready.', btn: 'START WAVE 1' },
     { id: 'scrap', line: 'Nice shot! Every kill drops scrap.', tap: true },
     { id: 'upgrade', line: 'Let\'s spend it! Tap Upgrades.', open: 'Tap the gold button. Watch it hit harder!' },
@@ -370,7 +370,7 @@
   // steps where something is to be tapped get the arrow; "look at this" steps get the light alone
   function tapStep() {
     if (!cur) return false;
-    if (cur.kind === 'main') { var id0 = MAIN[cur.i].id; return id0 === 'start' || id0 === 'upgrade'; }
+    if (cur.kind === 'main') { var id0 = MAIN[cur.i].id; return id0 === 'start' || id0 === 'upgrade' || id0 === 'mortar'; }
     var a0 = (COACH[cur.key] || {}).act;
     if (a0 === 'guns') return !(window.SDRail && window.SDRail.tab === 'up');
     return a0 === 'build' || a0 === 'defense' || a0 === 'strike' || a0 === 'pref' || a0 === 'focus' || a0 === 'perk' || a0 === 'stats' || a0 === 'treeuse' || cur.key === 'tree';
@@ -383,7 +383,7 @@
       else if (id === 'planet') ringWorld(0, 0, P + 4);
       else if (id === 'shield') ringWorld(0, 0, (D.shield && D.shield.r) || P + 6);
       else if (id === 'start') ringEl(card.querySelector('[data-tut="go"]'), 4);
-      else if (id === 'mortar') { var m = mortarMount(s); if (m) ringWorld(Math.cos(m.ang) * P, Math.sin(m.ang) * P, 12); else noRing(); }
+      else if (id === 'mortar') ringEl(railEl('mortar'), 4);   // the Upgrades tab, then the Mortar's + build button
       else if (id === 'scrap') ringEl($('res'), 5);
       else if (id === 'upgrade') ringEl(railEl('mortar'), 4);
       else if (id === 'goal') { var A2 = window.SDRail; ringEl(A2 && A2.cmdEl, 3); }
@@ -429,14 +429,13 @@
     if (cur.kind === 'main') {
       var id = MAIN[cur.i].id;
       if (id === 'start' && s) { s.hold = false; if (s.wave === 0 && s.phase === 'break') s.phaseT = Math.min(s.phaseT, 0.4); }
-      if (id === 'mortar' && window.SDIntro && window.SDIntro.play && !(meta.seen && meta.seen['def:mortar'])) window.SDIntro.play('def:mortar');
       finishMain(t);
     } else finishCoach(t);
   }
   function skip(meta) {
     var t = T(meta); if (!t) return;
     t.skip = 1; t.main = MAIN.length;
-    var u = U(), s = u && u.state; if (s) s.hold = false;
+    var u = U(), s = u && u.state; if (s) { s.hold = false; if (Sim.buildMortar) Sim.buildMortar(s); }
     if (cur) { if (cur.kind === 'coach') t.seen[cur.key] = 1; cur = null; }
     hideCard(); save();
   }
@@ -487,6 +486,10 @@
       var id = MAIN[cur.i].id;
       if (MAIN[cur.i].pre && !(s.wave === 0)) { finishMain(t); return; }   // the wave already began (a reload): skip ahead
       if (id === 'scrap' && ((kills >= 4 && stepT > 3) || stepT > 10)) finishMain(t);   // a few kills to see scrap come in
+      else if (id === 'mortar' && Sim.built(s, 'mortar')) {   // built by the player's tap: its deploy intro, then on
+        if (window.SDIntro && window.SDIntro.play && !(meta.seen && meta.seen['def:mortar'])) window.SDIntro.play('def:mortar');
+        if (window.SDRail && window.SDRail.close) window.SDRail.close();
+        finishMain(t); }
       else if (id === 'upgrade') { for (var j = 0; j < evs.length; j++) if (evs[j].k === 'upgrade' || evs[j].k === 'build') { finishMain(t); return; } }
       else if (id === 'goal' && stepT > 12) finishMain(t);
       return;

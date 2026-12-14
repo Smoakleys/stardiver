@@ -17,7 +17,8 @@ function cmdOn() { return !!(CMD && CMD.on()); }
 function cmdHas(meta, k) { return !cmdOn() || CMD.has(meta, k); }
 function unlocked(s, k) { return cmdHas(s && s.meta, k); }
 // Station and Railgun are built with their first purchase once unlocked (the Mortar is always there); off: all built
-function built(s, wp) { if (!cmdOn() || wp === 'mortar' || (wp !== 'station' && wp !== 'railgun')) return true; return !!(s.built && s.built[wp]) && unlocked(s, wp); }
+// the very first Mortar of a new save is built by the player (free, the tutorial's first act): meta.mortarDue until then
+function built(s, wp) { if (wp === 'mortar') return !(s.meta && s.meta.mortarDue); if (!cmdOn() || (wp !== 'station' && wp !== 'railgun')) return true; return !!(s.built && s.built[wp]) && unlocked(s, wp); }
 function levelCap(s, wp) { return cmdOn() ? CMD.cap(s.meta, wp) : Infinity; }
 
 function rnd(s) { s.seed = (s.seed * 1664525 + 1013904223) >>> 0; return s.seed / 4294967296; }
@@ -28,7 +29,7 @@ function angOf(x, y) { let a = Math.atan2(y, x); if (a < 0) a += TAU; return a; 
 function newMeta() {
   return { sp: 0, lifetimeSp: 0, bestWave: 0, bestSpm: 0, runs: 0,
            tree: { mortar: blankBranch(), station: blankBranch(), railgun: blankBranch() },
-           lastSeen: Date.now(), pref: {}, warpOn: true, cmd: { lv: 1, best: 0 } };
+           lastSeen: Date.now(), pref: {}, warpOn: true, cmd: { lv: 1, best: 0 }, mortarDue: 1 };
 }
 function blankBranch() { return { tiers: 0, pick: [0, 0, 0, 0, 0, 0, 0, 0], mastery: 0 }; }
 
@@ -85,11 +86,12 @@ function wpMult(s, wp) {
 }
 // start small: the first levels cost less (x costEarly.f0 at level 0, back to full price by costEarly.until), so the opening buys come fast
 function costEarly(L) { const E = D.power.costEarly; return E && L < E.until ? E.f0 + (1 - E.f0) * (L / E.until) : 1; }
-function upgradeCost(s, wp) { const L = s.levels[wp] || 0; return Math.ceil((D.weapons[wp] || D.weapons2[wp]).costBase * Math.pow(D.power.costGrowth, L) * costEarly(L)); }
+function upgradeCost(s, wp) { if (wp === 'mortar' && !built(s, wp)) return 0;   // the first Mortar is free
+  const L = s.levels[wp] || 0; return Math.ceil((D.weapons[wp] || D.weapons2[wp]).costBase * Math.pow(D.power.costGrowth, L) * costEarly(L)); }
 function buy(s, wp) { if (W2 && W2.isW2(wp)) { if (!W2.unlocked(s.meta, wp)) return false; W2.ensure(s); }   // weapons 4-7: only once unlocked
   if (!unlocked(s, wp)) return false;   // Command Core: not open yet
   if (!built(s, wp)) { const b = upgradeCost(s, wp); if (s.scrap < b) return false;   // the first purchase builds it (costs what level 1 would)
-    s.scrap -= b; (s.built || (s.built = {}))[wp] = 1; if (s.meta.cmd) (s.meta.cmd.built || (s.meta.cmd.built = {}))[wp] = 1; s.events.push({ k: 'build', wp }); if (wp === 'station') syncDrones(s); layoutMounts(s); return true; }
+    s.scrap -= b; (s.built || (s.built = {}))[wp] = 1; if (wp === 'mortar') delete s.meta.mortarDue; if (s.meta.cmd) (s.meta.cmd.built || (s.meta.cmd.built = {}))[wp] = 1; s.events.push({ k: 'build', wp }); if (wp === 'station') syncDrones(s); layoutMounts(s); return true; }
   if ((s.levels[wp] || 0) >= levelCap(s, wp)) return false;   // Command Core level cap
   const c = upgradeCost(s, wp); if (s.scrap < c) return false; s.scrap -= c; s.levels[wp]++;
   s.events.push({ k: 'upgrade', wp, L: s.levels[wp], tier: s.levels[wp] % 25 === 0 }); if (wp === 'station') syncDrones(s); layoutMounts(s); return true; }
@@ -164,7 +166,9 @@ function waveList(w, meta) {  // flat list of every bot in the wave, escorts inc
 function bossType(w) { return w < (D.wave.bossFrom || 1) ? null : w % D.wave.superEvery === 0 ? 'super' : 'boss'; }   // null: no boss this wave
 // a wave with no boss pays its Warden's kill scrap into the clear bonus instead, so the opening economy stays as it was
 function noBossScrap(w) { return bossType(w) ? 0 : killScrap('boss', w); }
+function buildMortar(s) { if (!built(s, 'mortar')) buy(s, 'mortar'); }   // never fight without one (tutorial skipped or a stale save)
 function startWave(s) {
+  buildMortar(s);
   s.snap = runSnapshot(s);   // start-of-wave save point (a reload replays this wave from here, it never keeps mid-wave gains)
   s.wave++; s.win = (CMD && CMD.early(s.wave, s.meta)) || D.wave.spawnWindow; s.phase = 'spawning'; s.phaseT = s.win; s.leakedThisWave = false; s.waveScrap = 0; s.bossOut = false; s.boss = null;
   if (E2) E2.onWave(s);   // wave modifier (s.mod)
@@ -910,7 +914,7 @@ const API = { init(d) { D = d; if (CMD) CMD.init(d);
     const cm = { unlocked, cmdOn, cmdHas, cmdMounts: (meta, wp) => cmdOn() ? CMD.mounts(meta, wp) : Infinity };
     if (W2) W2.bind(d, Object.assign({ rnd, damage, shootDown, mountSees, clearLine, pref, prefScore, lvlMult, prestigePower, PREF_DEFAULT }, cm));
     if (STK) STK.bind(d, Object.assign({ blast, hpm }, cm)); if (PRK) PRK.bind(d, Object.assign({ droneCount, stationPos, w2Available: m => !!(W2 && W2.available && W2.available(m).length) }, cm));
-    if (E2) E2.bind(d, Object.assign({ rnd, hpm, eDmg, spawnBot, enemyGun, mountSees, planetHit }, cm)); }, bossType, newMeta, newRun, step, buy, upgradeCost, doPrestige, prestigeValue, spFor, buyTier, tierCost, setPick, has,
+    if (E2) E2.bind(d, Object.assign({ rnd, hpm, eDmg, spawnBot, enemyGun, mountSees, planetHit }, cm)); }, bossType, buildMortar, newMeta, newRun, step, buy, upgradeCost, doPrestige, prestigeValue, spFor, buyTier, tierCost, setPick, has,
   waveList, upcoming, mortarRange, warpWave, warpScrap, warpCredit, nextPayWave, runSnapshot, saveState, restoreRun, resolveWave, wpMult, hpm, rwm, droneCount, syncDrones, stationPos, layoutMounts, mountCount, nearestMount,
   mountXY, mountSees, seenBy, clearLine, stationSees, railRange, mortarRate, railEvery, rampCount, rampSpeed, shieldMax, eDmg,
   pref, setPref, cyclePref, PREFS, waveSquads, unlocked, cmdHas, cmdOn, built, levelCap, get CMD() { return CMD; } };

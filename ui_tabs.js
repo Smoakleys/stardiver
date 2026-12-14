@@ -586,10 +586,11 @@
       if (t._tg !== '') { t._tg = ''; setHtml(t.tg, ''); }
       // the buy button: arrow + cost; ×10 / ×N + cost; BUILD + cost; or MAX
       setHtml(t.bi, mx || !b || pl.m !== 1 ? '' : UPG);
-      var tag = mx ? '' : !b ? 'BUILD' : pl.m !== 1 ? '×' + pl.n : '';
-      if (tag) { fitText(t.bl, tag, 46, 12, 10, 0.1); setCls(t.bl, 'hidden', false); } else { setText(t.bl, ''); setCls(t.bl, 'hidden', true); }
+      var free = !b && !mx && c === 0, tag = mx ? '' : !b ? 'BUILD' : pl.m !== 1 ? '×' + pl.n : '';
+      if (tag) { fitText(t.bl, tag, free ? 90 : 46, free ? 14 : 12, 10, 0.1); setCls(t.bl, 'hidden', false); } else { setText(t.bl, ''); setCls(t.bl, 'hidden', true); }
       var room = mx ? R.buy : R.buy - (tag ? measure(tag, parseFloat(t.bl.style.fontSize) || 12, 0.1) + 6 : 20) - 13;
-      if (mx) fitText(t.ct, 'MAX', room, 14, 11, 0.12); else fitText(t.ct, fmt(c), room, 17, 10, 0);
+      if (mx) fitText(t.ct, 'MAX', room, 14, 11, 0.12); else fitText(t.ct, free ? '' : fmt(c), room, 17, 10, 0);
+      if (t._free !== free) { t._free = free; t.mk.style.display = free ? 'none' : ''; }   // the first Mortar costs nothing: just BUILD
       setCls(t.btn, 'can', can); setCls(t.btn, 'poor', !can && !mx); setCls(t.btn, 'max', mx);
       setCls(t.sec, 'new', !b && !seenNew[k]);
       if (!can && !mx) { var f = Math.max(0, Math.min(1, s.scrap / Math.max(1, c))).toFixed(3); if (t.sv._f !== f) { t.sv._f = f; t.sv.style.transform = 'scaleX(' + f + ')'; } }
