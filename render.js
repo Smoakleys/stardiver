@@ -47,6 +47,9 @@ let gBody = null, gTerm = null, gAtmo = null, gRim = null, gVignette = null, gDa
 let bgCan = null, bgW = 0, bgH = 0, surfCan = null;
 let city = [];
 let planetDirty = true, planetCan = null, lightsCan = null, planetKey = '', planetLv = null;
+// the slow spin (planet_spin.js): the land turns once in SPIN_G seconds, the clouds a little quicker; sun and night side stay put
+const SPIN_G = 720, SPIN_C = 480, SPIN0 = (Date.now() / 1000) % (SPIN_G * SPIN_C);   // each launch picks up mid-turn
+let spinG = 0, spinC = 0, spinDrawnG = NaN, spinCan = null, cloudLv = null;
 const zoneFlash = new Float32Array(16);
 const fx = new WeakMap();
 const seenShells = new WeakSet();
@@ -291,6 +294,7 @@ const ASSET_DEFS = {
   bg: { f: 'bg_space.jpg', w: 2048, h: 2048 },
   starsFar: { f: 'stars_far.png', w: 1024, h: 1024 }, starsNear: { f: 'stars_near.png', w: 1024, h: 1024 },
   planet: { f: 'planet_base.png', w: 1024, h: 1024, disc: 501 }, clouds: { f: 'planet_clouds.png', w: 1024, h: 1024, disc: 501 },
+  albedo: { f: 'planet_albedo.jpg', w: 1024, h: 1024 }, pmaps: { f: 'planet_maps.png', w: 768, h: 256 },
   lights: { f: 'planet_lights.png', w: 1024, h: 1024, disc: 501 }, crater: { f: 'planet_crater.png', w: 256, h: 256 },
   mite: { f: 'unit_mite.png', w: 96, h: 96, body: 0.69 }, mite_g: { f: 'unit_mite_glow.png', w: 96, h: 96 },
   dropper: { f: 'unit_dropper.png', w: 96, h: 96, body: 0.69 }, dropper_g: { f: 'unit_dropper_glow.png', w: 96, h: 96 },
@@ -1162,9 +1166,20 @@ function rebuildPlanet(s) {
   const zones = s.zones;
   let key = '';
   for (let z = 0; z < NZ; z++) { const f = (zones[z] || 0) / ZHP; key += f <= 0 ? 'x' : String(Math.min(9, Math.floor(clamp01(f) * 10))); }
-  if (key === planetKey && !planetDirty) return;
+  // spin: redraw once the rim has moved about half a device pixel (a few times a second); frozen under reduce motion
+  const SP = root.SDSpin, CLs = IMG.clouds;
+  let spun = null;
+  if (SP && SP.ok() && IMG.albedo && IMG.pmaps && CLs && IMG.planet) {
+    if (!API.calm) { const T = SPIN0 + time; spinG = -TAU * (T % SPIN_G) / SPIN_G; spinC = -TAU * (T % SPIN_C) / SPIN_C; }   // counter-clockwise
+    const step = Math.max(0.0008, 0.5 / Math.max(1, P * K * dpr));
+    if (!(Math.abs(spinG - spinDrawnG) < step) || planetDirty || !planetCan) {
+      spun = SP.render({ base: IMG.planet.img, alb: IMG.albedo.img, maps: IMG.pmaps.img, cloud: CLs.img }, spinG, spinC, Math.min(1024, IMG.planet.w));
+      if (spun) { spinDrawnG = spinG; spinCan = spun.clouds; cloudLv = null; } else spinCan = null;
+    }
+  } else spinCan = null;
+  if (key === planetKey && !planetDirty && !spun) return;
   const deadOld = planetKey.replace(/[^x]/g, '').length, deadNew = key.replace(/[^x]/g, '').length;
-  const baseChanged = planetDirty || deadOld !== deadNew || !planetCan;
+  const baseChanged = planetDirty || deadOld !== deadNew || !planetCan || !!spun;
   planetKey = key; planetDirty = false;
   const PB = IMG.planet, LI = IMG.lights, CR = IMG.crater;
   if (PB && baseChanged) {
@@ -1174,7 +1189,7 @@ function rebuildPlanet(s) {
     if (g) {
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
       planetLv = null;
-      g.clearRect(0, 0, S, S); g.drawImage(PB.img, 0, 0, S, S);
+      g.clearRect(0, 0, S, S); g.drawImage(spun ? spun.surf : PB.img, 0, 0, S, S);
       if (CR) {
         const k = S / PB.w, disc = (PB.d.disc || PB.w * 0.49) * k;
         g.save(); g.beginPath(); g.arc(S / 2, S / 2, disc, 0, TAU); g.clip();
@@ -1203,7 +1218,9 @@ function rebuildPlanet(s) {
         if (key[z] === 'x') continue;
         const f = (+key[z] + 1) / 10, a0 = z * TAU / NZ, a1 = (z + 1) * TAU / NZ;
         g.save(); g.beginPath(); g.moveTo(S / 2, S / 2); g.arc(S / 2, S / 2, S, a0 - 0.004, a1 + 0.004); g.closePath(); g.clip();
-        g.globalAlpha = 0.12 + 0.88 * f * f; g.drawImage(LI.img, 0, 0, S, S); g.restore();
+        g.globalAlpha = 0.12 + 0.88 * f * f;
+        if (spinCan) { g.translate(S / 2, S / 2); g.rotate(spinDrawnG); g.drawImage(LI.img, -S / 2, -S / 2, S, S); } else g.drawImage(LI.img, 0, 0, S, S);
+        g.restore();
       }
     }
   }
@@ -1224,7 +1241,10 @@ function drawPlanetImg(s) {
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
   const CL = IMG.clouds;
-  if (CL) {
+  if (CL && spinCan) {     // turned with the land, under the same fixed sunlight
+    if (!cloudLv) cloudLv = { w: spinCan.width, h: spinCan.height, fw: spinCan.width, fh: spinCan.height, cols: 1, rows: 1, lv: [{ c: spinCan, s: 1 }] };
+    drawImg(cloudLv, -ext, -ext, ext * 2, ext * 2);
+  } else if (CL) {
     ctx.save(); ctx.rotate(0.22 * Math.sin(time * 0.0045));      // slow drift; small swing keeps the baked sun lighting aligned
     drawImg(CL, -ext, -ext, ext * 2, ext * 2);
     ctx.restore();
