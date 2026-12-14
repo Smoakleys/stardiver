@@ -980,8 +980,9 @@ function onEvent(e, s) {
       else if (e.wp === 'railgun') { x = Math.cos(railAng) * P; y = Math.sin(railAng) * P; r0 = 2; r1 = e.tier ? 34 : 12; }
       else {
         // a purchase lands on the gun itself: a gold pulse and sparks at each of its mounts (the camera is already on it)
-        const ms = (s.mounts || []).filter(m => m.wp === e.wp);
-        if (ms.length) {
+        const ms = (s.mounts || []).filter(m => m.wp === e.wp), ML = (D.mounts && D.mounts[e.wp]) || (D.mounts2 && D.mounts2[e.wp]) || [];
+        // a level that builds another gun gets the deploy intro instead: its pulse would hang, frozen thick, in the intro's slow motion
+        if (ms.length && ML.indexOf(e.L) < 0) {
           const cu = powCol(e.L);
           for (const m of ms) { const mx = Math.cos(m.ang) * P, my = Math.sin(m.ang) * P;
             ring(mx, my, 2, e.tier ? 34 : 15, e.tier ? 0.8 : 0.45, GOLD, e.tier ? 2.2 : 1.6, false, 0, e.tier ? 24 : 12);
@@ -2933,7 +2934,12 @@ function drawScreenFx(s) {
 // the warp in the enemy's own colours, kept to reds / oranges / magentas: never the shield's emerald or the defenses' gold
 const INTRO_COL = { mite: '#ff3a2a', dropper: '#ff8c2a', bulwark: '#ff9a3a', hive: '#e040c8', boss: '#ff6a3a', super: '#e0283f',
   gunship: '#ff5a3a', aegis: '#ff4a6a', jammer: '#b25cff', splitter: '#ff5a48', splinter: '#ff5a48' };
-function introView() { const I = root.SDIntro; if (!I || !I.view) return null; try { return I.view(); } catch (e) { return null; } }
+function introView() { const I = root.SDIntro; if (!I || !I.view) return null; let v; try { v = I.view(); } catch (e) { return null; }
+  // a defense: where its gun is drawn this frame (guns glide to new spots when another is built), not where the sim already put it,
+  // so the outline and the tag stay on the gun while it moves
+  if (v && v.def && v.def !== 'station') { let st = null; for (const m of MST.values()) if (m.wp === v.def && (!st || m.id > st.id)) st = m;
+    if (st) { v.x = Math.cos(st.ang) * P; v.y = Math.sin(st.ang) * P; } }
+  return v; }
 function drawIntroFx() {   // world space: a charge-up portal and a glow that builds, then resolves into the unit with a bright pop
   const v = introView(); if (!v || !v.fx || !isFinite(v.x) || !isFinite(v.y)) return;
   const col = v.def ? FR : (INTRO_COL[v.type] || '#ff5a3a'), R = Math.max(nn(v.size) * 0.5 * (v.def ? 1 : drawK(v.size)), 4 * px1), c = clamp01(v.charge), fade = 1 - smooth(v.T - 0.6, v.T, v.t);
@@ -2966,10 +2972,12 @@ function drawIntroFx() {   // world space: a charge-up portal and a glow that bu
   // held on screen: a thin pulsing outline around the unit (gold for our defenses, the enemy's own colour for enemies)
   const o = c >= 1 ? (1 - v.burst) * fade : 0;
   if (o > 0.01) {
-    const ph = 0.5 + 0.5 * Math.sin(time * 4.2), rr = R * (1.75 + 0.1 * ph), lw = Math.max(1.6 * px1, R * 0.07);
+    // one thin line close round the unit, a slow breath of light on it; a faint dark edge only so it reads on the bright planet
+    const ph = 0.5 + 0.5 * Math.sin(time * 2.8), rr = R * 1.45, lw = Math.max(1.1 * px1, R * 0.045), lc = v.def ? FR : col;
     ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = 'rgba(2,3,8,0.55)'; ctx.globalAlpha = o; ctx.lineWidth = lw * 2.6; circle(v.x, v.y, rr); ctx.stroke();   // dark under-line: reads on a bright planet
-    ctx.strokeStyle = v.def ? FR : col; ctx.globalAlpha = o * (0.55 + 0.45 * ph); ctx.lineWidth = lw; circle(v.x, v.y, rr); ctx.stroke();
+    ctx.strokeStyle = 'rgba(2,3,8,0.4)'; ctx.globalAlpha = o; ctx.lineWidth = lw * 1.9; circle(v.x, v.y, rr); ctx.stroke();
+    ctx.strokeStyle = lc; ctx.globalAlpha = o * (0.6 + 0.4 * ph); ctx.lineWidth = lw; circle(v.x, v.y, rr); ctx.stroke();
+    glow(v.x, v.y, rr * 1.15, lc, 0.08 * o * ph);
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'butt';
 }
@@ -2995,7 +3003,7 @@ function drawIntroBars() {   // screen space: thin letterbox bars inside the pla
   const top = insetTop, bot = Math.min(cssH - insetBot, isFinite(v.sy) ? 2 * v.sy - insetTop : cssH - insetBot), bh = Math.round(Math.max(0, (bot - top)) * 0.11 * clamp01(v.bars));
   if (bh > 0) { ctx.globalAlpha = 0.9; ctx.fillStyle = '#020306'; ctx.fillRect(0, top, cssW, bh); ctx.fillRect(0, bot - bh, cssW, bh); }
   if (v.tagA > 0.01 && isFinite(v.x) && isFinite(v.y)) {
-    const col = v.def ? FR : (INTRO_COL[v.type] || '#ff5a3a'), sp = worldToScreen(v.x, v.y), rs = Math.max(6, nn(v.size) * 0.5 * (v.def ? 1 : drawK(v.size)) * K * 1.9);   // clears the pulsing outline (drawIntroFx)
+    const col = v.def ? FR : (INTRO_COL[v.type] || '#ff5a3a'), sp = worldToScreen(v.x, v.y), rs = Math.max(6, nn(v.size) * 0.5 * (v.def ? 1 : drawK(v.size)) * K * 1.6);   // clears the pulsing outline (drawIntroFx)
     const F1 = '700 15px -apple-system, "SF Pro Text", system-ui, sans-serif', F2 = '500 12px -apple-system, "SF Pro Text", system-ui, sans-serif';
     ctx.font = F1; const w1 = ctx.measureText(v.name).width || 0; ctx.font = F2; let role = v.role || ''; let w2 = role ? (ctx.measureText('\u00b7 ' + role).width || 0) : 0;
     const pad = 10, gap = 7, h = 30; let w = pad * 2 + w1 + (role ? gap + w2 : 0);

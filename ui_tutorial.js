@@ -123,10 +123,11 @@
     '#sdTut .tb .sk{min-height:36px;padding:0 4px;border:0;background:transparent;color:#a39a8a;font-size:11px;letter-spacing:.06em;text-decoration:underline;text-underline-offset:3px}',
     '#sdTut .tb .sp{flex:1}',
     // the spotlight: the cutout's edge is the gold line; the veil is its box-shadow (set per frame, it relaxes after a few seconds)
-    '#sdRing{position:absolute;z-index:27;left:0;top:0;pointer-events:none;box-sizing:border-box;border:1.5px solid ' + GOLD + ';border-radius:50%;will-change:transform,opacity}',
+    '#sdRing{position:absolute;z-index:27;left:0;top:0;pointer-events:none;box-sizing:border-box;border:1.25px solid ' + GOLD + ';border-radius:50%;will-change:transform,opacity}',
     '#sdRing.incard{z-index:30}',
-    '#sdRing::before{content:"";position:absolute;inset:-1.5px;border-radius:inherit;animation:sdRip 1.6s cubic-bezier(.2,.7,.3,1) infinite}',
-    '@keyframes sdRip{0%{box-shadow:0 0 0 0 rgba(255,198,90,.55)}70%,100%{box-shadow:0 0 0 13px rgba(255,198,90,0)}}',
+    // a soft breathing glow hugging the line (opacity only: it never repaints while the light moves)
+    '#sdRing::before{content:"";position:absolute;inset:-1.5px;border-radius:inherit;box-shadow:0 0 6px 1px rgba(255,198,90,.7),inset 0 0 4px rgba(255,198,90,.35);animation:sdBreath 1.8s ease-in-out infinite}',
+    '@keyframes sdBreath{0%,100%{opacity:.25}50%{opacity:1}}',
     '#sdArrow{position:absolute;z-index:30;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;will-change:transform,opacity}',
     '#sdArrow svg{display:block;width:34px;height:34px;overflow:visible;animation:sdBob 1.1s ease-in-out infinite;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}',
     '@keyframes sdBob{0%,100%{transform:translateY(2px)}50%{transform:translateY(-5px)}}',
@@ -237,7 +238,10 @@
     if (go) {
       var t0 = G;
       if (L.o <= 0.01) { L.x = t0.x; L.y = t0.y; L.w = t0.w * 1.25; L.h = t0.h * 1.25; L.r = t0.r * 1.25; L.veil = 0; L.vx = L.vy = L.vw = L.vh = L.vr = 0; }
-      if (still) { L.x = t0.x; L.y = t0.y; L.w = t0.w; L.h = t0.h; L.r = t0.r; }
+      var tk = t0.key || '';
+      if (L.key !== tk) { L.key = tk; L.lock = false; }
+      if (!L.lock && Math.abs(L.x - t0.x) + Math.abs(L.y - t0.y) + Math.abs(L.w - t0.w) < 1.5) L.lock = true;   // arrived: from here on it is glued on
+      if (still || L.lock) { L.x = t0.x; L.y = t0.y; L.w = t0.w; L.h = t0.h; L.r = t0.r; L.vx = L.vy = L.vw = L.vh = L.vr = 0; }
       else { spring(L, 'x', t0.x, W_LIGHT, dt); spring(L, 'y', t0.y, W_LIGHT, dt); spring(L, 'w', t0.w, W_LIGHT, dt); spring(L, 'h', t0.h, W_LIGHT, dt); spring(L, 'r', t0.r, W_LIGHT, dt); }
       L.o = still ? 1 : Math.min(1, L.o + dt * 1000 / FADE_IN); L.arrow = !!t0.arrow; L.incard = !!t0.incard;
       // the veil draws the eye, then relaxes so a long step does not keep the battle dark
@@ -252,7 +256,7 @@
       var ws = px(L.w), hs = px(L.h); if (ring.style.width !== ws) ring.style.width = ws; if (ring.style.height !== hs) ring.style.height = hs;
       var br = Math.round(Math.min(L.r, Math.min(L.w, L.h) / 2)) + 'px'; if (ring.style.borderRadius !== br) ring.style.borderRadius = br;
       var op = lo.toFixed(2); if (ring.style.opacity !== op) ring.style.opacity = op;
-      var bs = '0 0 14px rgba(255,198,90,' + (0.4 * lo).toFixed(2) + '),0 0 0 200vmax rgba(10,8,6,' + (L.veil * lo).toFixed(2) + ')';
+      var vv = Math.round(L.veil * lo * 50) / 50, bs = vv > 0 ? '0 0 0 200vmax rgba(10,8,6,' + vv.toFixed(2) + ')' : 'none';   // the veil (none on a moving enemy)
       if (ring._bs !== bs) { ring._bs = bs; ring.style.boxShadow = bs; }
       setCls(ring, 'incard', L.incard); setCls(ring, 'hidden', false);
     } else setCls(ring, 'hidden', true);
@@ -351,8 +355,10 @@
     var r = e.getBoundingClientRect(); pad = pad || 5;
     if (!(r.width > 0)) { noRing(); return false; }
     ringAt(r.left + r.width / 2, r.top + r.height / 2, 0, true, r.width + 2 * pad, r.height + 2 * pad, radiusOf(e) + pad, card.contains(e));
+    if (G) G.tid = 'e' + (e._sdTid || (e._sdTid = ++tidN));
     return true;
   }
+  var tidN = 0;   // what the light is on (a new target: it glides over; the same one: it stays glued on)
   function ringWorld(wx, wy, wr) {
     var R = view(); if (!R) { noRing(); return; }
     var p = R.worldToScreen(wx, wy), q = R.worldToScreen(wx + wr, wy), r = Math.max(22, Math.hypot(q.x - p.x, q.y - p.y));
@@ -367,7 +373,7 @@
     var k = pinKey(); if (pin.key !== k) { pin.key = k; pin.bot = null; pin.y = null; }
     var b = pin.bot; if (!(b && b.hp > 0 && s.bots.indexOf(b) >= 0)) b = pin.bot = nearestBot(s);
     if (!b) { noRing(); return null; }
-    ringWorld(b.x, b.y, Math.max(10, b.size)); if (G) G.moving = true; return b;
+    ringWorld(b.x, b.y, Math.max(10, b.size)); if (G) { G.moving = true; G.tid = 'b' + b.id; } return b;
   }
   function nearestBot(s) { var b = null, bd = Infinity; for (var i = 0; i < s.bots.length; i++) { var o = s.bots[i]; if (!(o.hp > 0) || o.boss) continue; var d = Math.hypot(o.x, o.y); if (d < bd) { bd = d; b = o; } } return b; }
   // the Upgrades panel (ui_tabs.js): while it is closed (or Research is open) the Upgrades tab that opens it; once open, the buy
@@ -378,7 +384,7 @@
     var t = T(meta);
     if (t.skip) { noRing(); return; }
     placeTarget(meta, s);
-    if (G) { var tap = tapStep(); G.arrow = tap; G.veil = G.incard ? 0 : tap ? 0.42 : 0.34; }
+    if (G) { var tap = tapStep(); G.arrow = tap; G.veil = G.incard || G.moving ? 0 : tap ? 0.42 : 0.34; G.key = pinKey() + ':' + (G.tid || 'w'); }
   }
   // steps where something is to be tapped get the arrow; "look at this" steps get the light alone
   function tapStep() {

@@ -37,7 +37,7 @@ var KINDS = {
 };
 // defenses: the first time each one is built, it gets the same kind of intro, in the defenses' gold (key 'def:<wp>')
 var DEFS = {
-  mortar:  { name: 'MORTAR', role: 'long-range explosive' },   // the first defense: shown by the tutorial (or at wave 1 if skipped)
+  mortar:  { name: 'MORTAR', role: 'explosive artillery' },   // the first defense: shown by the tutorial (or at wave 1 if skipped)
   station: { name: 'DRONE STATION', role: 'hunter drones' },
   railgun: { name: 'RAILGUN', role: 'piercing beam' },
   flak:    { name: 'FLAK BATTERY', role: 'airburst shells' },

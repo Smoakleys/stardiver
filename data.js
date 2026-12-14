@@ -333,7 +333,7 @@ const D = {
     ],
     // reveal card text for each unlock (name, what it is, what to do). Short lines, the guide's voice.
     info: {
-      mortar:  { name: 'Mortar', what: 'Long-range explosive shells.', do: 'It fires on its own. Upgrade it with scrap.' },
+      mortar:  { name: 'Mortar', what: 'Long-range explosive artillery.', do: 'It fires on its own. Upgrade it with scrap.' },
       station: { name: 'Drone Station', what: 'Drones that hunt Droppers, even after they land.', do: 'Tap its + button below to build it.' },
       strike:  { name: 'Orbital Strike', what: 'A heavy blast from orbit, once every 45 s.', do: 'Press Strike, then tap a spot.' },
       railgun: { name: 'Railgun', what: 'A long-range beam that punches through armor.', do: 'Tap its + button below to build it.' },
