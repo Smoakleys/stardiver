@@ -237,7 +237,7 @@ function buyDefense(s) {
   return true;   // the shield's max grows next step (stepEShots adds the growth to its hp)
 }
 function shieldMult(s) { return on('defense') && s.defense > 0 ? 1 + E().def.shield * s.defense : 1; }
-function repairOf(s) { const F = E().def; return on('defense') && s.defense > 0 ? Math.min(F.repairCap, F.repair * s.defense) : 0; }
+function repairOf(s) { const F = E().def; return on('defense') && s.defense > 0 ? Math.min(F.repairCap || Infinity, F.repair * s.defense) : 0; }
 // called at each wave clear (after the shield is restored): zones still standing are patched up
 function onClear(s) {
   const rep = repairOf(s); if (!(rep > 0)) return;

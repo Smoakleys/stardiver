@@ -90,9 +90,9 @@ const D = {
     // Tesla Coil: short range; an arc hits the target, then jumps to the nearest bots (chainR pt apart), losing falloff per jump.
     // Arcs reach landed Droppers. jumps grow by 1 every jumpsPer levels up to jumpsMax.
     tesla:   { unlock: 1, name: 'Tesla', title: 'Tesla Coil', job: 'Short-range arcs that jump through swarms at the rim', pref: 'closest', dmg: 11, rate: 0.28, rate0: 0.18, rateFullAt: 10, rateGrowth: 0.006,
-               range: 80, jumps: 3, jumpsPer: 25, jumpsMax: 5, chainR: 30, falloff: 0.85, costBase: 16 },
+               range: 80, jumps: 3, jumpsPer: 25, jumpsMax: 10, chainR: 30, falloff: 0.85, costBase: 16 },
     // Missile Pod: slow salvos of homing missiles at far targets (out to the arena edge); each explodes in a small blast.
-    missile: { unlock: 2, name: 'Missiles', title: 'Missile Pod', job: 'Slow salvos of homing missiles that hunt far targets', pref: 'furthest', dmg: 30, salvo: 2, salvoPer: 50, salvoMax: 3, every: 10, every0: 12, rateFullAt: 12,
+    missile: { unlock: 2, name: 'Missiles', title: 'Missile Pod', job: 'Slow salvos of homing missiles that hunt far targets', pref: 'furthest', dmg: 30, salvo: 2, salvoPer: 50, salvoMax: 6, every: 10, every0: 12, rateFullAt: 12,
                blast: 6, range: 260, v0: 45, vmax: 150, accel: 170, turn: 5, life: 4.5, costBase: 18 },
     // Beam Lance: a continuous beam out to range that turns at most turn rad/s, so it sweeps across the lane between targets
     // and burns everything along it (ignores armor). dps is shared by the emplacements that have a target.
@@ -259,8 +259,8 @@ const D = {
       boss:  [{ at: 0.5, name: 'Overdrive', rof: 1.4 }, { at: 0.25, name: 'Brood Call', mites: 3 }],
       super: [{ at: 0.6, name: 'Broadside', launch: 1.3 }, { at: 0.3, name: 'Rage', salvo: 2 }] },
     // Defense (#12), bought with scrap in the run from wave `from`: each level +shield of the shield's max, and at every wave clear each
-    // zone still standing is repaired by repair x level HP (at most repairCap per wave), up to level max. cost = costBase x costGrowth^level
-    def: { from: 6, max: 8, costBase: 40, costGrowth: 1.55, shield: 0.05, repair: 1, repairCap: 4 },
+    // zone still standing is repaired by repair x level HP. No top level. cost = costBase x costGrowth^level
+    def: { from: 6, costBase: 40, costGrowth: 1.45, shield: 0.05, repair: 1 },   // no level cap (owner, 2026-12-15); the price curve is the limit
     // shield down: heavy rounds knock the guns they hit offline for `down` s (other rounds keep D.shield.down)
     knockout: { heavy: ['slug', 'torpedo', 'bomb', 'bolt'], down: [2, 3.2] }
   },
@@ -303,10 +303,9 @@ const D = {
     { id: 'painter', name: 'Target Painter', desc: 'The enemy you focus takes 50% more damage', max: 2, paint: 0.5, need: 'focus' }
   ] },
   // ---- Command Core (command.js, ui_armory.js, ui_tutorial.js): the planet's command level, kept in meta.cmd across runs ----
-  // It gates what exists. A level is earned by clearing its wave (`wave`: the best wave cleared in any run counts), so the goal is
+  // It gates what exists. A level is earned by REACHING its wave (`wave`: the furthest wave reached in any run counts; owner, 2026-12-15: unlock on reaching a wave, not on beating it), so the goal is
   // always the next wave to beat and it never competes with scrap. Each level `adds` one or two things (weapons, systems, enemy
-  // types in `foes`). cap: highest level a weapon can be upgraded to from this Command level on (later entries override; no entry
-  // = no cap). mounts: most emplacements a weapon may have. fronts: most directions a wave comes from, each aimed at one of the
+  // types in `foes`). Weapon levels have no cap (owner, 2026-12-15: "why is there a cap on upgrades??"). mounts: most emplacements a weapon may have. fronts: most directions a wave comes from, each aimed at one of the
   // planet's guns (no entry = the battle's own rule). on: false switches the whole thing off (everything unlocked, the old game).
   // Levels 12-15 (weapons 4-7) also need lifetime SP (`sp`): the same 150 / 400 / 900 / 1,800 SP the old weapon slots asked
   // for, so the long-term pace does not speed up (waves come far faster than SP once the tree is bought).
@@ -316,17 +315,17 @@ const D = {
     on: true, name: 'Command Core',
     early: [16, 20, 24], earlyBelow: 4,   // the short first waves are for Command Core levels 1-3 only
     levels: [
-      { lv: 1, wave: 0, adds: ['mortar'], foes: ['mite'], cap: { mortar: 10 }, mounts: { mortar: 99, railgun: 99 }, fronts: 1 },   // guns come from level milestones now, not from Command levels
-      { lv: 2, wave: 3, adds: ['station'], foes: ['dropper'], cap: { mortar: 15, station: 10 }, fronts: 2 },
-      { lv: 3, wave: 5, adds: ['strike'], cap: { mortar: 20, station: 15 } },
-      { lv: 4, wave: 7, adds: ['railgun'], foes: ['bulwark'], cap: { mortar: 25, station: 20, railgun: 10 }, fronts: 3 },
-      { lv: 5, wave: 9, adds: ['pref', 'focus'], cap: { mortar: 30, station: 25, railgun: 15 }, fronts: 0 },
-      { lv: 6, wave: 10, adds: ['perks'], foes: ['hive'], cap: { mortar: 35, station: 30, railgun: 20 } },
-      { lv: 7, wave: 11, adds: ['tree'], cap: { mortar: 40, station: 35, railgun: 25 } },
-      { lv: 8, wave: 14, adds: ['defense', 'stats'], cap: { mortar: 50, station: 45, railgun: 35 } },
-      { lv: 9, wave: 18, adds: ['readout'], cap: { mortar: 60, station: 55, railgun: 45 } },
-      { lv: 10, wave: 22, adds: ['depot', 'awards'], cap: { mortar: 80, station: 75, railgun: 65 } },
-      { lv: 11, wave: 28, adds: ['warp'], cap: { mortar: 1e9, station: 1e9, railgun: 1e9 } },
+      { lv: 1, wave: 0, adds: ['mortar'], foes: ['mite'], mounts: { mortar: 99, railgun: 99 }, fronts: 1 },   // guns come from level milestones now, not from Command levels
+      { lv: 2, wave: 3, adds: ['station'], foes: ['dropper'], fronts: 2 },
+      { lv: 3, wave: 5, adds: ['strike'] },
+      { lv: 4, wave: 7, adds: ['railgun'], foes: ['bulwark'], fronts: 3 },
+      { lv: 5, wave: 9, adds: ['pref', 'focus'], fronts: 0 },
+      { lv: 6, wave: 10, adds: ['perks'], foes: ['hive'] },
+      { lv: 7, wave: 11, adds: ['tree'] },
+      { lv: 8, wave: 14, adds: ['defense', 'stats'] },
+      { lv: 9, wave: 18, adds: ['readout'] },
+      { lv: 10, wave: 22, adds: ['depot', 'awards'] },
+      { lv: 11, wave: 28, adds: ['warp'] },
       { lv: 12, wave: 30, sp: 150, adds: ['flak'] },
       { lv: 13, wave: 30, sp: 400, adds: ['tesla'] },
       { lv: 14, wave: 30, sp: 900, adds: ['missile'] },

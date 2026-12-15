@@ -172,6 +172,7 @@ function startWave(s) {
   buildMortar(s);
   s.snap = runSnapshot(s);   // start-of-wave save point (a reload replays this wave from here, it never keeps mid-wave gains)
   s.wave++; s.win = (CMD && CMD.early(s.wave, s.meta)) || D.wave.spawnWindow; s.phase = 'spawning'; s.phaseT = s.win; s.leakedThisWave = false; s.waveScrap = 0; s.bossOut = false; s.boss = null;
+  if (CMD) cmdClear(s);   // Command Core: reaching a wave opens what it unlocks (before this wave's enemies are picked)
   if (E2) E2.onWave(s);   // wave modifier (s.mod)
   const BT = D.battle, list = waveSquads(s.wave, s);
   for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd(s) * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
@@ -894,7 +895,7 @@ function step(s, dt) {
   if (STK) STK.step(s, dt); if (PRK && unlocked(s, 'perks')) PRK.step(s, dt);   // in-run decisions (#3): strike + focus, perks
   if (s.drones.length < droneCount(s)) syncDrones(s);
 }
-// Command Core: level-ups at a wave clear; what they open takes effect at once (mount caps, the first perk offer)
+// Command Core: level-ups at a wave start or clear; what they open takes effect at once (mount caps, the first perk offer)
 function cmdClear(s) {
   const ups = CMD.check(s); if (!ups.length) return;
   for (const e of ups) if (e.adds && e.adds.indexOf('perks') >= 0 && PRK && PRK.on()) { PRK.ensure(s); if (s.pk.done >= s.highestCleared) s.pk.done = s.highestCleared - 1; }   // first pick right away when its wave is a 5th

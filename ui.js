@@ -611,7 +611,7 @@
       if (D.weapons2) for (var wk in D.weapons2) if (D.weapons2[wk] && D.weapons2[wk].unlock === g) { w2 = D.weapons2[wk]; wkey = wk; }
       if (Sim.cmdOn() && wkey) { open = Sim.cmdHas(meta, wkey); cl = Sim.CMD.unlockLv(wkey); }   // Command Core gates the slots
       var ce = cl ? Sim.CMD.entry(cl) : null;
-      var when = ce ? 'Opens at Command Core level ' + cl + ' (' + (ce.sp ? commas(ce.sp) + ' lifetime SP' : 'clear wave ' + ce.wave) + '). ' : 'Opens at ' + commas(gates[g]) + ' lifetime SP. ';
+      var when = ce ? 'Opens at Command Core level ' + cl + ' (' + (ce.sp ? commas(ce.sp) + ' lifetime SP' : 'reach wave ' + ce.wave) + '). ' : 'Opens at ' + commas(gates[g]) + ' lifetime SP. ';
       h += '<div class="slot' + (open ? ' open' : '') + '"><b>Slot ' + (g + 4) + '</b> · ' +
         (w2 ? '<b>' + esc(w2.title || w2.name) + '</b> · ' + (open ? 'Unlocked: build it from Upgrades in a run. ' : when) + esc(w2.job || '')
           : (open ? 'Unlocked: coming soon' : 'New weapon at ' + commas(gates[g]) + ' lifetime SP')) + '</div>';
@@ -739,7 +739,7 @@
     SND_LV.forEach(function (v, i) { modalActions['sndV' + i] = function () { if (A) { if (A.isMuted()) A.setMuted(false); A.setVolume(v); A.preview(); } updateSnd(); }; });
     var row = function (k, v) { return '<div class="stat"><span class="dim">' + k + '</span><span>' + v + '</span></div>'; };
     openModal('<h2>Stardiver</h2>' +
-      '<p class="dim">Weapons fire on their own. Pinch or double-tap to look closer, drag to pan. Tap a gun under Upgrades (or tap it on the planet) to buy a level, hold to keep buying, tap its i dot for details; every 25 levels doubles that weapon. Clear waves to raise your Command Core and open new weapons and systems. Research holds what skill points buy, spent between runs. From wave 5, every wave ends with a Warden, every 10th with a Dreadnought. Leave mid-wave and that wave plays out on its own, then the game waits for you.</p>' +
+      '<p class="dim">Weapons fire on their own. Pinch or double-tap to look closer, drag to pan. Tap a gun under Upgrades (or tap it on the planet) to buy a level, hold to keep buying, tap its i dot for details; every 25 levels doubles that weapon. Reach new waves to raise your Command Core and open new weapons and systems. Research holds what skill points buy, spent between runs. From wave 5, every wave ends with a Warden, every 10th with a Dreadnought. Leave mid-wave and that wave plays out on its own, then the game waits for you.</p>' +
       row('Skill points', window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp)) + row('Lifetime SP', commas(meta.lifetimeSp)) +
       row('Command Core', 'Level ' + Sim.CMD.level(meta)) + row('Best wave', meta.bestWave) + row('Runs', meta.runs) + sndRow() + (window.SDHud ? window.SDHud.settingsRows() : '') +
       (window.SDTutorial ? window.SDTutorial.settingsRow() : '') + (window.SDDev ? window.SDDev.settingsRow() : '') +

@@ -1,7 +1,7 @@
 /* Stardiver: Planet Defense — Command Core: the planet's command level (ease into everything).
    Pure logic like sim.js (no DOM, no timers). The table is data (D.command.levels); sim.js, weapons2.js, strike.js,
    perks.js, enemies2.js, longterm.js and the UI all ask this file what is open, so the sim and the UI gate from one table.
-   Saved in meta.cmd = { lv, best, built }. A level is earned by clearing its wave in any run: check(s) runs at every wave clear,
+   Saved in meta.cmd = { lv, best, built }. A level is earned by reaching its wave in any run: check(s) runs at every wave start and clear,
    raises the level as far as the best wave (and, for the late levels, lifetime SP) allows and pushes a 'cmdup' event { lv, adds, foes } for each new level.
    With D.command missing or on: false every check says "open" (the old game, for A/B measurement). */
 (function (root) {
@@ -45,8 +45,9 @@ function next(meta, s) {
   const e = entry(level(meta) + 1); if (!e) return null;
   return { lv: e.lv, wave: e.wave || 0, sp: e.sp || 0, haveSp: meta ? meta.lifetimeSp || 0 : 0, adds: e.adds || [], foes: e.foes || [], have: best(meta, s) };
 }
-function best(meta, s) { return Math.max(meta && meta.bestWave || 0, meta && meta.cmd ? meta.cmd.best || 0 : 0, s && s.meta === meta ? s.highestCleared || 0 : 0); }
-// at a wave clear: raise the level as far as the best wave allows. Returns the new levels.
+// the furthest wave reached in any run (a level opens on reaching its wave, not on beating it)
+function best(meta, s) { return Math.max(meta && meta.bestWave || 0, meta && meta.cmd ? meta.cmd.best || 0 : 0, s && s.meta === meta ? Math.max(s.highestCleared || 0, s.wave || 0) : 0); }
+// at a wave start (and clear): raise the level as far as the furthest wave reached allows. Returns the new levels.
 function check(s) {
   if (!on() || !s || !s.meta) return [];
   const m = s.meta; ensure(m);
@@ -57,7 +58,7 @@ function check(s) {
     s.events.push({ k: 'cmdup', lv: e.lv, adds: (e.adds || []).slice(), foes: (e.foes || []).slice() }); }
   return out;
 }
-// a level is earned by its wave (best wave in any run) and, for the late levels, lifetime SP
+// a level is earned by reaching its wave (in any run) and, for the late levels, lifetime SP
 function earned(meta, e) { return (meta.cmd.best || 0) >= (e.wave || 0) && (meta.lifetimeSp || 0) >= (e.sp || 0); }
 function info(key) { const c = C(); return (c && c.info && c.info[key]) || { name: key, what: '', do: '' }; }
 // spawn window of an early wave (null: the normal one)
