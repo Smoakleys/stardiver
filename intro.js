@@ -144,12 +144,22 @@ function noteStart() {
 }
 // something the player has open over the battle (a menu, the stats sheet): a queued intro waits for it to close, so it is
 // never played (and marked seen) behind it, and the menu stays usable (every tap during an intro is the intro's)
+// A tutorial card on screen (Vega waiting on the player) goes first too: the intro waits for it to be done, up to TUT_WAIT
+// seconds, then the card steps aside. And never in the middle of the player's own tapping: an intro that started right under
+// a finger took the tap meant for a button (playtester's report), so it waits until the taps pause for TAP_CALM.
+var TUT_WAIT = 35, TAP_CALM = 0.9, TAP_BURST = 0.6, heldT = 0, lastDown = -1e9;
+function nowS() { return root.performance ? root.performance.now() / 1000 : Date.now() / 1000; }
+function tutUp() { var Tu = root.SDTutorial; return !!(Tu && Tu.busy && Tu.busy()); }
 function blocked() {
   var d = root.document; if (!d) return false;
   var m = d.getElementById('modal'); if (m && !m.classList.contains('hidden')) return true;
   var S = root.SDStats; if (S && S.isOpen) return true;
+  if (nowS() - lastDown < TAP_CALM) return true;
+  if (tutUp() && heldT < TUT_WAIT) return true;
   return false;
 }
+// the tutorial asks this: true once the intro has waited long enough and the card must step aside
+function yielding() { return queue.length > 0 && heldT >= TUT_WAIT; }
 function unspot() { if (cur && cur.bot) cur.bot.spot = false; }
 function finish() { unspot(); cur = null; chain++; sinceEnd = 0; gapT = chain >= 2 ? CHAIN_GAP : GAP; if (chain >= 2) chain = 0; }
 function giveBack() {
@@ -210,9 +220,10 @@ function handle(evs, s, meta, dtReal) {
       if (!cur.ended && cur.t >= cur.rel + OUT) finish();
     } else { cur.endT += dt; if (cur.endT >= END_FAST) finish(); }
   } else if (gapT > 0) gapT -= dt;
+  if (!cur && queue.length && tutUp()) heldT += dt; else if (!queue.length) heldT = 0;
   if (!cur && gapT <= 0 && queue.length && !s.overrun && !s.ended) {
     var busy = (C && ((C.isInteracting && C.isInteracting()) || C.get().following)) || blocked();
-    if (!busy) { var q = queue.shift(); if (!start(s, meta, q)) { /* nothing alive to show */ } }
+    if (!busy) { var q = queue.shift(); heldT = 0; if (!start(s, meta, q)) { /* nothing alive to show */ } }
   }
   hudSync();
 }
@@ -268,12 +279,16 @@ if (root.document && root.addEventListener) {
   (root.document.head || root.document.documentElement).appendChild(st);
   // every tap during an intro is the intro's (never a focus-fire tap, a pan or a button under the faded HUD)
   var eat = function (ev) { if (active() || root.performance && root.performance.now() < tapEat) { ev.stopPropagation(); if (ev.cancelable) ev.preventDefault(); return true; } return false; };
-  root.addEventListener('pointerdown', function (ev) { if (active()) { next(); tapEat = (root.performance ? root.performance.now() : 0) + 400; } eat(ev); }, true);
+  root.addEventListener('pointerdown', function (ev) {
+    var tn = nowS(), burst = tn - lastDown < TAP_BURST; lastDown = tn;
+    if (active()) { if (!burst) next(); tapEat = (root.performance ? root.performance.now() : 0) + 400; }
+    eat(ev);
+  }, true);
   ['pointerup', 'pointermove', 'click', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'wheel'].forEach(function (n) { root.addEventListener(n, eat, { capture: true, passive: false }); });
   root.addEventListener('keydown', function (ev) { if (active() && (ev.key === ' ' || ev.key === 'Enter')) { next(); ev.preventDefault(); ev.stopPropagation(); } }, true);
 }
 
-root.SDIntro = { handle: handle, next: next, play: play, view: view, active: active, timeScale: timeScale, seen: seen, reset: reset, KINDS: KINDS, DEFS: DEFS, T: T,
+root.SDIntro = { handle: handle, next: next, play: play, yielding: yielding, view: view, active: active, timeScale: timeScale, seen: seen, reset: reset, KINDS: KINDS, DEFS: DEFS, T: T,
   get queue() { return queue.map(function (q) { return q.key; }); }, get played() { return played; } };
 if (typeof module !== 'undefined' && module.exports) module.exports = root.SDIntro;
 })(typeof window !== 'undefined' ? window : this);

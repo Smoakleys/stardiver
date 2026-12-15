@@ -42,7 +42,7 @@
     { id: 'mortar', pre: true, line: 'Quick! Build our first Mortar. Tap Upgrades.', open: 'Tap Build!' },
     { id: 'start', pre: true, line: 'Here they come! Hit it when you\'re ready.', btn: 'START WAVE 1' },
     { id: 'scrap', line: 'Nice shot! Every kill drops scrap.', tap: true },
-    { id: 'upgrade', line: 'Let\'s spend it! Tap Upgrades.', open: 'Tap the gold button. Watch it hit harder!' },
+    { id: 'upgrade', opt: true, line: 'Let\'s spend it! Tap Upgrades.', open: 'Tap the gold button. Watch it hit harder!' },
     { id: 'goal', line: 'Way stronger! Win waves to level up Command. Every level unlocks something new.', tap: true }
   ];
   var START_I = 0, FIRST_LIVE = 0;
@@ -178,12 +178,15 @@
     return { top: top, low: low, H: H, W: window.innerWidth || 390 };
   }
   // where the card sits: beside its target with a notch pointing at it, never over it, the Upgrades sheet or the tab bar
+  var narrow = { on: false, x: 0, k: '' };
   function cardSpot() {
     var B = bounds(), cw = card.offsetWidth || Math.min(340, B.W - 24), ch = card.offsetHeight || 96, x = (B.W - cw) / 2, y, side = '';
     var u = U(), tree = u && u.screen === 'tree';
     if (G && G.moving) {   // a moving enemy: the card parks for the step (opposite half of the screen from where the enemy was), no notch
       if (pin.y === null) pin.y = G.y > (B.top + B.low) / 2 ? 'top' : 'low';
-      y = pin.y === 'top' ? B.top + 8 : B.low - ch;
+      var py = pin.y === 'top' ? B.top + 8 : B.low - ch, pr = G.w / 2 + 10;
+      if (C.on && G.y + pr > py && G.y - pr < py + ch && !(nowT - (pin.flipAt || -1e9) < 1500)) { pin.flipAt = nowT; pin.y = pin.y === 'top' ? 'low' : 'top'; py = pin.y === 'top' ? B.top + 8 : B.low - ch; }   // it flew under the card: the other end
+      y = py;
     } else if (G && !G.incard) {   // beside its target from the first frame (it used to start at the top and slide over after the beat)
       var gap = (G.arrow ? 46 : 0) + 14, tTop = G.y - G.h / 2, tBot = G.y + G.h / 2;
       if (tBot > B.low + 8) { y = Math.min(tTop, B.low) - gap - ch; side = 'down'; }        // a target in the panel / tab bar: the card waits above it
@@ -195,6 +198,29 @@
       C.nx = Math.max(20, Math.min(cw - 20, G.x - x));
     } else if (tree) { y = Math.max(60, B.low - ch - 62); }
     else y = B.top + 38;
+    // never on top of what it points at or of a popup the player is using (the details bubble, the EMP button, a bonus
+    // choice): if the spot above collides, try below, then the top and the bottom of the free area, and keep the clearest
+    var obs = [], tgt = G && !G.incard && !G.moving ? { l: G.x - G.w / 2 - 6, t: G.y - G.h / 2 - 6, r: G.x + G.w / 2 + 6, b: G.y + G.h / 2 + 6 } : null;
+    if (tgt) obs.push(tgt);
+    ['gbBub', 'sdStrike', 'sdPerk', 'sdPerkPill', 'sdInfo'].forEach(function (id) { var e = $(id); if (e && visible(e)) { var r = e.getBoundingClientRect(); if (r.width > 0) obs.push({ l: r.left - 4, t: r.top - 4, r: r.right + 4, b: r.bottom + 4 }); } });
+    if (obs.length) {
+      var hit = function (yy) { var a = 0; obs.forEach(function (o) { var w = Math.min(x + cw, o.r) - Math.max(x, o.l), h = Math.min(yy + ch, o.b) - Math.max(yy, o.t); if (w > 0 && h > 0) a += w * h; });
+        if (tgt && G.y > yy && G.y < yy + ch && G.x > x && G.x < x + cw) a += 1e7;   // never over the middle of a big target
+        return a; };
+      var gp = G && G.arrow ? 60 : 14, cands = [y];
+      if (tgt) cands.push(tgt.t - gp - ch, tgt.b + gp);
+      cands.push(B.top, B.low - ch);
+      var best = null, bestA = Infinity;
+      for (var ci = 0; ci < cands.length; ci++) { var yy = Math.max(B.top, Math.min(B.low - ch, cands[ci])), a = hit(yy); if (a < bestA - 1) { bestA = a; best = yy; } if (a <= 0) break; }
+      if (best !== y) { y = best; side = ''; if (tgt && G && !G.moving) { if (y + ch <= tgt.t && tgt.t - (y + ch) < gp + 30) side = 'down'; else if (y >= tgt.b && y - tgt.b < gp + 30) side = 'up'; } }
+      // still on something at the screen's left edge (the EMP button when the free space is short): the card slims down and
+      // stands beside it. Once slim it stays slim for this card (no flip-flop as its height changes).
+      if (bestA > 0 && !narrow.on) obs.forEach(function (o) { if (o.l < 40 && o.r < B.W * 0.35 && Math.min(y + ch, o.b) - Math.max(y, o.t) > 0) { narrow.on = true; narrow.x = o.r + 6; } });
+    }
+    if (narrow.k !== shownK) { narrow.k = shownK; narrow.on = false; }
+    var nw = narrow.on ? Math.max(240, B.W - narrow.x - 12) + 'px' : '';
+    if (card.style.width !== nw) card.style.width = nw;
+    if (narrow.on) { x = Math.max(12, B.W - 12 - (card.offsetWidth || 260)); C.nx = Math.max(20, Math.min((card.offsetWidth || 260) - 20, (G ? G.x : 0) - x)); }
     return { x: x, y: y, side: side };
   }
   function ease(a, b, k) { return a + (b - a) * k; }
@@ -321,7 +347,7 @@
     if (cur.kind === 'main') {
       var m = MAIN[cur.i];
       tx = m.open && window.SDRail && window.SDRail.tab === 'up' ? m.open : m.line;
-      btn = m.btn || null;
+      btn = m.btn || (m.opt && !t.skip ? 'LATER' : null);
     } else {
       var k = cur.key;
       if (cur.j === 0 && cur.lv) {
@@ -441,7 +467,7 @@
 
   /* ---------- advancing ---------- */
   function isBuilt(s, k) { var W2 = window.SDWeapons2; if (W2 && W2.isW2 && W2.isW2(k)) return (s.levels[k] || 0) > 0; return Sim.built(s, k); }
-  function finishMain(t) { t.main++; cur = null; stepT = 0; save(); }
+  function finishMain(t) { t.main++; cur = null; stepT = 0; shownT = 0; save(); }
   function finishCoach(t) {
     if (!cur) return;
     t.seen[cur.key] = 1;
@@ -481,11 +507,12 @@
     var tg = ev.target; if (tg && tg.closest && tg.closest('#sdTut,#top,#dock,#sheet,#modal,#tree,#stack,#gbBub,#sdStrike,#sdPerk,#sdPerkPill,button')) return;
     if (window.SDIntro && window.SDIntro.active && window.SDIntro.active()) return;
     var u = U(), meta = u && u.meta; if (!meta) return;
-    if (!tapOK(meta) && !(cur.kind === 'coach' && optional(cur.key) && !FIELD_ACT[(COACH[cur.key] || {}).act])) return;
+    if (!tapOK(meta) && !(optNow() && !(cur.kind === 'coach' && FIELD_ACT[(COACH[cur.key] || {}).act]))) return;
     if (!typed()) { finishTyping(); return; }   // the first tap shows the whole line, so nothing is put away unread
     go(meta);   // "tap to go on" moves on; an optional ask is put away (the tap still reaches the battle)
   }, true);
-  function optional(k) { return !!OPT[(COACH[k] || {}).act]; }
+  // is what's on screen an optional ask (LATER, put away by a battlefield tap, gone after OPT_T)?
+  function optNow() { if (!cur) return false; return cur.kind === 'main' ? !!MAIN[cur.i].opt : !!OPT[(COACH[cur.key] || {}).act]; }
 
   // what is still owed a card: unlocked keys not yet seen, grouped by Command level, for the screen we are on
   function pendingCoach(meta, screen) {
@@ -519,6 +546,7 @@
         finishMain(t); }
       else if (id === 'upgrade') { for (var j = 0; j < evs.length; j++) if (evs[j].k === 'upgrade' || evs[j].k === 'build') { finishMain(t); return; } }
       else if (id === 'goal' && stepT > 12) finishMain(t);
+      else if (MAIN[cur.i].opt && shownT > OPT_T) finishMain(t);
       return;
     }
     var k = cur.key, act = (COACH[k] || {}).act;
@@ -560,7 +588,8 @@
       if (cur && cur.kind === 'coach' && where(cur.key) !== (screen === 'tree' ? 'tree' : 'run')) cur = null; }
     if (modalOpen || (screen !== 'run' && screen !== 'tree')) { hideCard(); return; }
     // an intro (a new enemy or defense) has the screen: the card steps aside and comes back after
-    var I = window.SDIntro; if (screen === 'run' && I && ((I.active && I.active()) || (I.queue && I.queue.length && s && !s.overrun && !s.ended))) { hideCard(); return; }
+    // (a card already up is left to finish: the intro waits for it, intro.js blocked(), so the two never overlap)
+    var I = window.SDIntro; if (screen === 'run' && I && ((I.active && I.active()) || (I.queue && I.queue.length && s && !s.overrun && !s.ended && (shownK !== (cur ? (cur.kind === 'main' ? 'm' + cur.i : 'c' + cur.key) : '') || card.classList.contains('hidden') || (I.yielding && I.yielding()))))) { hideCard(); return; }
     if (!cur) {
       if (screen === 'run' && s && !s.ended && !s.overrun && !mainDone(t)) {
         cur = { kind: 'main', i: t.main }; stepT = 0;
@@ -586,6 +615,10 @@
     // the upgrade step waits, card hidden, until the Mortar's next level is affordable (or bought)
     if (cur.kind === 'main' && MAIN[cur.i].id === 'upgrade' && s && s.scrap < Sim.upgradeCost(s, 'mortar')) { hideCard(); return; }
     // perk coach waits for the offer card; focus waits for an enemy; strike waits for a charge
+    // a bonus choice on screen has the player's attention: any other card waits for it (never two asks at once)
+    if (screen === 'run' && visible($('sdPerk')) && !(cur.kind === 'coach' && (COACH[cur.key] || {}).act === 'perk')) { hideCard(); return; }
+    // the same for a gun or enemy card the player opened: Vega waits until they close it
+    if (screen === 'run' && visible($('sdInfo'))) { hideCard(); return; }
     if (cur.kind === 'coach' && !t.skip && s && screen === 'run') {
       var act = (COACH[cur.key] || {}).act;
       if (act === 'perk' && !visible($('sdPerk')) && !visible($('sdPerkPill'))) { if (window.SDPerks && !window.SDPerks.offer(s)) finishCoach(t); hideCard(); return; }
@@ -594,8 +627,11 @@
     }
     if (screen === 'tree' && cur && cur.kind === 'coach' && t.skip) { autoT += dt; if (autoT > 7) finishCoach(t); }
     if (!cur) { hideCard(); return; }
-    if (cur.kind === 'coach' && !card.classList.contains('hidden')) shownT += dt;   // time it has really been on screen
+    if (!card.classList.contains('hidden') && want.show) shownT += dt;   // time it has really been on screen
     renderCard(meta, s);
+    // the details bubble is open: the player is doing it. The card stands aside (it can't fit beside the bubble on a phone,
+    // and it would sit on the bubble's buttons); the light stays on what to tap
+    if (visible($('gbBub'))) want.show = false;
     if (s || screen === 'tree') placeRing(meta, s);
   }
   // the tree screen's own coach: buying a tier or launching ends it
