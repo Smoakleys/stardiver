@@ -297,6 +297,12 @@
     if (!card.classList.contains('hidden')) {
       var sp = cardSpot();
       if (!C.on || still) { C.x = sp.x; C.y = sp.y; C.vx = C.vy = 0; C.on = true; } else { spring(C, 'x', sp.x, W_CARD, dt); spring(C, 'y', sp.y, W_CARD, dt); }
+      // gliding must never drag the card across the middle of what the light is on (the camera easing back after Upgrades
+      // closes moved the planet under it): if it would, it goes straight to its spot instead
+      if (C.on && G && !G.incard && !G.moving && L.o > 0.01) {
+        var cw0 = card.offsetWidth || 340, ch0 = card.offsetHeight || 96, inC = function (px0, py0) { return px0 > C.x && px0 < C.x + cw0 && py0 > C.y && py0 < C.y + ch0; };
+        if ((inC(L.x, L.y) || inC(G.x, G.y)) && !(sp.y < G.y && sp.y + ch0 > G.y)) { C.x = sp.x; C.y = sp.y; C.vx = C.vy = 0; }
+      }
       var cl = px(C.x), ct = px(C.y); if (card.style.left !== cl) card.style.left = cl; if (card.style.top !== ct) card.style.top = ct;
       var near = Math.abs(C.y - sp.y) < 3 && L.o > 0.6;
       setCls(card, 'nDown', near && sp.side === 'down'); setCls(card, 'nUp', near && sp.side === 'up');

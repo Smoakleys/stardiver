@@ -280,7 +280,9 @@
   function updatePerk() {
     var s = cur(), o = perksOn() && live() ? PK.offer(s) : null;
     if (o && o !== lastOffer) { lastOffer = o; toast('Wave ' + o.w + ' cleared: choose a perk'); }
-    var show = !!o && !modalOpen();
+    // one thing at a time: while the player has a details bubble open, the choice waits (it comes back the moment it closes)
+    var A = window.SDRail, bubOpen = !!(A && A.bubble);
+    var show = !!o && !modalOpen() && !bubOpen;
     if (!show) { setCls(perk, 'hidden', true); setCls(pill, 'hidden', true); shownOffer = null; return; }
     var folded = hiddenOffer === o;
     if (!folded && shownOffer !== o) { setHtml(perk, perkHtml(s, o)); shownOffer = o; }
