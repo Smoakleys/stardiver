@@ -74,7 +74,7 @@ class Judge {
             `On the "${(e.game && e.game.step) || ''}" step the card lies over its own target, with "Skip tutorial" where the target is. A player tapping the target throws away the rest of the tutorial.`));
         if (!e.intro) for (const k in this.open) {
           const o = this.open[k]; if (!this.isPrompt(o.kind)) continue;
-          if (e.inside.includes(k)) continue;
+          if (e.inside.includes(k) || /^comply/.test(e.why || '')) { o.lastComplyAt = e.at; continue; }
           o.outside++; o.lastOutsideAt = e.at; if (!o.outsideFirst) o.outsideFirst = e.at;
         }
       } else if (e.k === 'tapResult') {
@@ -134,12 +134,13 @@ class Judge {
     for (const k in this.open) {
       const o = this.open[k]; if (!this.isPrompt(o.kind)) continue;
       const up = now - o.since;
+      if (o.lastComplyAt && now - o.lastComplyAt < 1500) continue;   // the player just did what it asked: give it a moment to move on
       if (o.live && !this.ownExit(o) && o.outside >= 2 && up > 4000)
         keep(this.add('forced', 'major', k, `"${short(o.text, 60)}" forces an action`,
           `${o.name} during live play with no way to put it off: no Later/close button, and ${o.outside} taps elsewhere didn't move it on. Its only buttons: ${(o.buttons || []).map(b => '"' + b.label + '"').join(', ') || 'none'}.`));
       if (o.outside >= 3 && up > 10000 && this.found['forced|' + k]) { const f = this.found['forced|' + k]; if (!f.sticky) { f.sticky = 1; f.detail += ` It then stayed up ${secs(up)}+ while the player tapped elsewhere ${o.outside} times.`; } }
       else if (o.outside >= 3 && up > 10000)
-        keep(this.add('sticky', o.live ? 'major' : 'info', k, `"${short(o.text, 60)}" stays up while you do other things`,
+        keep(this.add('sticky', !o.live ? 'info' : this.ownExit(o) ? 'minor' : 'major', k, `"${short(o.text, 60)}" stays up while you do other things`,
           `On screen ${secs(up)} so far while the player tapped elsewhere ${o.outside} times.` + (o.live ? '' : ' (Before wave 1, while the game waits for the player: likely on purpose.)')));
     }
     // two things asking for attention at once, for long enough to notice (0.8 s; a swap or fade is not a clash)

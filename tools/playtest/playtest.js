@@ -48,7 +48,8 @@ async function play(browser, name, url) {
   const page = await ctx.newPage();
   await page.addInitScript({ path: path.join(__dirname, 'observer.js') });
   const judge = new Judge(name), lines = [], t0 = Date.now();
-  const log = m => lines.push(clock(Date.now() - t0) + '  ' + m);
+  const tl = path.join(OPT.out, name + '-timeline.txt'); fs.writeFileSync(tl, '');
+  const log = m => { const l = clock(Date.now() - t0) + '  ' + m; lines.push(l); fs.appendFileSync(tl, l + '\n'); };   // written as it goes: tail -f to watch
   page.on('pageerror', e => judge.feed([{ k: 'error', msg: e.message, where: 'pageerror', at: 0 }], judge.sample || { t: 0, surfaces: [] }));
   page.on('console', m => { if (m.type() === 'error') log('console error: ' + m.text()); });
   await page.goto(url, { waitUntil: 'load' });
@@ -89,7 +90,6 @@ async function play(browser, name, url) {
   log(`stopped: ${endWhy}`);
   const final = await page.evaluate(() => { const s = window.SDUI.state; return { wave: s.wave, hp: s.shield ? Math.round(100 * s.shield.hp / s.shield.max) : null, tut: window.SDUI.meta.tut }; }).catch(() => ({}));
   await ctx.close();
-  fs.writeFileSync(path.join(OPT.out, name + '-timeline.txt'), lines.join('\n') + '\n');
   return { name, about: P.about, endWhy, final, findings: judge.findings(), assisted: player.assisted, secs: Math.round((Date.now() - t0) / 1000) };
 }
 

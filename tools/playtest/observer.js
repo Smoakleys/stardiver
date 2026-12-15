@@ -133,7 +133,7 @@
   function sig() {
     var u = window.SDUI, s = u && u.state, R = window.SDRail, T = window.SDTutorial, I = window.SDIntro;
     var parts = [u && u.screen, R && R.tab, R && R.bubble ? 1 : 0, u && u.speed, u && u.dockCollapsed, T && T.step, I && I.active && I.active(),
-      s && s.focus, s && JSON.stringify(s.levels), s && s.defense, s && s.hold, u && u.meta && JSON.stringify(u.meta.pref || {}), u && u.meta && JSON.stringify((u.meta.tut || {}).main)];
+      s && s.focus, s && JSON.stringify(s.levels), (function () { var C = window.SDCamera, g = C && C.get && C.get(); return g ? [g.following, g.pinned, g.took, Math.round(g.zoom * 20)].join(',') : ''; })(), s && s.defense, s && s.hold, u && u.meta && JSON.stringify(u.meta.pref || {}), u && u.meta && JSON.stringify((u.meta.tut || {}).main)];
     Object.keys(shown).forEach(function (k) { parts.push(k + '=' + shown[k].text); });
     return parts.join('|');
   }
