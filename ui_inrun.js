@@ -323,7 +323,7 @@
     }
     // cards follow the live numbers
     if (sel) {
-      if (sel.kind === 'bot' && !(sel.bot.hp > 0 && s.bots.indexOf(sel.bot) >= 0)) { if (!goneT) goneT = now + 1200; else if (now > goneT) { closeCard(); } }
+      if (sel.kind === 'bot' && !(sel.bot.hp > 0 && s.bots.indexOf(sel.bot) >= 0)) { if (!sel.bot.boss) closeCard(); else if (!goneT) goneT = now + 1200; else if (now > goneT) { closeCard(); } }   /* small fry: the card just goes */
       if (sel) renderCard();
     }
     updatePerk();

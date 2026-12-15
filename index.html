@@ -184,7 +184,7 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
 .banner.gain.perfect .small { color: var(--accent); }
 @keyframes bannerAnim { 0% { opacity: 0; transform: translateY(5px); filter: blur(2px); } 22% { opacity: 1; transform: none; filter: none; }
                         72% { opacity: 1; } 100% { opacity: 0; transform: translateY(-5px); } }
-#toasts { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+#toasts { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: transform .2s; }
 .toast { background: var(--glass-hi); border: 1px solid var(--hair2); color: var(--gold); border-radius: 14px; padding: 6px 12px;
          font-size: 11px; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; animation: toastAnim 2.6s var(--ease) forwards; }
 @keyframes toastAnim { 0% { opacity: 0; transform: translateY(-6px); } 12% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }

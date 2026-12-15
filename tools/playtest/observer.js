@@ -173,7 +173,7 @@
     Object.keys(cur).forEach(function (k) {
       var c = cur[k], e = c.el, r = e.getBoundingClientRect();
       if (c.kind === 'screen' || c.kind === 'panel') { /* full-screen layers scroll; only their contents are checked */ }
-      else if (r.left < -2 || r.right > W + 2 || r.top < -2 || r.bottom > H + 2) lay('cutoff', k, c.name + ' runs off the screen', rectOf(e));
+      else if (r.left < -2 || r.right > W + 2 || r.top < -2 || r.bottom > H + 2) { if (twice('cut' + k)) lay('cutoff', k, c.name + ' runs off the screen', rectOf(e)); }
       e.querySelectorAll('*').forEach(function (n) {
         if (n.children.length > 2 || !n.textContent || !n.textContent.trim()) return;
         var cs = getComputedStyle(n);

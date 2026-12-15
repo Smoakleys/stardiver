@@ -274,6 +274,23 @@
       if (hudC._al !== wn) { hudC._al = wn; hudC.setAttribute('aria-label', 'Wave ' + wn); }
     }
     if (run) refresh();
+    dodgeToasts();
+  }
+  // toasts never land under an open card: slide the toast row just below (or above) whatever card sits on it
+  var DODGE = ['sdTut', 'sdPerk', 'gbBub', 'sdInfo'], dodgeY = 0;
+  function dodgeToasts() {
+    var box = document.getElementById('toasts'); if (!box) return;
+    var y = 0;
+    if (box.firstChild) {
+      var b = box.getBoundingClientRect(), top = b.top - dodgeY, bot = top + Math.max(b.height, 30), H = innerHeight;
+      for (var i = 0; i < DODGE.length; i++) {
+        var e = document.getElementById(DODGE[i]); if (!e || e.classList.contains('hidden') || e.classList.contains('out')) continue;
+        var cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.3) continue;
+        var r = e.getBoundingClientRect(); if (!(r.width > 0) || r.bottom <= top + y || r.top >= bot + y) continue;
+        y = r.bottom + 8 + (bot - top) < H * 0.8 ? r.bottom + 8 - top : r.top - 8 - bot;
+      }
+    }
+    if (y !== dodgeY) { dodgeY = y; box.style.transform = y ? 'translateY(' + Math.round(y) + 'px)' : ''; }
   }
   scan(); applyCalm(); refresh();
   requestAnimationFrame(frame);
