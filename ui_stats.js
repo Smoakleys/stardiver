@@ -239,7 +239,7 @@
   function whyLine(rec) {
     var tot = sum(rec.taken), t = topCause(rec.taken);
     if (!t || !(tot > 0)) return rec.end === 'overrun' ? 'The planet fell.' : 'No planet damage taken this run.';
-    return srcLabel(t.k) + ' did ' + pct(t.v, tot) + ' of the damage (' + dec(t.v, 2) + ' of ' + dec(tot, 2) + ' planet HP).';
+    return srcLabel(t.k) + ' did ' + pct(t.v, tot) + ' of the damage.';
   }
   function takenRows(taken, limit) {
     var tot = sum(taken), ks = Object.keys(taken).filter(function (k) { return taken[k] > 0; }).sort(function (a, b) { return taken[b] - taken[a]; });

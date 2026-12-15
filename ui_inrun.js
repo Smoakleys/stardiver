@@ -133,7 +133,7 @@
   function pickAt(s, wx, wy) {
     var v = view(), k = v && v.K > 0 ? v.K : 1, best = null, bd = Infinity, i, P = D.world.planetR;
     for (i = 0; i < s.bots.length; i++) { var b = s.bots[i]; if (!(b.hp > 0)) continue;
-      var rr = Math.max(b.size * 0.75, 16 / k), d = Math.hypot(b.x - wx, b.y - wy) / rr; if (d <= 1 && d < bd) { bd = d; best = { kind: 'bot', bot: b }; } }
+      var big = !!b.boss, rr = big ? Math.max(b.size * 1.1, 28 / k) : Math.max(b.size * 0.75, 16 / k), d = Math.hypot(b.x - wx, b.y - wy) / rr * (big ? 0.5 : 1); /* bosses win a tap near them */ if (d <= 1 && d < bd) { bd = d; best = { kind: 'bot', bot: b }; } }
     var ms = s.mounts || [];
     for (i = 0; i < ms.length; i++) { var m = ms[i], mx = Math.cos(m.ang) * P, my = Math.sin(m.ang) * P, r2 = 18 / k + 4, d2 = Math.hypot(mx - wx, my - wy) / r2;
       if (d2 <= 1 && d2 * 1.15 < bd) { bd = d2 * 1.15; best = { kind: 'mount', id: m.id }; } }

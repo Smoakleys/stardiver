@@ -231,6 +231,16 @@
   /* ---------- per-frame HUD (10 updates a second) ---------- */
   var lastState = null, lastHp = -1, hitT = 0, nextT = 0, scanT = 0;
   var totHP = D.world.zones * D.world.zoneHP;
+  // low-health warning: a red edge that breathes under 30% planet health, so a player buried in the Upgrades sheet still sees it
+  var danger = (function () {
+    var st = document.createElement('style');
+    st.textContent = '#sdhDanger{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .6s;' +
+      'background:radial-gradient(ellipse at center,rgba(0,0,0,0) 50%,rgba(225,30,60,.55) 100%)}' +
+      '#sdhDanger.on{opacity:1;animation:sdhDng 1.6s ease-in-out infinite}#sdhDanger.crit{animation-duration:.9s}' +
+      '@keyframes sdhDng{0%,100%{opacity:.55}50%{opacity:1}}.sdh-calm #sdhDanger.on{animation:none;opacity:.7}';
+    document.head.appendChild(st);
+    var d = document.createElement('div'); d.id = 'sdhDanger'; document.body.appendChild(d); return d;
+  })();
   function frame(now) {
     requestAnimationFrame(frame);
     if (now < nextT) return;
@@ -251,6 +261,7 @@
       setText(hpEl, commas(shown));
       setCls(hpEl, 'hit', now < hitT);
       setCls(hpEl, 'low', hp < totHP * 0.25);
+      setCls(danger, 'on', run && !(window.SDIntro && SDIntro.active && SDIntro.active()) && hp > 0 && hp < totHP * 0.3); setCls(danger, 'crit', hp < totHP * 0.12);
       if (hpBar) { var hf = Math.max(0, Math.min(1, hp / totHP)).toFixed(3), hi = hpBar.firstChild;
         if (hi._f !== hf) { hi._f = hf; hi.style.transform = 'scaleX(' + hf + ')'; } setCls(hpBar, 'low', hp < totHP * 0.25); }
     }

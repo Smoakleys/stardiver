@@ -97,7 +97,10 @@ function buy(s, wp) { if (W2 && W2.isW2(wp)) { if (!W2.unlocked(s.meta, wp)) ret
   s.events.push({ k: 'upgrade', wp, L: s.levels[wp], tier: s.levels[wp] % 25 === 0 }); if (wp === 'station') syncDrones(s); layoutMounts(s); return true; }
 
 function spFor(W) { if (W < D.prestige.minWave) return 0; return Math.max(1, Math.floor(Math.pow(W - 10, D.prestige.exp) / D.prestige.div)); }
-function prestigeValue(s, forced) { const v = Math.max(0, spFor(s.highestCleared) - warpCredit(s)); return forced ? (v > 0 ? Math.max(1, Math.floor(v * D.prestige.overrunShare)) : 0) : v; }
+function prestigeValue(s, forced) { const v = Math.max(0, spFor(s.highestCleared) - warpCredit(s)); const g = forced ? (v > 0 ? Math.max(1, Math.floor(v * D.prestige.overrunShare)) : 0) : v;
+  return g > 0 ? Math.max(g, firstRunFloor(s.meta)) : g; }
+// the first run that pays always buys one tier-1 node: a wave-16 overrun alone pays ~1 SP against a 5 SP node
+function firstRunFloor(m) { return m && !(m.runs > 0) ? Math.max(0, tierCost(1) - (m.sp || 0)) : 0; }
 // permanent upgrades (D.perm, bought in longterm.js, levels in meta.perm): applied once at the start of a run, never damage
 function permLv(meta, k) { const p = meta && meta.perm; return p && p[k] > 0 ? p[k] | 0 : 0; }
 function permVal(meta, k) { const P = D.perm && D.perm[k], n = permLv(meta, k); return P && n ? P.levels[Math.min(n, P.levels.length) - 1] : 0; }
