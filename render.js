@@ -1174,7 +1174,7 @@ function rebuildPlanet(s) {
   const SP = root.SDSpin, CLs = IMG.clouds;
   let spun = null;
   if (SP && SP.ok() && IMG.albedo && IMG.pmaps && CLs && IMG.planet) {
-    if (!API.calm) { const T = SPIN0 + time; spinG = -TAU * (T % SPIN_G) / SPIN_G; spinC = -TAU * (T % SPIN_C) / SPIN_C; }   // counter-clockwise
+    if (!API.calm) { const T = SPIN0 + time; spinG = TAU * (T % SPIN_G) / SPIN_G; spinC = TAU * (T % SPIN_C) / SPIN_C; }   // clockwise on screen (Bridger 2026-12-15)
     const step = Math.max(0.0008, 0.5 / Math.max(1, P * K * dpr));
     if (!(Math.abs(spinG - spinDrawnG) < step) || planetDirty || !planetCan) {
       spun = SP.render({ base: IMG.planet.img, alb: IMG.albedo.img, maps: IMG.pmaps.img, cloud: CLs.img }, spinG, spinC, Math.min(1024, IMG.planet.w));
