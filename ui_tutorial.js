@@ -10,6 +10,9 @@
    - Every Command Core level-up: a reveal card that says what opened and what to do with it, then one coach mark per
      new thing the first time it appears (build it, fire the strike once, pick a perk, change a target chip, mark an enemy,
      spend SP in the tree after the run ends). Things that live on the skill-tree screen show there.
+   - Every coach mark that asks for something optional (build, EMP, target orders, focus, ...) has LATER, is put away by a
+     tap on the open battlefield (except focus, where that tap is the action), and leaves by itself after 30 s on screen.
+     Nothing here ever forces a choice (owner: it "FORCED me to select a new target method").
    - Skip ends the coach marks for good (reveal cards still say what opened, without rings). Everything shown is saved in
      meta.tut, so nothing repeats after a reload. Settings has Replay tutorial.
    Hooks: ui.js tick calls SDTutorial.handle(evs, s, meta) every frame; ui.js asks SDTutorial.busy() to hold its small
@@ -60,6 +63,11 @@
     // not a Command Core unlock: the first time the Mortar nears level 10, how you get more of a defense (owner's ask)
     guns: { act: 'guns' }
   };
+  // the coach marks that ask for something optional: each gets LATER, a tap on the open battlefield puts it away, and it
+  // goes by itself after OPT_T seconds on screen (owner: a card "FORCED me to select a new target method" and would not leave)
+  var OPT = { build: 1, defense: 1, strike: 1, pref: 1, focus: 1, perk: 1, stats: 1, guns: 1, treeuse: 1 }, OPT_T = 30;
+  // where the action itself is a tap on the battlefield, a tap there never puts the card away
+  var FIELD_ACT = { focus: 1 };
   var GUNS_FROM = 5, GUNS_AT = (D.mounts && D.mounts.mortar && D.mounts.mortar[1]) || 10;
   function gunsLine() {
     var A = window.SDRail, open = A && A.tab === 'up', b = Math.round(100 * (D.gunBonus || 0));
@@ -295,7 +303,7 @@
 
   /* ---------- the current card ---------- */
   // cur = { kind: 'main', i } | { kind: 'coach', key, lv, adds, foes, j } ; null = nothing on screen
-  var cur = null, curMeta = null, lastS = null, stepT = 0, kills = 0, prefAt = null, armedSeen = false, autoT = 0;
+  var cur = null, curMeta = null, lastS = null, stepT = 0, shownT = 0, kills = 0, prefAt = null, armedSeen = false, autoT = 0;
   function line(k) { var c = COACH[k]; return (c && c.line) || SAY[k] || CMD.info(k).do || ''; }
   function where(k) { var c = COACH[k]; return (c && c.where) || 'run'; }
 
@@ -323,7 +331,7 @@
       }
       tx = k === 'guns' ? gunsLine() : line(k);
       var act = (COACH[k] || {}).act;
-      if (act === 'build' && !t.skip) btn = 'LATER';
+      if (OPT[act] && !t.skip && !tapOK(meta)) btn = 'LATER';
     }
     var tap = !btn && tapOK(meta);
     var h = '<div class="vg"><div class="pt">' + FACE + '</div><div class="bd"><div class="who">' + who + '</div>' +
@@ -438,7 +446,7 @@
     if (!cur) return;
     t.seen[cur.key] = 1;
     cur = null;   // the next one (this level's next thing, on its own screen) is picked by pendingCoach
-    stepT = 0; armedSeen = false; prefAt = null; autoT = 0;
+    stepT = 0; shownT = 0; armedSeen = false; prefAt = null; autoT = 0;
     save();
   }
   function go(meta) {
@@ -472,10 +480,12 @@
     if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 12) return;   // a drag or pan, not a tap
     var tg = ev.target; if (tg && tg.closest && tg.closest('#sdTut,#top,#dock,#sheet,#modal,#tree,#stack,#gbBub,#sdStrike,#sdPerk,#sdPerkPill,button')) return;
     if (window.SDIntro && window.SDIntro.active && window.SDIntro.active()) return;
-    var u = U(), meta = u && u.meta; if (!meta || !tapOK(meta)) return;
-    if (!typed()) { finishTyping(); return; }
-    go(meta);
+    var u = U(), meta = u && u.meta; if (!meta) return;
+    if (!tapOK(meta) && !(cur.kind === 'coach' && optional(cur.key) && !FIELD_ACT[(COACH[cur.key] || {}).act])) return;
+    if (!typed()) { finishTyping(); return; }   // the first tap shows the whole line, so nothing is put away unread
+    go(meta);   // "tap to go on" moves on; an optional ask is put away (the tap still reaches the battle)
   }, true);
+  function optional(k) { return !!OPT[(COACH[k] || {}).act]; }
 
   // what is still owed a card: unlocked keys not yet seen, grouped by Command level, for the screen we are on
   function pendingCoach(meta, screen) {
@@ -513,6 +523,7 @@
     }
     var k = cur.key, act = (COACH[k] || {}).act;
     if (t.skip) { autoT += dt; if (autoT > 7) finishCoach(t); return; }   // skipped: the reveal card alone, gone after 7 s
+    if (OPT[act] && shownT > OPT_T) { finishCoach(t); return; }   // never stuck for good on something the player puts off
     if (act === 'build' && isBuilt(s, k)) finishCoach(t);
     else if (act === 'defense' && (s.defense || 0) > 0) finishCoach(t);
     else if (act === 'strike') { if (window.SDInRunUI && window.SDInRunUI.armed) armedSeen = true;
@@ -523,7 +534,6 @@
       if (window.SDPerks && !window.SDPerks.offer(s) && stepT > 1) finishCoach(t); }   // no offer waiting (picked elsewhere)
     else if (act === 'stats' && window.SDStats && window.SDStats.isOpen) finishCoach(t);
     else if (act === 'guns' && ((s.levels.mortar || 0) >= GUNS_AT || stepT > 90)) finishCoach(t);   // it happened, or long enough
-    else if (act === 'build' && stepT > 120) finishCoach(t);   // never stuck for good on a build the player puts off
   }
 
   /* ---------- per frame (ui.js tick) ---------- */
@@ -564,11 +574,11 @@
           if (mL >= GUNS_AT) t.seen.guns = 1;
           else if (mL >= GUNS_FROM && !s.ended && !s.overrun) cur = { kind: 'coach', key: 'guns', lv: 0, adds: [], foes: [], j: 1 };
         }
-        stepT = 0; autoT = 0;
+        stepT = 0; autoT = 0; shownT = 0;
       }
     }
     // a Command Core reveal outranks the more-guns lesson: it steps aside (unseen) and comes back after
-    if (cur && cur.kind === 'coach' && cur.key === 'guns' && pendingCoach(meta, 'run')) { cur = pendingCoach(meta, 'run'); stepT = 0; autoT = 0; }
+    if (cur && cur.kind === 'coach' && cur.key === 'guns' && pendingCoach(meta, 'run')) { cur = pendingCoach(meta, 'run'); stepT = 0; autoT = 0; shownT = 0; }
     if (!cur) { hideCard(); return; }
     if (screen === 'run' && (!s || s.ended || s.overrun)) { hideCard(); return; }
     // the real action ends a step (checked before any wait below hides the card, so no event is missed)
@@ -584,6 +594,7 @@
     }
     if (screen === 'tree' && cur && cur.kind === 'coach' && t.skip) { autoT += dt; if (autoT > 7) finishCoach(t); }
     if (!cur) { hideCard(); return; }
+    if (cur.kind === 'coach' && !card.classList.contains('hidden')) shownT += dt;   // time it has really been on screen
     renderCard(meta, s);
     if (s || screen === 'tree') placeRing(meta, s);
   }
@@ -598,7 +609,7 @@
   function replay() {
     var u = U(), meta = u && u.meta; if (!meta) return;
     meta.tut = { v: 1, main: 0, skip: 0, seen: {} };
-    cur = null; stepT = 0; kills = 0;
+    cur = null; stepT = 0; kills = 0; shownT = 0;
     save();
   }
   function settingsRow() {
@@ -616,7 +627,7 @@
     skip: function () { var u = U(); if (u && u.meta) skip(u.meta); },
     next: function () { var u = U(); if (u && u.meta) go(u.meta); },
     busy: function () { return !card.classList.contains('hidden'); },
-    get step() { return cur ? (cur.kind === 'main' ? MAIN[cur.i].id : cur.key) : null; },
+    get step() { return cur ? (cur.kind === 'main' ? MAIN[cur.i].id : cur.key) : null; }, get shown() { return shownT; },
     get card() { return card; }, get ring() { return ring; }, MAIN: MAIN
   };
 })();

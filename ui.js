@@ -327,7 +327,8 @@
     tipFor = null; tipTarget = null;
     t.classList.add('out'); setTimeout(function () { t.remove(); }, 420);
   }
-  function tutBusy() { var T = window.SDTutorial; return !!(T && T.busy && T.busy()); }
+  // the tutorial's coach marks and an enemy / defense intro come first: one thing at a time, so a hint is never burned unseen
+  function tutBusy() { var T = window.SDTutorial, I = window.SDIntro; return !!((T && T.busy && T.busy()) || (I && I.active && I.active())); }
   function updateHints(dt) {
     if (tip && tutBusy()) hideTip();   // the tutorial's coach marks come first, one thing at a time
     if (tip) {

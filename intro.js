@@ -13,7 +13,8 @@
      tap        release: game speed eases back to 1x over 0.4 s, the camera eases back out (0.8 s), the bars and dim leave.
    The intro itself runs on real time. Not in away play (window.SDAway hook moves the watermark past bots born there), not
    while the player drags or pinches (it waits). Every tap during an intro is the intro's: it never reaches the battle.
-   Queued kinds play one at a time; after two in a row normal speed runs 1.5 s before the next. Reduced motion (body class
+   An intro waits while a menu or the stats sheet is open (never played unseen behind it), and closes a details bubble or
+   enemy card that would sit over the unit. Queued kinds play one at a time; after two in a row normal speed runs 1.5 s before the next. Reduced motion (body class
    sdh-calm): a softer zoom (x0.75) and a milder slow motion (0.3). Splinters share their Splitter's intro. Elites (any type)
    get one intro of their own. */
 (function (root) {
@@ -135,7 +136,20 @@ function start(s, meta, q) {
   var A = root.SDAudio; if (A && typeof A.cue === 'function') { try { A.cue('intro', b.x, b.y); } catch (e) { /* sound never breaks this */ } }
   return true;
 }
-function noteStart() { if (sinceEnd > CHAIN_GAP) chain = 0; }
+function noteStart() {
+  if (sinceEnd > CHAIN_GAP) chain = 0;
+  // the stage is the intro's: a details bubble or an enemy card left open would sit over the unit (owner's report), so they close
+  var A = root.SDRail; if (A && A.bubble && A.closeBubble) { try { A.closeBubble(); } catch (e) { /* never breaks the intro */ } }
+  var IR = root.SDInRunUI; if (IR && IR.closeCard) { try { IR.closeCard(); } catch (e) { /* same */ } }
+}
+// something the player has open over the battle (a menu, the stats sheet): a queued intro waits for it to close, so it is
+// never played (and marked seen) behind it, and the menu stays usable (every tap during an intro is the intro's)
+function blocked() {
+  var d = root.document; if (!d) return false;
+  var m = d.getElementById('modal'); if (m && !m.classList.contains('hidden')) return true;
+  var S = root.SDStats; if (S && S.isOpen) return true;
+  return false;
+}
 function unspot() { if (cur && cur.bot) cur.bot.spot = false; }
 function finish() { unspot(); cur = null; chain++; sinceEnd = 0; gapT = chain >= 2 ? CHAIN_GAP : GAP; if (chain >= 2) chain = 0; }
 function giveBack() {
@@ -197,7 +211,7 @@ function handle(evs, s, meta, dtReal) {
     } else { cur.endT += dt; if (cur.endT >= END_FAST) finish(); }
   } else if (gapT > 0) gapT -= dt;
   if (!cur && gapT <= 0 && queue.length && !s.overrun && !s.ended) {
-    var busy = C && ((C.isInteracting && C.isInteracting()) || C.get().following);
+    var busy = (C && ((C.isInteracting && C.isInteracting()) || C.get().following)) || blocked();
     if (!busy) { var q = queue.shift(); if (!start(s, meta, q)) { /* nothing alive to show */ } }
   }
   hudSync();
@@ -248,9 +262,9 @@ function hudSync() {
 }
 if (root.document && root.addEventListener) {
   var st = root.document.createElement('style');
-  st.textContent = '#top,#dock,#sheet,#stack,#fx,#sdTut,#sdRing,#sdArrow,#sdStrike,#sdPerk,#sdPerkPill{transition:opacity .28s cubic-bezier(.4,0,.2,1)}' +
+  st.textContent = '#top,#dock,#sheet,#stack,#fx,#tip,#gbBub,#sdInfo,#sdTut,#sdRing,#sdArrow,#sdStrike,#sdPerk,#sdPerkPill{transition:opacity .28s cubic-bezier(.4,0,.2,1)}' +
     'body.sdIntroOn #top,body.sdIntroOn #dock,body.sdIntroOn #sheet,body.sdIntroOn #stack,body.sdIntroOn #fx,body.sdIntroOn #sdTut,body.sdIntroOn #sdRing,' +
-    'body.sdIntroOn #sdArrow,body.sdIntroOn #sdStrike,body.sdIntroOn #sdPerk,body.sdIntroOn #sdPerkPill{opacity:0 !important;pointer-events:none !important}';
+    'body.sdIntroOn #sdArrow,body.sdIntroOn #sdStrike,body.sdIntroOn #sdPerk,body.sdIntroOn #sdPerkPill,body.sdIntroOn #tip,body.sdIntroOn #gbBub,body.sdIntroOn #sdInfo{opacity:0 !important;pointer-events:none !important}';
   (root.document.head || root.document.documentElement).appendChild(st);
   // every tap during an intro is the intro's (never a focus-fire tap, a pan or a button under the faded HUD)
   var eat = function (ev) { if (active() || root.performance && root.performance.now() < tapEat) { ev.stopPropagation(); if (ev.cancelable) ev.preventDefault(); return true; } return false; };
