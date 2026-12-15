@@ -947,7 +947,7 @@
     }
     var sb = v.secs.querySelectorAll('[data-rs-sec]'); for (var i = 0; i < sb.length; i++) setCls(sb[i], 'on', sb[i].getAttribute('data-rs-sec') === v.sec);
     var secW = secs.length * ((v.tree ? 52 : 44) + 6), spRoom = Math.max(0, (v.tree ? 362 : LY.shw - 2 - 2 * LPAD) - secW - 6 - 15);
-    fitText(v.sp, commas(meta.sp), spRoom, 15, 11, 0);
+    fitText(v.sp, window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp), spRoom, 15, 11, 0);
     // buttons
     var list = rsItems(meta, v.sec), key = v.sec + '|' + list.map(function (x) { return x.id; }).join(',') + '|' + (tm ? 't' : 'r');
     if (v.key !== key) {

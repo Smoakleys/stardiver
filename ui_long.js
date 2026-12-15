@@ -141,7 +141,7 @@
     prep(meta);
     var h = '';
     if (mode === 'depot') {
-      h += '<p class="sdl-note">Permanent upgrades, bought with SP. They change how a run plays, never how hard your guns hit, and they stay through every prestige. You have <b>' + commas(meta.sp) + '</b> SP.</p>';
+      h += '<p class="sdl-note">Permanent upgrades, bought with SP. They change how a run plays, never how hard your guns hit, and they stay through every prestige. You have <b>' + (window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp)) + '</b> SP.</p>';
       var ks = L.permDefs();
       for (var i = 0; i < ks.length; i++) {
         var k = ks[i], P = D.perm[k], lv = L.permLv(meta, k), maxed = lv >= P.cost.length, c = L.permCost(meta, k), can = !maxed && meta.sp >= c;
