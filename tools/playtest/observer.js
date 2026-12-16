@@ -148,13 +148,13 @@
     var inside = []; Object.keys(lastCur).forEach(function (k) { var c = lastCur[k]; if (c.el && c.el.contains(tg)) inside.push(k); });
     var p = { id: id, at: now(), x: Math.round(ev.clientX), y: Math.round(ev.clientY), tgt: describe(tg), ctrl: ia ? describe(ia) : null, ctrlLabel: ia ? label(ia) : null,
       disabled: !!(ia && (ia.disabled || ia.getAttribute('aria-disabled') === 'true')), inside: inside, on: on, intro: !!(I && I.active && I.active()),
-      reached: false, sig: sig(), el: ia, persona: PT.persona || null };
+      reached: false, sig: sig(), el: ia, persona: PT.persona || null, ev: ev };
     PT.lastTapAt = p.at; PT.lastTapId = id; PT.persona = null;
     pend.push(p);
     push({ k: 'tap', id: id, x: p.x, y: p.y, tgt: p.tgt, ctrl: p.ctrl, ctrlLabel: p.ctrlLabel, disabled: p.disabled, inside: inside, on: on, intro: p.intro, why: p.persona, game: game() });
   }, true);
   // registered after the window listener above: if the game stops the tap at window level, this never fires
-  document.addEventListener('pointerdown', function () { var p = pend[pend.length - 1]; if (p && now() - p.at < 50) p.reached = true; }, true);
+  document.addEventListener('pointerdown', function (ev) { var p = pend[pend.length - 1]; if (p && p.ev === ev) p.reached = true; }, true);   // the same event got through (timing missed it when sig() ran slow at load)
   function settleTaps() {
     var t = now();
     while (pend.length && t - pend[0].at >= 700) {
