@@ -43,7 +43,7 @@
     { id: 'start', pre: true, line: 'Here they come! Hit it when you\'re ready.', btn: 'START WAVE 1' },
     { id: 'scrap', line: 'Nice shot! Every kill drops scrap.', tap: true },
     { id: 'upgrade', opt: true, line: 'Let\'s spend it! Tap Upgrades.', open: 'Tap the gold button. Watch it hit harder!' },
-    { id: 'goal', line: 'Way stronger! Win waves to level up Command. Every level unlocks something new.', tap: true }
+    { id: 'goal', line: 'Way stronger! Win waves to level up. Every level unlocks something new.', tap: true }
   ];
   var START_I = 0, FIRST_LIVE = 0;
   MAIN.forEach(function (m, i) { if (m.id === 'start') START_I = i; if (m.pre) FIRST_LIVE = i + 1; });
@@ -357,7 +357,7 @@
     } else {
       var k = cur.key;
       if (cur.j === 0 && cur.lv) {
-        who += ' <i>\u00b7 LEVEL ' + cur.lv + '</i>';
+        who += ' <i>\u00b7 LEVEL ' + CMD.wave(cur.lv) + '</i>';
         // a new Command level: the things it opened, as gold chips (new enemy types get their own intro when they first spawn)
         (cur.adds || []).forEach(function (a) { if (a === 'treeuse') return; chips += '<span>' + esc(String(CMD.info(a).name || a).toUpperCase()) + '</span>'; });
       }
@@ -583,7 +583,7 @@
     // Command Core level-ups: a toast for every level (its card may wait for its screen)
     for (var i = 0; i < evs.length; i++) if (evs[i].k === 'cmdup') {
       var e = evs[i], names = (e.adds || []).map(function (k) { return CMD.info(k).name; });
-      if (u.toast) u.toast('Command Core level ' + e.lv + (names.length ? ': ' + names.join(' + ') : ''));
+      if (u.toast) u.toast('Level ' + CMD.wave(e.lv) + (names.length ? ': ' + names.join(' + ') : ''));
     }
     // the break before wave 1 waits for BEGIN while the tutorial is on its first steps
     if (s && s.wave === 0) s.hold = !mainDone(t) && t.main <= START_I && screen === 'run';

@@ -147,6 +147,18 @@ function noteStart() {
 // A tutorial card on screen (Vega waiting on the player) goes first too: the intro waits for it to be done, up to TUT_WAIT
 // seconds, then the card steps aside. And never in the middle of the player's own tapping: an intro that started right under
 // a finger took the tap meant for a button (playtester's report), so it waits until the taps pause for TAP_CALM.
+// pacing (owner, 2026-12-16: "don't get rid of cinematics, restructure so things just go more naturally"): never two back to
+// back. After one ends the battle runs BREATHE s before the next. A new enemy goes first (it is the threat on screen), then a
+// defense the player just built, then a second gun. A second gun waits for the calm between waves (up to GUN2_WAIT s).
+var BREATHE = 6, GUN2_WAIT = 25;
+function rank(q) { return q.key === 'def:mortar' ? -1 : q.def ? (/^gun2:/.test(q.key) ? 2 : 1) : 0; }
+function pickNext(s) {
+  var bi = -1;
+  for (var i = 0; i < queue.length; i++) { var q = queue[i];
+    if (rank(q) === 2 && s.phase !== 'break' && (q.age || 0) < GUN2_WAIT) continue;   // second guns: in the calm between waves
+    if (bi < 0 || rank(q) < rank(queue[bi])) bi = i; }
+  return bi < 0 ? null : queue.splice(bi, 1)[0];
+}
 var TUT_WAIT = 35, TAP_CALM = 0.9, TAP_BURST = 0.6, heldT = 0, lastDown = -1e9;
 function nowS() { return root.performance ? root.performance.now() / 1000 : Date.now() / 1000; }
 function tutUp() { var Tu = root.SDTutorial; return !!(Tu && Tu.busy && Tu.busy()); }
@@ -161,7 +173,7 @@ function blocked() {
 // the tutorial asks this: true once the intro has waited long enough and the card must step aside
 function yielding() { return queue.length > 0 && heldT >= TUT_WAIT; }
 function unspot() { if (cur && cur.bot) cur.bot.spot = false; }
-function finish() { unspot(); cur = null; chain++; sinceEnd = 0; gapT = chain >= 2 ? CHAIN_GAP : GAP; if (chain >= 2) chain = 0; }
+function finish() { unspot(); cur = null; chain++; sinceEnd = 0; gapT = BREATHE; chain = 0; }
 function giveBack() {
   if (!cur || cur.returned) return; cur.returned = true;
   var C = Cam(); if (!C) return;
@@ -192,7 +204,7 @@ function handle(evs, s, meta, dtReal) {
   }
   for (var j = 0; j < (evs ? evs.length : 0); j++) {
     var e = evs[j]; if (!e || !DEFS[e.wp] || !(e.k === 'build' || (e.k === 'upgrade' && e.L === 1 && e.wp !== 'station' && e.wp !== 'railgun'))) continue;   // weapons 4-7 are built by their first level
-    var dk = 'def:' + e.wp; if (!seen(meta, dk) && !queued(dk)) queue.unshift({ key: dk, def: true, wp: e.wp });
+    var dk = 'def:' + e.wp; if (!seen(meta, dk) && !queued(dk)) { queue.unshift({ key: dk, def: true, wp: e.wp }); gapT = Math.min(gapT, 1); }   // the player just built it: show it now, not 6 s later
   }
   // the first Mortar: the tutorial asks for it (play('def:mortar')); a skipped tutorial gets it as wave 1 starts
   if (s.wave >= 1 && !s.overrun && !s.ended && !seen(meta, 'def:mortar') && !queued('def:mortar') && defPoint(s, 'mortar')) queue.unshift({ key: 'def:mortar', def: true, wp: 'mortar' });
@@ -220,10 +232,11 @@ function handle(evs, s, meta, dtReal) {
       if (!cur.ended && cur.t >= cur.rel + OUT) finish();
     } else { cur.endT += dt; if (cur.endT >= END_FAST) finish(); }
   } else if (gapT > 0) gapT -= dt;
+  for (var qa = 0; qa < queue.length; qa++) queue[qa].age = (queue[qa].age || 0) + dt;
   if (!cur && queue.length && tutUp()) heldT += dt; else if (!queue.length) heldT = 0;
   if (!cur && gapT <= 0 && queue.length && !s.overrun && !s.ended) {
     var busy = (C && ((C.isInteracting && C.isInteracting()) || C.get().following)) || blocked();
-    if (!busy) { var q = queue.shift(); heldT = 0; if (!start(s, meta, q)) { /* nothing alive to show */ } }
+    if (!busy) { var q = pickNext(s); if (q) { heldT = 0; if (!start(s, meta, q)) { /* nothing alive to show */ } } }
   }
   hudSync();
 }
@@ -263,7 +276,7 @@ function next() {
 // the tutorial asks for an intro by key (only def:<wp> for now); it plays first
 function play(key) {
   var m = /^def:(\w+)$/.exec(key || ''); if (!m || !DEFS[m[1]] || queued(key)) return false;
-  queue.unshift({ key: key, def: true, wp: m[1] }); return true;
+  queue.unshift({ key: key, def: true, wp: m[1] }); gapT = Math.min(gapT, 1); return true;
 }
 var tapEat = 0;
 function hudSync() {

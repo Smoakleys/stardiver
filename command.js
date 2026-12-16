@@ -60,11 +60,17 @@ function check(s) {
 }
 // a level is earned by reaching its wave (in any run) and, for the late levels, lifetime SP
 function earned(meta, e) { return (meta.cmd.best || 0) >= (e.wave || 0) && (meta.lifetimeSp || 0) >= (e.sp || 0); }
+// one number for the player (owner, 2026-12-16): the Commander level IS the wave level. lv stays the internal index;
+// the player only ever sees waves: wave(lv) is the level number shown for an unlock, commander() the player's level.
+function wave(lv) { const e = entry(lv); return Math.max(1, e ? e.wave || 0 : 1); }
+function commander(meta, s) { return Math.max(1, best(meta, s)); }
+// the level a save should be at from its best wave alone (old saves were on another table: re-derived on load)
+function fromBest(meta) { let lv = 1; for (const e of levels()) if (earned(meta, e)) lv = e.lv; return lv; }
 function info(key) { const c = C(); return (c && c.info && c.info[key]) || { name: key, what: '', do: '' }; }
 // spawn window of an early wave (null: the normal one)
 function early(w, meta) { const c = C(); if (!on() || !c.early || !(w >= 1 && w <= c.early.length)) return null;
   return meta && c.earlyBelow && level(meta) >= c.earlyBelow ? null : c.early[w - 1]; }   // only for a new commander
 
-const API = { init, on, levels, maxLv, ensure, level, entry, unlockLv, has, cap, mounts, fronts, foe, next, best, check, info, early };
+const API = { fromBest, wave, commander, init, on, levels, maxLv, ensure, level, entry, unlockLv, has, cap, mounts, fronts, foe, next, best, check, info, early };
 if (typeof module !== 'undefined') module.exports = API; else root.SDCommand = API;
 })(this);

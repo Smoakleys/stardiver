@@ -266,6 +266,7 @@
     '#cmdLine{display:flex;align-items:center;gap:8px;height:22px;margin:6px 0 4px;pointer-events:auto;cursor:pointer;color:#fff0c8}',
     '#cmdLine .hex{position:relative;width:22px;height:22px;flex:none}#cmdLine .hex svg{position:absolute;inset:0;width:22px;height:22px;fill:#ffc65a}',
     '#cmdLine .hex b{position:absolute;inset:0;text-align:center;line-height:22px;font-weight:700;color:#1a1612}',
+    '#cmdLine .hex{display:none}',   // one number (owner 2026-12-16): the wave IS the level, so the line only shows the next unlock
     '#cmdLine .cbar{flex:1;height:4px;border-radius:2px;background:rgba(255,198,90,.18);overflow:hidden}#cmdLine .cbar i{display:block;height:100%;background:#ffc65a;transform-origin:left center}',
     '#cmdLine .cgoal{font-size:11px;font-weight:600;letter-spacing:.1em;white-space:nowrap;font-variant-numeric:tabular-nums}',
     '#cmdLine .crew{position:relative;width:22px;height:22px;flex:none;border-radius:50%;border:1px dashed rgba(255,198,90,.6);color:#ffc65a;overflow:hidden}',
@@ -543,7 +544,7 @@
     if (key !== order) {
       order = key; listBox.innerHTML = '';
       for (var i = 0; i < list.length; i++) { var t0 = tiles[list[i]] || makeTile(list[i]); t0._k = null; listBox.appendChild(t0.sec); }
-      if (tz) { lockTile = lockTile || makeLock(); lockTile.tz = tz; lockTile.sec.setAttribute('aria-label', 'Opens at Command Core level ' + tz.lv); listBox.appendChild(lockTile.sec); }
+      if (tz) { lockTile = lockTile || makeLock(); lockTile.tz = tz; lockTile.sec.setAttribute('aria-label', 'Opens at level ' + (tz.wave || 1)); listBox.appendChild(lockTile.sec); }
       else lockTile = null;
       listBox.appendChild(padEl);
       sizeSections();
@@ -574,7 +575,7 @@
       var rows = '';
       if (mx) {
         var nl = k === 'defense' ? 0 : capLv(s, k);
-        rows = nl ? rowHtml('CAP AT COMMAND ' + nl, String(L), String(CMD.entry(nl).cap[k]), R.row, 13) : '';
+        rows = nl ? rowHtml('CAP AT LEVEL ' + CMD.wave(nl), String(L), String(CMD.entry(nl).cap[k]), R.row, 13) : '';
       } else if (!b) {
         var ir = IR(), ns = ir && ir.nextStats ? ir.nextStats(s, k) : null;
         if (ns && ns.rows[0]) rows = oneRow(ns.rows[0][0], trimNum(ns.rows[0][1]), R.row, 13);
@@ -597,7 +598,7 @@
       var lbl = title(k) + (b ? ', level ' + L : ', not built') + (mx ? ', at its cap' : ', ' + (b ? 'upgrade' + (pl.n > 1 ? ' ' + pl.n + ' levels' : '') : 'build') + ' for ' + Math.ceil(c) + ' scrap');
       if (t._lbl !== lbl) { t._lbl = lbl; t.btn.setAttribute('aria-label', lbl); }
     }
-    if (lockTile) fitText(lockTile.ct, String(lockTile.tz.lv), 60, 16, 11, 0);
+    if (lockTile) fitText(lockTile.ct, String(lockTile.tz.wave || 1), 60, 16, 11, 0);
     pickCur();
   }
 
@@ -762,7 +763,7 @@
       if (finite && b) h += '<i class="lvbar"><i style="width:' + Math.round(100 * Math.min(1, L / Math.max(1, cp))) + '%"></i></i>';
       if (mx) {
         var nl = k === 'defense' ? 0 : capLv(s, k);
-        h += nl ? rowHtml('CAP AT COMMAND ' + nl, String(L), String(CMD.entry(nl).cap[k])) : '<div class="r2"><em style="font-size:11px">MAX</em><b></b></div>';
+        h += nl ? rowHtml('CAP AT LEVEL ' + CMD.wave(nl), String(L), String(CMD.entry(nl).cap[k])) : '<div class="r2"><em style="font-size:11px">MAX</em><b></b></div>';
       } else {
         var ls = statLines(s, k);
         for (var qi = 0; qi < ls.length && qi < 3; qi++) h += rowHtml(ls[qi][0], ls[qi][1], ls[qi][2]);
@@ -775,14 +776,14 @@
       }
     } else if (it.kind === 'lock') {
       var tz = it.tz;
-      var goal = tz.sp && tz.wave <= (CMD.best(s && s.meta, s) || 0) ? commas(tz.sp) + ' SP' : 'WAVE ' + tz.wave;
-      h += headHtml('COMMAND ' + tz.lv, esc(goal));
+      var goal = tz.sp && tz.wave <= (CMD.best(s && s.meta, s) || 0) ? commas(tz.sp) + ' SP' : '';
+      h += headHtml('LEVEL ' + (tz.wave || 1), esc(goal));
       h += '<div class="tx" data-wrap="1">' + esc(CMD.info(tz.k).name || '') + '</div>';
     } else if (it.kind === 'cmd') {
       var n = CMD.next(meta, s);
-      if (!n) { h += headHtml('COMMAND ' + CMD.level(meta), 'MAX'); }
+      if (!n) { h += headHtml('LEVEL ' + CMD.commander(meta, s), 'MAX'); }
       else {
-        h += headHtml('COMMAND ' + n.lv, n.sp && n.have >= n.wave ? commas(n.sp) + ' SP' : 'WAVE ' + n.wave);
+        h += headHtml('LEVEL ' + Math.max(1, n.wave), n.sp && n.have >= n.wave ? commas(n.sp) + ' SP' : '');
         h += '<div class="tx" data-wrap="1">' + n.adds.concat(n.foes).map(function (k2) { return esc(CMD.info(k2).name); }).join(' · ') + '</div>';
       }
     } else h += researchBubble(it, meta);
@@ -820,7 +821,7 @@
     var depot = LT && has(meta, 'depot') && LT.permDefs().length, awards = LT && has(meta, 'awards');
     if (depot) out.push({ id: 'depot', kind: 'depot' });
     if (awards) out.push({ id: 'awards', kind: 'awards' });
-    if (LT && (!has(meta, 'depot') || !has(meta, 'awards'))) { var lv = CMD ? Math.min(CMD.unlockLv('depot') || 99, CMD.unlockLv('awards') || 99) : 0; if (lv && lv < 99) out.push({ id: 'lock', kind: 'lock', lv: lv }); }
+    if (LT && (!has(meta, 'depot') || !has(meta, 'awards'))) { var lv = CMD ? Math.min(CMD.unlockLv('depot') || 99, CMD.unlockLv('awards') || 99) : 0; if (lv && lv < 99) out.push({ id: 'lock', kind: 'lock', lv: CMD.wave(lv) }); }
     return out;
   }
   function rsItems(meta, sec) {
@@ -903,7 +904,7 @@
     v.secs.addEventListener('click', function (ev) {
       var b = ev.target.closest ? ev.target.closest('[data-rs-sec]') : null; if (!b) return;
       var id = b.getAttribute('data-rs-sec');
-      if (id === 'lock') { var lv = +b.getAttribute('data-lv'); toggleBubble({ kind: 'cmd' }, cmdLine); if (U() && U().toast && treeMode()) U().toast('Depot and Awards open at Command Core level ' + lv); return; }
+      if (id === 'lock') { var lv = +b.getAttribute('data-lv'); toggleBubble({ kind: 'cmd' }, cmdLine); if (U() && U().toast && treeMode()) U().toast('Depot and Awards open at level ' + lv); return; }
       v.sec = id; closeBubble(); renderView(v);
     });
     v.box.addEventListener('click', function (ev) {
@@ -928,8 +929,8 @@
     setCls(v.top, 'hidden', !open); setCls(v.box, 'hidden', !open); setCls(v.lock, 'hidden', open);
     if (v.when) setCls(v.when, 'hidden', !open || tm);
     if (!open) {
-      var lv = CMD ? CMD.unlockLv('tree') : 7;
-      if (v.lockKey !== String(lv)) { v.lockKey = String(lv); v.lock.innerHTML = '<button type="button" class="gb lock" data-rs-lock="' + lv + '" aria-label="Research opens at Command Core level ' + lv + '"><span class="lk"><svg viewBox="0 0 22 22">' + G.lock + '</svg></span><span class="ct"><em></em></span></button>';
+      var lv = CMD ? CMD.wave(CMD.unlockLv('tree')) : 11;
+      if (v.lockKey !== String(lv)) { v.lockKey = String(lv); v.lock.innerHTML = '<button type="button" class="gb lock" data-rs-lock="' + lv + '" aria-label="Research opens at level ' + lv + '"><span class="lk"><svg viewBox="0 0 22 22">' + G.lock + '</svg></span><span class="ct"><em></em></span></button>';
         fitText(v.lock.querySelector('.ct em'), String(lv), BTN_W - 2 - 2 * PADX, 15, 11, 0); }
       return;
     }
@@ -942,7 +943,7 @@
         var inner = x.kind === 'branch' ? '<span class="art">' + sprite(x.id, 32) + '</span>' : x.kind === 'lock' ? '<span class="art"><svg viewBox="0 0 16 16">' + I16.lock + '</svg></span><b class="n">' + x.lv + '</b>'
           : '<span class="art"><svg viewBox="0 0 16 16">' + I16[x.id] + '</svg></span>';
         return '<button type="button" class="rs-sec' + (x.kind === 'lock' ? ' lock' : '') + '" data-rs-sec="' + x.id + '"' + (x.lv ? ' data-lv="' + x.lv + '"' : '') +
-          ' aria-label="' + (x.kind === 'lock' ? 'Opens at Command Core level ' + x.lv : x.id === 'station' ? 'Drone Station' : x.id.charAt(0).toUpperCase() + x.id.slice(1)) + '">' + inner + '</button>';
+          ' aria-label="' + (x.kind === 'lock' ? 'Opens at level ' + x.lv : x.id === 'station' ? 'Drone Station' : x.id.charAt(0).toUpperCase() + x.id.slice(1)) + '">' + inner + '</button>';
       }).join('');
     }
     var sb = v.secs.querySelectorAll('[data-rs-sec]'); for (var i = 0; i < sb.length; i++) setCls(sb[i], 'on', sb[i].getAttribute('data-rs-sec') === v.sec);
@@ -1095,14 +1096,14 @@
     setCls(cmdLine, 'hidden', !on);
     if (!on) return;
     var meta = s.meta, lv = CMD.level(meta), n = CMD.next(meta, s), cur = CMD.entry(lv), base = cur ? cur.wave : 0, f = 1, goal = 'MAX';
-    fitText(cLv, String(lv), 20, 12, 9, 0);
+    fitText(cLv, String(CMD.commander(meta, s)), 20, 12, 9, 0);
     if (n) {
       if (n.sp && n.have >= n.wave) { goal = commas(n.sp) + ' SP'; f = Math.max(0, Math.min(1, n.haveSp / n.sp)); }
-      else { goal = 'W' + n.wave; f = Math.max(0, Math.min(1, (Math.min(n.have, n.wave) - base) / Math.max(1, n.wave - base))); }
+      else { goal = 'LV ' + Math.max(1, n.wave); f = Math.max(0, Math.min(1, (Math.min(n.have, n.wave) - base) / Math.max(1, n.wave - base))); }
       var k = n.adds[0] || '', rk = k + '|' + n.lv;
       if (cRew._k !== rk) { cRew._k = rk; cRew.innerHTML = SPR[k] ? sprite(k, 22) : '<svg viewBox="0 0 16 16">' + (I16[k] || I16.pref) + '</svg>'; }
-      cmdLine.setAttribute('aria-label', 'Command Core level ' + lv + ', next level at ' + goal.toLowerCase() + ': ' + n.adds.map(function (x) { return CMD.info(x).name; }).join(', '));
-    } else { cRew._k = ''; setHtml(cRew, ''); cmdLine.setAttribute('aria-label', 'Command Core level ' + lv + ', top level'); }
+      cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s) + ', next unlock at ' + goal.toLowerCase() + ': ' + n.adds.map(function (x) { return CMD.info(x).name; }).join(', '));
+    } else { cRew._k = ''; setHtml(cRew, ''); cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s)); }
     setCls(cRew, 'hidden', !n);
     fitText(cGoal, goal, 120, 11, 11, 0.1);
     var fs = f.toFixed(3); if (cFill._f !== fs) { cFill._f = fs; cFill.style.transform = 'scaleX(' + fs + ')'; }
@@ -1116,9 +1117,9 @@
     if (meta) {
       var open = treeOpen(meta);
       setCls(tabRes, 'locked', !open);
-      setText(tabRes7, open ? '' : String(CMD ? CMD.unlockLv('tree') : 7));
+      setText(tabRes7, open ? '' : String(CMD ? CMD.wave(CMD.unlockLv('tree')) : 11));
       if (tabResIc._lk !== open) { tabResIc._lk = open; tabResIc.innerHTML = open ? I16.res : I16.lock; }
-      tabRes.setAttribute('aria-label', open ? 'Research' : 'Research opens at Command Core level ' + (CMD ? CMD.unlockLv('tree') : 7));
+      tabRes.setAttribute('aria-label', open ? 'Research' : 'Research opens at level ' + (CMD ? CMD.wave(CMD.unlockLv('tree')) : 11));
       if (tab === 'res' && u.screen === 'run') renderView(resView);
       if (treeView && u.screen === 'tree') renderView(treeView);
     }

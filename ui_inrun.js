@@ -202,7 +202,7 @@
     var lvCap = Sim.levelCap ? Sim.levelCap(s, wp) : Infinity, L = s.levels[wp] || 0, h = '';
     if (L >= lvCap) {
       var nx = window.SDCommandUI && window.SDCommandUI.capLv ? window.SDCommandUI.capLv(s, wp) : 0;
-      return '<div class="fo">Level ' + L + ' is the most for now' + (nx ? ': Command Core level ' + nx + ' raises it' : '') + '</div>';
+      return '<div class="fo">Level ' + L + ' is the most for now' + (nx ? ': level ' + (Sim.CMD && Sim.CMD.wave ? Sim.CMD.wave(nx) : nx) + ' raises it' : '') + '</div>';
     }
     var a = gunStats(s, wp), b = nextStats(s, wp), c = Sim.upgradeCost(s, wp), ok = s.scrap >= c;
     for (var i = 0; i < b.rows.length; i++) if (a.rows[i] && a.rows[i][1] !== b.rows[i][1]) h += '<div class="r nx"><span>Next: ' + b.rows[i][0].toLowerCase() + '</span><span>' + b.rows[i][1] + '</span></div>';

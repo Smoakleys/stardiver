@@ -85,6 +85,7 @@
     if (m.cmd && typeof m.cmd === 'object') {
       var top = Sim.CMD && Sim.CMD.maxLv ? Sim.CMD.maxLv() : 99;
       out.cmd = { lv: Math.max(1, Math.min(top, num(m.cmd.lv, 1) | 0)), best: Math.max(0, num(m.cmd.best, 0) | 0), built: {} };
+      if (Sim.CMD && Sim.CMD.fromBest) { out.cmd.best = Math.max(out.cmd.best, num(m.bestWave, 0) | 0); out.cmd.lv = Sim.CMD.fromBest({ cmd: out.cmd, lifetimeSp: num(m.lifetimeSp, 0) }); }   // one table of waves: re-derive
       if (m.cmd.built && typeof m.cmd.built === 'object') ['station', 'railgun'].forEach(function (k) { if (m.cmd.built[k]) out.cmd.built[k] = 1; });
     }
     return out;
@@ -611,7 +612,7 @@
       if (D.weapons2) for (var wk in D.weapons2) if (D.weapons2[wk] && D.weapons2[wk].unlock === g) { w2 = D.weapons2[wk]; wkey = wk; }
       if (Sim.cmdOn() && wkey) { open = Sim.cmdHas(meta, wkey); cl = Sim.CMD.unlockLv(wkey); }   // Command Core gates the slots
       var ce = cl ? Sim.CMD.entry(cl) : null;
-      var when = ce ? 'Opens at Command Core level ' + cl + ' (' + (ce.sp ? commas(ce.sp) + ' lifetime SP' : 'reach wave ' + ce.wave) + '). ' : 'Opens at ' + commas(gates[g]) + ' lifetime SP. ';
+      var when = ce ? 'Opens at level ' + Math.max(1, ce.wave || 0) + (ce.sp ? ' with ' + commas(ce.sp) + ' lifetime SP' : '') + '. ' : 'Opens at ' + commas(gates[g]) + ' lifetime SP. ';
       h += '<div class="slot' + (open ? ' open' : '') + '"><b>Slot ' + (g + 4) + '</b> · ' +
         (w2 ? '<b>' + esc(w2.title || w2.name) + '</b> · ' + (open ? 'Unlocked: build it from Upgrades in a run. ' : when) + esc(w2.job || '')
           : (open ? 'Unlocked: coming soon' : 'New weapon at ' + commas(gates[g]) + ' lifetime SP')) + '</div>';
@@ -732,7 +733,7 @@
       sndT: function () { if (A) { A.toggle(); if (!A.isMuted()) A.preview(); } updateSnd(); },
       close: closeModal,
       reset: function () {
-        dialog('Reset progress?', '<p>This wipes everything: the current run, Command Core, skill points, Research, run history, and the enemy and defense intros. You start again at wave 1 with the tutorial. Sound settings stay. It cannot be undone.</p>',
+        dialog('Reset progress?', '<p>This wipes everything: the current run, your level, skill points, Research, run history, and the enemy and defense intros. You start again at wave 1 with the tutorial. Sound settings stay. It cannot be undone.</p>',
           [{ label: 'Cancel', fn: openSettings }, { label: 'Reset', cls: 'danger', fn: resetSave }], { pause: true });
       }
     };
@@ -741,7 +742,7 @@
     openModal('<h2>Stardiver</h2>' +
       '<ul class="dim tips"><li>Guns fire on their own.</li><li>Tap a gun to buy, hold to keep buying.</li><li>Every 25 levels doubles a gun.</li><li>Pinch to zoom, drag to pan.</li><li>Leave mid-wave: it plays out, then waits.</li></ul>' +
       row('Skill points', window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp)) + row('Lifetime SP', commas(meta.lifetimeSp)) +
-      row('Command Core', 'Level ' + Sim.CMD.level(meta)) + row('Best wave', Math.max(meta.bestWave, s && !s.ended ? s.highestCleared || 0 : 0)) + row('Runs', meta.runs) + sndRow() + (window.SDHud ? window.SDHud.settingsRows() : '') +
+      row('Commander level', Sim.CMD.commander(meta, s && !s.ended ? s : null)) + row('Runs', meta.runs) + sndRow() + (window.SDHud ? window.SDHud.settingsRows() : '') +
       (window.SDTutorial ? window.SDTutorial.settingsRow() : '') + (window.SDDev ? window.SDDev.settingsRow() : '') +
       '<div class="stack"><button data-act="close" class="primary">Close</button><button data-act="reset" class="danger">Reset progress</button></div>', 'settings');
     updateSnd();

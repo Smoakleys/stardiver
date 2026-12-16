@@ -222,27 +222,27 @@ const D = {
     bots: {
       // Gunship (wave 30): comes in with its gunline, then HOLDS at range (holdR pt from center), strafing sideways and shelling the
       // guns it can see. It never rams, so it has to be hunted down. strafe: sideways pt/s, flip: s between direction changes.
-      gunship:  { name: 'Gunship', hp: 110, armor: 2, scrap: 24, speed: 13, size: 13, knock: 0.6, first: 30, holdR: [146, 162], strafe: 7, flip: [3, 6], swap: { dropper: 6 },
-                  count: w => w < 30 ? 0 : 1 + Math.floor((soft(w) - 30) / 8),
+      gunship:  { name: 'Gunship', hp: 110, armor: 2, scrap: 24, speed: 13, size: 13, knock: 0.6, first: 17, holdR: [146, 162], strafe: 7, flip: [3, 6], swap: { dropper: 6 },
+                  count: w => w < 17 ? 0 : Math.max(1, 1 + Math.floor((soft(w) - 17) / 8)),
                   gun: { type: 'bolt', range: 120, every: 3, dmg: 4, speed: 95, hp: 4 } },
       // Aegis (wave 50): an armored rammer whose field covers the bots around it: within coverR pt they take `cover` less damage
       // (not the Aegis itself, and a mortar still one-shots a Mite under it)
-      aegis:    { name: 'Aegis', hp: 220, armor: 6, scrap: 30, speed: 8.5, size: 13, leak: 30, knock: 0.3, first: 50, coverR: 30, cover: 0.4, swap: { bulwark: 1 },
-                  count: w => w < 50 ? 0 : 1 + Math.floor((soft(w) - 40) / 12) },
+      aegis:    { name: 'Aegis', hp: 220, armor: 6, scrap: 30, speed: 8.5, size: 13, leak: 30, knock: 0.3, first: 31, coverR: 30, cover: 0.4, swap: { bulwark: 1 },
+                  count: w => w < 31 ? 0 : Math.max(1, 1 + Math.floor((soft(w) - 31) / 12)) },
       // Jammer (wave 75): holds at range; every jamEvery s it locks onto the nearest gun it can see (jamRange from that gun) and after
       // jamCharge s an EMP knocks that gun offline for jamDown s, through the shield, and drains jamShield (x wave growth) from the shield.
-      jammer:   { name: 'Jammer', hp: 130, armor: 1, scrap: 22, speed: 15, size: 10, knock: 1, first: 75, holdR: [158, 172], strafe: 10, flip: [3, 5], swap: { dropper: 4 },
+      jammer:   { name: 'Jammer', hp: 130, armor: 1, scrap: 22, speed: 15, size: 10, knock: 1, first: 38, holdR: [158, 172], strafe: 10, flip: [3, 5], swap: { dropper: 4 },
                   jamEvery: 7, jamCharge: 1.4, jamRange: 125, jamDown: [3, 4.5], jamShield: 5,
-                  count: w => w < 75 ? 0 : 1 + Math.floor((soft(w) - 52.5) / 8) },
+                  count: w => w < 38 ? 0 : Math.max(1, 1 + Math.floor((soft(w) - 38) / 8)) },
       // Splitter (wave 100): a heavy rammer; destroyed, it bursts into `split` Splinters with splitHp of its max HP each (rams do not split)
-      splitter: { name: 'Splitter', hp: 480, armor: 6, scrap: 36, speed: 9, size: 18, leak: 50, knock: 0.3, first: 100, split: 3, splitHp: 0.15, swap: { bulwark: 2 },
-                  count: w => w < 100 ? 0 : 1 + Math.floor((soft(w) - 65) / 8) },
+      splitter: { name: 'Splitter', hp: 480, armor: 6, scrap: 36, speed: 9, size: 18, leak: 50, knock: 0.3, first: 44, split: 3, splitHp: 0.15, swap: { bulwark: 2 },
+                  count: w => w < 44 ? 0 : Math.max(1, 1 + Math.floor((soft(w) - 44) / 8)) },
       splinter: { name: 'Splinter', hp: 60, armor: 0, scrap: 3, speed: 24, size: 7, leak: 10, knock: 1.5, first: 999, count: () => 0 }
     },
     // switches above; settings below. elites: from wave `from` any regular non-Mite enemy may spawn elite (chance + perWave per wave past from, at most max):
     // hp and armor x, scrap x on the kill, a little bigger, its gun fires rof x faster. Marked with a gold halo.
     swapKeep: 0.35,
-    elite: { from: 22, chance: 0.04, perWave: 0.0015, max: 0.08, hp: 2.2, armor: 1.5, scrap: 3.5, size: 1.15, rof: 1.3 },
+    elite: { from: 24, chance: 0.04, perWave: 0.0015, max: 0.08, hp: 2.2, armor: 1.5, scrap: 3.5, size: 1.15, rof: 1.3 },
     // wave modifiers: from wave `from`, a wave (not a Dreadnought wave) gets one at random with this chance; shown at wave start.
     // hp/speed x every enemy, armorX x the armor of armored enemies, mites x the Mite count, rof x enemy fire rate,
     // elite x the elite chance, scrap x every kill in that wave. The chance grows from 0 at wave from-1 to full over ramp waves.
@@ -314,22 +314,29 @@ const D = {
   command: {
     on: true, name: 'Command Core',
     early: [16, 20, 24], earlyBelow: 4,   // the short first waves are for Command Core levels 1-3 only
+    // waves 1-50 (owner, 2026-12-16: one number, the level IS the wave; plan 1-50 with no dead stretch): something new every 2-4
+    // waves to 44, every weapon by 34, every enemy by 44. No SP gates (a level is a wave reached, nothing else).
     levels: [
       { lv: 1, wave: 0, adds: ['mortar'], foes: ['mite'], mounts: { mortar: 99, railgun: 99 }, fronts: 1 },   // guns come from level milestones now, not from Command levels
       { lv: 2, wave: 3, adds: ['station'], foes: ['dropper'], fronts: 2 },
-      { lv: 3, wave: 5, adds: ['strike'] },
+      { lv: 3, wave: 5, adds: ['strike'], foes: ['boss'] },
       { lv: 4, wave: 7, adds: ['railgun'], foes: ['bulwark'], fronts: 3 },
       { lv: 5, wave: 9, adds: ['pref', 'focus'], fronts: 0 },
-      { lv: 6, wave: 10, adds: ['perks'], foes: ['hive'] },
+      { lv: 6, wave: 10, adds: ['perks'], foes: ['hive', 'super'] },
       { lv: 7, wave: 11, adds: ['tree'] },
-      { lv: 8, wave: 14, adds: ['defense', 'stats'] },
-      { lv: 9, wave: 18, adds: ['readout'] },
-      { lv: 10, wave: 22, adds: ['depot', 'awards'] },
-      { lv: 11, wave: 28, adds: ['warp'] },
-      { lv: 12, wave: 30, sp: 150, adds: ['flak'] },
-      { lv: 13, wave: 30, sp: 400, adds: ['tesla'] },
-      { lv: 14, wave: 30, sp: 900, adds: ['missile'] },
-      { lv: 15, wave: 30, sp: 1800, adds: ['lance'] }
+      { lv: 8, wave: 13, adds: ['flak'] },
+      { lv: 9, wave: 15, adds: ['defense', 'stats'] },
+      { lv: 10, wave: 17, foes: ['gunship'] },
+      { lv: 11, wave: 19, adds: ['tesla'] },
+      { lv: 12, wave: 21, adds: ['readout'] },
+      { lv: 13, wave: 22, adds: ['depot', 'awards'] },
+      { lv: 14, wave: 24, foes: ['elite'] },
+      { lv: 15, wave: 26, adds: ['missile'] },
+      { lv: 16, wave: 28, adds: ['warp'] },
+      { lv: 17, wave: 31, foes: ['aegis'] },
+      { lv: 18, wave: 34, adds: ['lance'] },
+      { lv: 19, wave: 38, foes: ['jammer'] },
+      { lv: 20, wave: 44, foes: ['splitter'] }
     ],
     // reveal card text for each unlock (name, what it is, what to do). Short lines, the guide's voice.
     info: {
@@ -353,7 +360,15 @@ const D = {
       lance:   { name: 'Beam Lance', what: 'A sweeping beam that burns through armor.', do: 'Tap its + button below to build it.' },
       dropper: { name: 'Droppers', what: 'They land and drill a district.', do: 'Drones dig them out.', foe: true },
       bulwark: { name: 'Bulwarks', what: 'Armored rammers that hit for 40.', do: 'The Railgun pierces armor.', foe: true },
-      hive:    { name: 'Hives', what: 'Carriers that hold back and launch Mites.', do: 'EMP them or let the Railgun reach.', foe: true }
+      hive:    { name: 'Hives', what: 'Carriers that hold back and launch Mites.', do: 'EMP them or let the Railgun reach.', foe: true },
+      mite:    { name: 'Mites', what: '', do: '', foe: true },
+      boss:    { name: 'Warden', what: '', do: '', foe: true },
+      super:   { name: 'Dreadnought', what: '', do: '', foe: true },
+      gunship: { name: 'Gunships', what: '', do: '', foe: true },
+      elite:   { name: 'Elites', what: '', do: '', foe: true },
+      aegis:   { name: 'Aegis', what: '', do: '', foe: true },
+      jammer:  { name: 'Jammers', what: '', do: '', foe: true },
+      splitter: { name: 'Splitters', what: '', do: '', foe: true }
     }
   }
 };
