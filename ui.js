@@ -81,6 +81,7 @@
     out.pref = {};
     if (m.pref && typeof m.pref === 'object') for (var pk in m.pref) if (Sim.PREFS.indexOf(m.pref[pk]) >= 0) out.pref[pk] = m.pref[pk];
     out.warpOn = m.warpOn !== false;
+    out.w50 = m.w50 ? 1 : 0;   // the wave-50 payoff was paid
     // Command Core level (command.js) and the best wave it counts from
     if (m.cmd && typeof m.cmd === 'object') {
       var top = Sim.CMD && Sim.CMD.maxLv ? Sim.CMD.maxLv() : 99;
@@ -237,6 +238,16 @@
     ui.fx.appendChild(b);
     setTimeout(function () { b.remove(); }, 1250);
   }
+  // wave 50, the first time ever: the payoff of the 1-50 arc (owner, 2026-12-16: "get up to wave 50 ... finished up and perfect")
+  function milestone50() {
+    meta.w50 = 1; meta.sp += 10; meta.lifetimeSp += 10;
+    setTimeout(function () {
+      if (!s || s.ended || s.overrun) return;
+      if (window.SDAudio && window.SDAudio.cue) window.SDAudio.cue('clear');
+      dialog('Wave 50', '<p>Sector secured.</p><div class="bigsp">+10 SP</div>', [{ label: 'Keep fighting', cls: 'primary', fn: closeModal }], { pause: true, id: 'w50Card' });
+      save();
+    }, 1400);
+  }
   function toast(text) {
     var t = el('div', 'toast', esc(text));
     ui.toasts.appendChild(t);
@@ -282,6 +293,7 @@
           break;
         case 'clear':
           banner('+' + fmt(e.bonus), e.perfect ? 'PERFECT ×' + D.wave.perfectMult : 'WAVE ' + e.w + ' CLEAR', 'gain' + (e.perfect ? ' perfect' : ''));
+          if (e.w === 50 && !meta.w50) milestone50();
           break;
         case 'upgrade':
           if (e.tier) flashUp(e.wp);
@@ -740,7 +752,7 @@
     SND_LV.forEach(function (v, i) { modalActions['sndV' + i] = function () { if (A) { if (A.isMuted()) A.setMuted(false); A.setVolume(v); A.preview(); } updateSnd(); }; });
     var row = function (k, v) { return '<div class="stat"><span class="dim">' + k + '</span><span>' + v + '</span></div>'; };
     openModal('<h2>Stardiver</h2>' +
-      '<ul class="dim tips"><li>Guns fire on their own.</li><li>Tap a gun to buy, hold to keep buying.</li><li>Every 25 levels doubles a gun.</li><li>Pinch to zoom, drag to pan.</li><li>Leave mid-wave: it plays out, then waits.</li></ul>' +
+      '<ul class="dim tips"><li>Guns fire on their own.</li><li>Tap a gun to buy, hold to keep buying.</li><li>Every 25 upgrades doubles a gun.</li><li>Pinch to zoom, drag to pan.</li><li>Leave mid-wave: it plays out, then waits.</li></ul>' +
       row('Skill points', window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp)) + row('Lifetime SP', commas(meta.lifetimeSp)) +
       row('Commander level', Sim.CMD.commander(meta, s && !s.ended ? s : null)) + row('Runs', meta.runs) + sndRow() + (window.SDHud ? window.SDHud.settingsRows() : '') +
       (window.SDTutorial ? window.SDTutorial.settingsRow() : '') + (window.SDDev ? window.SDDev.settingsRow() : '') +

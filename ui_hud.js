@@ -277,7 +277,7 @@
     dodgeToasts();
   }
   // toasts never land under an open card: slide the toast row just below (or above) whatever card sits on it
-  var DODGE = ['sdTut', 'sdPerk', 'gbBub', 'sdInfo'], dodgeY = 0;
+  var DODGE = ['sdTut', 'sdPerk', 'gbBub', 'sdInfo', 'sheet', 'sdTut', 'sdPerk'], dodgeY = 0;   // twice over: a move can land on another card
   function dodgeToasts() {
     var box = document.getElementById('toasts'); if (!box) return;
     var y = 0;

@@ -272,8 +272,8 @@
     '#cmdLine .crew{position:relative;width:22px;height:22px;flex:none;border-radius:50%;border:1px dashed rgba(255,198,90,.6);color:#ffc65a;overflow:hidden}',
     '#cmdLine .crew i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background-size:800% 400%;background-repeat:no-repeat}',
     '#cmdLine .crew svg{position:absolute;inset:3px;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}',
-    '#cmdLine.up .hex{animation:cmdUp 1.2s ease-out 2}@keyframes cmdUp{50%{filter:drop-shadow(0 0 8px rgba(255,198,90,.95))}}',
-    '.sdh-calm .gb.shake,.sdh-calm .gb.flash,.sdh-calm #cmdLine.up .hex{animation:none !important}'
+    '#cmdLine.lvup .crew{animation:cmdUp 1.2s ease-out 2}@keyframes cmdUp{50%{filter:drop-shadow(0 0 8px rgba(255,198,90,.95))}}',
+    '.sdh-calm .gb.shake,.sdh-calm .gb.flash,.sdh-calm #cmdLine.lvup .crew{animation:none !important}'
   ].join('\n');
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -1092,20 +1092,20 @@
   var cLv = cmdLine.querySelector('.hex b'), cFill = cmdLine.querySelector('.cbar i'), cGoal = cmdLine.querySelector('.cgoal'), cRew = cmdLine.querySelector('.crew');
   cmdLine.addEventListener('click', function () { toggleBubble({ kind: 'cmd' }, cmdLine); });
   function renderCmd(s) {
-    var u = U(), on = cmdOn() && u && u.screen === 'run' && s && s.meta;
+    var u = U(), on = cmdOn() && u && u.screen === 'run' && s && s.meta && !!CMD.next(s.meta, s);   // after the last unlock the line goes
     setCls(cmdLine, 'hidden', !on);
     if (!on) return;
     var meta = s.meta, lv = CMD.level(meta), n = CMD.next(meta, s), cur = CMD.entry(lv), base = cur ? cur.wave : 0, f = 1, goal = 'MAX';
     fitText(cLv, String(CMD.commander(meta, s)), 20, 12, 9, 0);
     if (n) {
       if (n.sp && n.have >= n.wave) { goal = commas(n.sp) + ' SP'; f = Math.max(0, Math.min(1, n.haveSp / n.sp)); }
-      else { goal = 'LV ' + Math.max(1, n.wave); f = Math.max(0, Math.min(1, (Math.min(n.have, n.wave) - base) / Math.max(1, n.wave - base))); }
-      var k = n.adds[0] || '', rk = k + '|' + n.lv;
+      else { var nk = n.adds[0] || n.foes[0]; goal = (nk ? String(CMD.info(nk).name).toUpperCase() + ' \u00b7 ' : '') + 'WAVE ' + Math.max(1, n.wave); f = Math.max(0, Math.min(1, (Math.min(n.have, n.wave) - base) / Math.max(1, n.wave - base))); }
+      var k = n.adds[0] || n.foes[0] || '', rk = k + '|' + n.lv;
       if (cRew._k !== rk) { cRew._k = rk; cRew.innerHTML = SPR[k] ? sprite(k, 22) : '<svg viewBox="0 0 16 16">' + (I16[k] || I16.pref) + '</svg>'; }
       cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s) + ', next unlock at ' + goal.toLowerCase() + ': ' + n.adds.map(function (x) { return CMD.info(x).name; }).join(', '));
     } else { cRew._k = ''; setHtml(cRew, ''); cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s)); }
     setCls(cRew, 'hidden', !n);
-    fitText(cGoal, goal, 120, 11, 11, 0.1);
+    fitText(cGoal, goal, 190, 11, 9, 0.1);
     var fs = f.toFixed(3); if (cFill._f !== fs) { cFill._f = fs; cFill.style.transform = 'scaleX(' + fs + ')'; }
   }
 
@@ -1140,7 +1140,7 @@
   // Command level-up: the line glows; a newly opened defense gets its section (the list is not scrolled: the player's place stays)
   function handle(evs) {
     for (var i = 0; i < evs.length; i++) if (evs[i].k === 'cmdup') {
-      anim(cmdLine, 'up');
+      anim(cmdLine, 'lvup');
       var a = evs[i].adds || []; for (var j = 0; j < a.length; j++) if (railKey(a[j])) { order = ''; refresh(); }
     }
   }

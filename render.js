@@ -3025,7 +3025,9 @@ function drawIntroBars() {   // screen space: thin letterbox bars inside the pla
   const v = introView(); if (!v) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const top = insetTop, bot = Math.min(cssH - insetBot, isFinite(v.sy) ? 2 * v.sy - insetTop : cssH - insetBot), bh = Math.round(Math.max(0, (bot - top)) * 0.11 * clamp01(v.bars));
-  if (bh > 0) { ctx.globalAlpha = 0.9; ctx.fillStyle = '#020306'; ctx.fillRect(0, top, cssW, bh); ctx.fillRect(0, bot - bh, cssW, bh); }
+  if (bh > 0) {   // anchored to the screen's edges (the HUD has faded): no strip of live battle above or below a bar (blind review, 2026-12-16)
+    const a = clamp01(v.bars), bf = Math.round(Math.max(0, bot - top) * 0.11), th = (top + bf) * a, bb = (cssH - (bot - bf)) * a;
+    ctx.globalAlpha = 0.9; ctx.fillStyle = '#020306'; ctx.fillRect(0, 0, cssW, th); ctx.fillRect(0, cssH - bb, cssW, bb); }
   if (v.tagA > 0.01 && isFinite(v.x) && isFinite(v.y)) {
     const col = v.def ? FR : (INTRO_COL[v.type] || '#ff5a3a'), sp = worldToScreen(v.x, v.y), rs = Math.max(6, nn(v.size) * 0.5 * (v.def ? 1 : drawK(v.size)) * K * 1.6);   // clears the pulsing outline (drawIntroFx)
     const F1 = '700 15px -apple-system, "SF Pro Text", system-ui, sans-serif', F2 = '500 12px -apple-system, "SF Pro Text", system-ui, sans-serif';

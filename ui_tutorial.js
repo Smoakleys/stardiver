@@ -557,7 +557,7 @@
     }
     var k = cur.key, act = (COACH[k] || {}).act;
     if (t.skip) { autoT += dt; if (autoT > 7) finishCoach(t); return; }   // skipped: the reveal card alone, gone after 7 s
-    if (OPT[act] && shownT > OPT_T) { finishCoach(t); return; }   // never stuck for good on something the player puts off
+    if ((OPT[act] || act === 'info') && shownT > OPT_T) { finishCoach(t); return; }   // never stuck for good on something the player puts off
     if (act === 'build' && isBuilt(s, k)) finishCoach(t);
     else if (act === 'defense' && (s.defense || 0) > 0) finishCoach(t);
     else if (act === 'strike') { if (window.SDInRunUI && window.SDInRunUI.armed) armedSeen = true;
