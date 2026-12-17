@@ -131,7 +131,7 @@
     '#sdTut .tb .sp{flex:1}',
     // the spotlight: the cutout's edge is the gold line; the veil is its box-shadow (set per frame, it relaxes after a few seconds)
     '#sdRing{position:absolute;z-index:27;left:0;top:0;pointer-events:none;box-sizing:border-box;border:1.25px solid ' + GOLD + ';border-radius:50%;will-change:transform,opacity}',
-    '#sdRing.incard{z-index:30}',
+    '#sdRing.incard{z-index:30}#sdRing.ghost{border-color:transparent}#sdRing.ghost::before{display:none}',
     // a soft breathing glow hugging the line (opacity only: it never repaints while the light moves)
     '#sdRing::before{content:"";position:absolute;inset:-1.5px;border-radius:inherit;box-shadow:0 0 6px 1px rgba(255,198,90,.7),inset 0 0 4px rgba(255,198,90,.35);animation:sdBreath 1.8s ease-in-out infinite}',
     '@keyframes sdBreath{0%,100%{opacity:.25}50%{opacity:1}}',
@@ -291,7 +291,7 @@
       var op = lo.toFixed(2); if (ring.style.opacity !== op) ring.style.opacity = op;
       var vv = Math.round(L.veil * lo * 50) / 50, bs = vv > 0 ? '0 0 0 200vmax rgba(10,8,6,' + vv.toFixed(2) + ')' : 'none';   // the veil (none on a moving enemy)
       if (ring._bs !== bs) { ring._bs = bs; ring.style.boxShadow = bs; }
-      setCls(ring, 'incard', L.incard); setCls(ring, 'hidden', false);
+      setCls(ring, 'incard', L.incard); setCls(ring, 'ghost', !!(G && G.ghost)); setCls(ring, 'hidden', false);
     } else setCls(ring, 'hidden', true);
     // --- the card's place: straight to its spot beside the target when it appears, then it glides on a spring
     if (!card.classList.contains('hidden')) {
@@ -438,7 +438,7 @@
       var id = MAIN[cur.i].id;
       if (id === 'hello') noRing();
       else if (id === 'planet') ringWorld(0, 0, P + 4);
-      else if (id === 'shield') ringWorld(0, 0, (D.shield && D.shield.r) || P + 6);
+      else if (id === 'shield') { ringWorld(0, 0, (D.shield && D.shield.r) || P + 6); if (G) G.ghost = true; }   // owner: the gold ring hid the green one; the shield itself pulses (render.js)
       else if (id === 'start') ringEl(card.querySelector('[data-tut="go"]'), 4);
       else if (id === 'mortar') ringEl(railEl('mortar'), 4);   // the Upgrades tab, then the Mortar's + build button
       else if (id === 'scrap') ringEl($('res'), 5);
@@ -669,6 +669,7 @@
     skip: function () { var u = U(); if (u && u.meta) skip(u.meta); },
     next: function () { var u = U(); if (u && u.meta) go(u.meta); },
     busy: function () { return !card.classList.contains('hidden'); },
+    get pulse() { return cur && cur.kind === 'main' && MAIN[cur.i].id === 'shield' ? 'shield' : null; },
     get step() { return cur ? (cur.kind === 'main' ? MAIN[cur.i].id : cur.key) : null; }, get shown() { return shownT; },
     get card() { return card; }, get ring() { return ring; }, MAIN: MAIN
   };

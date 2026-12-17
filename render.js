@@ -2655,15 +2655,20 @@ function drawShield(s, dt) {
   const flick = shLow > 0 ? 1 - shLow * 0.55 * Math.abs(Math.sin(time * 29) * Math.sin(time * 13.7 + 1.3)) - (Math.sin(time * 7.1) > 0.92 ? 0.4 * shLow : 0) : 1;
   const sweepE = shUp < 1 ? easeIO(shUp) : 1;
   const hitG = clamp01((+S.hitT || 0) / 0.4);
+  // the tutorial's shield step: the shell itself breathes (slow, thin), in place of a gold ring over it (owner, 2026-12-17)
+  const TU = window.SDTutorial, tp = TU && TU.pulse === 'shield' ? (calmFx() ? 0.6 : 0.5 - 0.5 * Math.cos(time * TAU / 1.8)) : 0;
   if (up) {
-    const vis = (0.3 + 0.7 * shD) * flick * (shUp < 1 ? sweepE * sweepE : 1);
+    const vis = (0.3 + 0.7 * shD) * flick * (shUp < 1 ? sweepE * sweepE : 1) * (1 + 1.6 * tp);
     // 1) soft band
     ctx.fillStyle = gShield; ctx.globalAlpha = Math.min(1, (0.34 * vis + 0.14 * hitG) * (0.62 + 0.38 * clamp01(zoom - 1)));
     ctx.beginPath(); ctx.arc(0, 0, R + 2.6, 0, TAU); ctx.arc(0, 0, Math.max(0, R - 3.2), 0, TAU, true); ctx.fill();
     // 2) crisp shell line
-    ctx.strokeStyle = SHC; ctx.globalAlpha = (0.14 + 0.36 * shD) * flick * (shUp < 1 ? sweepE : 1) * (0.7 + 0.3 * clamp01(zoom - 1)); ctx.lineWidth = Math.max(0.2, 0.8 * px1);
+    ctx.strokeStyle = SHC; ctx.globalAlpha = Math.min(1, (0.14 + 0.36 * shD) * flick * (shUp < 1 ? sweepE : 1) * (0.7 + 0.3 * clamp01(zoom - 1)) * (1 + 1.4 * tp)); ctx.lineWidth = Math.max(0.2, 0.8 * px1 * (1 + 0.8 * tp));
     if (shUp < 1) { ctx.beginPath(); ctx.arc(0, 0, R, shUpA - Math.PI * sweepE, shUpA + Math.PI * sweepE); ctx.stroke(); }
     else { circle(0, 0, R); ctx.stroke(); }
+    if (tp > 0 || (TU && TU.pulse === 'shield')) {   // tutorial pulse: a clear green line and a soft halo that breathe together
+      ctx.strokeStyle = SHC; ctx.globalAlpha = 0.35 + 0.55 * tp; ctx.lineWidth = Math.max(0.6, 1.6 * px1 * (1 + 0.6 * tp)); circle(0, 0, R); ctx.stroke();
+      ctx.strokeStyle = SHC_HI; ctx.globalAlpha = 0.08 + 0.22 * tp; ctx.lineWidth = Math.max(2, 6 * px1); circle(0, 0, R); ctx.stroke(); }
     // 3) hex shimmer, close up only: two offset dashed rows read as a honeycomb band drifting along the shell
     if (zoom >= 1.6) {
       const k = clamp01((zoom - 1.6) / 1.2) * vis;

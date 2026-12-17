@@ -59,6 +59,12 @@ function Cam() { var c = root.SDCamera; return c && c.pinTo && c.get ? c : null;
 function seenMap(meta) { if (!meta) return {}; if (!meta.seen || typeof meta.seen !== 'object') meta.seen = {}; return meta.seen; }
 function seen(meta, key) { return !!seenMap(meta)[key]; }
 function queued(key) { if (cur && cur.key === key) return true; for (var i = 0; i < queue.length; i++) if (queue[i].key === key) return true; return false; }
+// the one to show: the newest of its kind that is still well out from the planet (owner, 2026-12-17: the Mite intro framed
+// empty space; the one it held on had reached the planet and gone). Newest = furthest out = on screen longest.
+function nearPlanet(b) { var D = root.SD_DATA, P = D && D.world ? D.world.planetR : 40; return Math.hypot(b.x, b.y) < P + 40; }
+function freshest(s, key, not) { var best = null;
+  for (var i = s.bots.length - 1; i >= 0; i--) { var o = s.bots[i]; if (o === not || !(o.hp > 0) || !matches(o, key)) continue; if (!nearPlanet(o)) return o; if (!best) best = o; }
+  return best; }
 function alive(s, b) { return !!(b && b.hp > 0 && s.bots.indexOf(b) >= 0); }
 function keyOf(b, which) { return which === 'elite' ? 'elite' : b.type; }
 function matches(b, key) { return key === 'elite' ? !!b.elite : b.type === key; }
@@ -116,8 +122,7 @@ function startDef(s, meta, q) {
 function start(s, meta, q) {
   if (q.def) return startDef(s, meta, q);
   var C = Cam(), g = C ? C.get() : null;
-  var b = alive(s, q.bot) ? q.bot : null;
-  if (!b) for (var i = 0; i < s.bots.length; i++) if (s.bots[i].hp > 0 && matches(s.bots[i], q.key)) { b = s.bots[i]; break; }
+  var b = alive(s, q.bot) && !nearPlanet(q.bot) ? q.bot : freshest(s, q.key, null);
   if (!b) return false;   // none left alive: stays unseen, the next one starts it
   seenMap(meta)[q.key] = 1;
   if (q.key === 'splitter') seenMap(meta).splinter = 1;
@@ -223,6 +228,11 @@ function handle(evs, s, meta, dtReal) {
     cur.t += dt;
     if (cur.def) { var dp = defPoint(s, cur.def); if (dp) { cur.x = dp.x; cur.y = dp.y; } }
     else if (alive(s, cur.bot)) { cur.x = cur.bot.x; cur.y = cur.bot.y; }
+    else if (!cur.ended && cur.bot) {   // the shown one is gone (it reached the planet): show another of its kind, or move on, never hold on empty space
+      var nb = freshest(s, cur.key, cur.bot);
+      if (nb) { cur.bot = nb; nb.spot = true; cur.x = nb.x; cur.y = nb.y; }
+      else if (!isFinite(cur.rel)) { cur.rel = Math.max(cur.t, TAP_MIN); }
+    }
     if (!cur.ended) {
       var g = C ? C.get() : null;
       if (g && (g.took !== cur.took || !g.pin || g.pin.key !== 'intro') && !cur.returned) cut();
