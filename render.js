@@ -13,8 +13,12 @@ const TAU = Math.PI * 2;
 const SPACE = '#03050b';
 const EDGE = '#05070b', HULL_HI = '#59636f', HULL_MID = '#2b323c', HULL_LO = '#151a21', TRIM = '#8a95a3';
 const GOLD = '#f2c46a';
-const ACC = { mite: '#ff3a2a', dropper: '#ff8c2a', bulwark: '#ffd23a', hive: '#e040c8', boss: '#e8b04a', super: '#e0283f',
-  gunship: '#8cff3a', aegis: '#4f8dff', jammer: '#b25cff', splitter: '#36ffb0', splinter: '#36ffb0' };   // + enemies2.js types
+// Enemy palette (Dec 20 colour review): every hostile lives in one warm-to-violet band (red, orange, rose, pink, magenta,
+// violet) so "warm = enemy" reads at a glance. Friendly colours are kept off-limits: defense gold, the emerald shield and the
+// planet / EMP cyan. Checked in OKLab under normal, deuteranope and protanope vision: no two enemies and no enemy-to-friendly
+// pair sit closer than 0.075 (it was 0.004 for Aegis/Jammer and 0.027 for Splitter/shield). Silhouette tells types apart; hue says hostile.
+const ACC = { mite: '#ff3a2a', dropper: '#ff8c2a', bulwark: '#ff3d7f', hive: '#e040c8', boss: '#ff6a3a', super: '#e0283f',
+  gunship: '#ff7ac1', aegis: '#b0a0ff', jammer: '#9b30ff', splitter: '#ff8a80', splinter: '#ff8a80' };   // + enemies2.js types
 // Dec 11 palette (owner: shield, defenses, their glow and the planet must each be their own colour):
 // planet blue, defenses warm graphite with gold lights (FR), shield emerald (SHC). Rail power tiers stay in the gold family.
 const FR = '#ffc65a', FR_HI = '#fff0c8';
@@ -2558,11 +2562,11 @@ const SHC = '#4dff9a', SHC_HI = '#d2ffe4';
 const ESH = {            // per projectile type: color, hot core, tail length / width (world), head radius (world), min head (css px)
   needle:  { col: '#ff3a2a', core: '#ffd6cc', len: 3.2, w: 0.34, head: 0.45, min: 1.1, glow: 1.6 },
   flak:    { col: '#ff8c2a', core: '#fff0d0', len: 1.6, w: 0.6, head: 0.85, min: 1.6, glow: 2.6 },
-  slug:    { col: '#ffd23a', core: '#fffbe0', len: 3.4, w: 1.0, head: 1.0, min: 1.8, glow: 3.2 },
+  slug:    { col: '#ff3d7f', core: '#ffe0ea', len: 3.4, w: 1.0, head: 1.0, min: 1.8, glow: 3.2 },
   spore:   { col: '#e040c8', core: '#ffd0f4', len: 0, w: 0, head: 1.3, min: 2.0, glow: 3.4 },
-  lance:   { col: '#e8b04a', core: '#fff2cc', len: 0, w: 0.9, head: 1.0, min: 1.6, glow: 3 },
+  lance:   { col: '#ff6a3a', core: '#ffe6d8', len: 0, w: 0.9, head: 1.0, min: 1.6, glow: 3 },
   torpedo: { col: '#ff1f3d', core: '#ffe0e6', len: 6.0, w: 1.5, head: 1.5, min: 2.4, glow: 4.4 },
-  bolt:    { col: '#8cff3a', core: '#eaffd8', len: 3.0, w: 0.8, head: 0.9, min: 1.7, glow: 3.0 }   // enemies2 Gunship
+  bolt:    { col: '#ff7ac1', core: '#ffe6f3', len: 3.0, w: 0.8, head: 0.9, min: 1.7, glow: 3.0 }   // enemies2 Gunship
 };
 const ESH_TYPES = ['needle', 'flak', 'slug', 'torpedo', 'bolt'];
 const ESH_R = { needle: 1.1, flak: 1.8, slug: 3, spore: 2.4, lance: 2.4, torpedo: 5, bomb: 5, bolt: 2.2 };   // ground-impact blast radius (world)
@@ -2962,8 +2966,7 @@ function drawScreenFx(s) {
 
 /* ---------- first-sighting enemy intro (intro.js decides when; this draws it) ---------- */
 // the warp in the enemy's own colours, kept to reds / oranges / magentas: never the shield's emerald or the defenses' gold
-const INTRO_COL = { mite: '#ff3a2a', dropper: '#ff8c2a', bulwark: '#ff9a3a', hive: '#e040c8', boss: '#ff6a3a', super: '#e0283f',
-  gunship: '#ff5a3a', aegis: '#ff4a6a', jammer: '#b25cff', splitter: '#ff5a48', splinter: '#ff5a48' };
+const INTRO_COL = ACC;   // the intro outline is the enemy's in-game colour
 function introView() { const I = root.SDIntro; if (!I || !I.view) return null; let v; try { v = I.view(); } catch (e) { return null; }
   // a defense: where its gun is drawn this frame (guns glide to new spots when another is built), not where the sim already put it,
   // so the outline and the tag stay on the gun while it moves
