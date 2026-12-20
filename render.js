@@ -26,9 +26,10 @@ const SUN_X = -0.62, SUN_Y = -0.78;      // light comes from the upper left
 // draws 1.32x bigger on a phone. Pinching out still shows the spawn edge (camera.js).
 const FIT = 168;
 // enemies draw bigger than their hitbox so they read on a phone: 1.35x on a Mite (size 5) easing to 1.03x on a Dreadnought (28)
-function drawK(size) { return 1 + 0.35 * Math.max(0, Math.min(1, (30 - (+size || 6)) / 25)); }
+const ENEMY_SCALE = 1.05;                // all enemies draw 5% bigger (Bridger 2026-12-20); looks only, hitboxes unchanged
+function drawK(size) { return ENEMY_SCALE * (1 + 0.35 * Math.max(0, Math.min(1, (30 - (+size || 6)) / 25))); }
 const GLYPH_BELOW = 7; const GLYPH_BLEND = 12;                   // on-screen diameter (css px) under which bots draw as glyphs
-const GLYPH_MIN = { mite: 2.3, dropper: 3, bulwark: 3.8, hive: 3.8, boss: 5.5, super: 7, gunship: 3.4, aegis: 3.8, jammer: 3, splitter: 4.4, splinter: 2.3 };   // min glyph radius, css px
+const GLYPH_MIN = Object.fromEntries(Object.entries({ mite: 2.3, dropper: 3, bulwark: 3.8, hive: 3.8, boss: 5.5, super: 7, gunship: 3.4, aegis: 3.8, jammer: 3, splitter: 4.4, splinter: 2.3 }).map(([k, v]) => [k, v * ENEMY_SCALE]));   // min glyph radius, css px
 const PAD = 1.45;                        // sprite half-extent / bot radius
 
 /* ---------- module state ---------- */

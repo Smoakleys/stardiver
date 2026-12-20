@@ -70,7 +70,7 @@ function keyOf(b, which) { return which === 'elite' ? 'elite' : b.type; }
 function matches(b, key) { return key === 'elite' ? !!b.elite : b.type === key; }
 function calm() { var d = root.document; return !!(d && d.body && d.body.classList && d.body.classList.contains('sdh-calm')); }
 // hard zoom: 3.6x on small units down to 3.2x on the biggest, never so far that the unit is wider than 40% of the short screen side
-function drawK(size) { return 1 + 0.35 * Math.max(0, Math.min(1, (30 - (+size || 6)) / 25)); }   // render.js draws units this much bigger
+function drawK(size) { return 1.05 * (1 + 0.35 * Math.max(0, Math.min(1, (30 - (+size || 6)) / 25))); }   // render.js draws units this much bigger
 function zoomFor(b) {
   var sz = +b.size || 6, z = sz >= 24 ? 3.2 : sz >= 16 ? 3.3 : sz >= 11 ? 3.4 : 3.6;
   var R = root.SDRender, v = R && R.getView ? R.getView() : null;
