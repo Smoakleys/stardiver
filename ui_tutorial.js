@@ -163,7 +163,7 @@
   /* ---------- the frame loop: eases the card, the spotlight and the arrow toward where handle() wants them ---------- */
   var want = { show: false, html: '', k: '' };    // what handle() asked for this frame
   var G = null;                                   // spotlight target {x, y, w, h, r, circle, incard, arrow, veil} (screen px)
-  var shownK = '', outAt = -1, stepAt = -1e9, nowT = 0, lastT = 0;
+  var shownK = '', seenK = '', outAt = -1, stepAt = -1e9, nowT = 0, lastT = 0;
   var L = { x: 0, y: 0, w: 0, h: 0, r: 0, o: 0, veil: 0, arrow: false, incard: false };   // the light as drawn
   var C = { x: 0, y: 0, on: false, side: '' };                                             // the card as drawn
   var AR = { o: 0, x: 0, y: 0, rot: 0 };
@@ -254,11 +254,11 @@
     // --- the card: shown, swapped (it dips out, the text changes, it rises back in), or faded away
     var hid = card.classList.contains('hidden');
     if (want.show) {
-      if (hid) { setHtml(card, want.html); shownK = want.k; stepAt = now; outAt = -1; card.classList.remove('out'); setCls(card, 'hidden', false);
+      if (hid) { setHtml(card, want.html); shownK = want.k; seenK = want.k; stepAt = now; outAt = -1; card.classList.remove('out'); setCls(card, 'hidden', false);
         card.classList.remove('in'); card.classList.remove('pop'); void card.offsetWidth; if (!still) { card.classList.add('in'); card.classList.add('pop'); } C.on = false; }
       else if (want.k !== shownK) {
         if (outAt < 0) { outAt = now; card.classList.add('out'); }
-        else if (now - outAt >= SWAP || still) { setHtml(card, want.html); shownK = want.k; stepAt = now; outAt = -1; card.classList.remove('out');
+        else if (now - outAt >= SWAP || still) { setHtml(card, want.html); shownK = want.k; seenK = want.k; stepAt = now; outAt = -1; card.classList.remove('out');
           card.classList.remove('in'); void card.offsetWidth; if (!still) card.classList.add('in'); }
       } else { if (outAt >= 0) { outAt = -1; card.classList.remove('out'); } setHtml(card, want.html); }
     } else if (!hid) {
@@ -520,6 +520,17 @@
   // is what's on screen an optional ask (LATER, put away by a battlefield tap, gone after OPT_T)?
   function optNow() { if (!cur) return false; return cur.kind === 'main' ? !!MAIN[cur.i].opt : !!OPT[(COACH[cur.key] || {}).act]; }
 
+  // the player is carrying out the step on screen: its card was shown, and now they're in the Upgrades panel or a details
+  // bubble doing it (the card steps aside for the bubble). Intros wait for that as they wait for the card (owner, 2026-12-20)
+  function curK() { return cur ? (cur.kind === 'main' ? 'm' + cur.i : 'c' + cur.key) : ''; }
+  function engaged() {
+    if (!cur || !seenK || seenK !== curK()) return false;
+    var sh = $('sheet'); return (visible(sh) && !sh.classList.contains('shOut')) || visible($('gbBub')) || visible($('sdInfo'));
+  }
+  // in the opening lesson Vega's next card goes before a waiting new-enemy intro (each step ends by itself in seconds, and
+  // the intro waits for a card on screen); only what the player just built (the first Mortar) gets the screen between steps
+  function enemyOnly(I) { var q = I.queue || []; for (var i = 0; i < q.length; i++) if (/^(def|gun2):/.test(q[i])) return false; return q.length > 0; }
+
   // what is still owed a card: unlocked keys not yet seen, grouped by Command level, for the screen we are on
   function pendingCoach(meta, screen) {
     var t = T(meta), lv = CMD.level(meta), ls = CMD.levels();
@@ -595,7 +606,8 @@
     if (modalOpen || (screen !== 'run' && screen !== 'tree')) { hideCard(); return; }
     // an intro (a new enemy or defense) has the screen: the card steps aside and comes back after
     // (a card already up is left to finish: the intro waits for it, intro.js blocked(), so the two never overlap)
-    var I = window.SDIntro; if (screen === 'run' && I && ((I.active && I.active()) || (I.queue && I.queue.length && s && !s.overrun && !s.ended && (shownK !== (cur ? (cur.kind === 'main' ? 'm' + cur.i : 'c' + cur.key) : '') || card.classList.contains('hidden') || (I.yielding && I.yielding()))))) { hideCard(); return; }
+    var I = window.SDIntro, opening = !mainDone(t) && !t.skip;
+    if (screen === 'run' && I && ((I.active && I.active()) || (I.queue && I.queue.length && s && !s.overrun && !s.ended && !engaged() && !(opening && enemyOnly(I)) && (shownK !== (cur ? (cur.kind === 'main' ? 'm' + cur.i : 'c' + cur.key) : '') || card.classList.contains('hidden') || (I.yielding && I.yielding()))))) { hideCard(); return; }
     if (!cur) {
       if (screen === 'run' && s && !s.ended && !s.overrun && !mainDone(t)) {
         cur = { kind: 'main', i: t.main }; stepT = 0;
@@ -668,7 +680,7 @@
     handle: handle, settingsRow: settingsRow, replay: replay,
     skip: function () { var u = U(); if (u && u.meta) skip(u.meta); },
     next: function () { var u = U(); if (u && u.meta) go(u.meta); },
-    busy: function () { return !card.classList.contains('hidden'); },
+    busy: function () { return !card.classList.contains('hidden') || engaged(); },
     get pulse() { return cur && cur.kind === 'main' && MAIN[cur.i].id === 'shield' ? 'shield' : null; },
     get step() { return cur ? (cur.kind === 'main' ? MAIN[cur.i].id : cur.key) : null; }, get shown() { return shownT; },
     get card() { return card; }, get ring() { return ring; }, MAIN: MAIN

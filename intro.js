@@ -164,18 +164,28 @@ function pickNext(s, defOnly) {
   return bi < 0 ? null : queue.splice(bi, 1)[0];
 }
 function defWaiting() { for (var i = 0; i < queue.length; i++) if (queue[i].def) return true; return false; }
-var TUT_WAIT = 35, TAP_CALM = 0.9, TAP_BURST = 0.6, heldT = 0, lastDown = -1e9;
+// owner (2026-12-20): "Intro scenes need to not interrupt tutorial stuff (mortar upgrade example)". A tutorial step the player
+// is on (its card up, or them carrying it out in the Upgrades panel) always goes first; every step ends by itself within ~30 s,
+// so TUT_WAIT is only a safety net. And a new enemy never cuts into the player's shopping: while the Upgrades panel is open
+// and they tapped in the last SHOP_CALM s, only what they just bought may play (a 1.2 s gap between upgrades was enough
+// for an enemy intro to yank the camera away mid-upgrade).
+var TUT_WAIT = 60, TAP_CALM = 0.9, TAP_BURST = 0.6, SHOP_CALM = 4, heldT = 0, lastDown = -1e9;
 function nowS() { return root.performance ? root.performance.now() / 1000 : Date.now() / 1000; }
 function tutUp() { var Tu = root.SDTutorial; return !!(Tu && Tu.busy && Tu.busy()); }
 function blocked() {
   var d = root.document; if (!d) return false;
   var m = d.getElementById('modal'); if (m && !m.classList.contains('hidden')) return true;
   var S = root.SDStats; if (S && S.isOpen) return true;
+  var pk = d.getElementById('sdPerk'); if (pk && !pk.classList.contains('hidden') && pk.style.display !== 'none' && pk.getBoundingClientRect().height > 0) return true;   // a perk choice is an ask on screen too (playtester: a second-gun intro landed on it)
   if (nowS() - lastDown < TAP_CALM) return true;
   if (tutUp() && heldT < TUT_WAIT) return true;
   return false;
 }
 // the tutorial asks this: true once the intro has waited long enough and the card must step aside
+function shopping() {
+  var d = root.document, sh = d && d.getElementById('sheet');
+  return !!(sh && !sh.classList.contains('hidden') && !sh.classList.contains('shOut') && nowS() - lastDown < SHOP_CALM);
+}
 function yielding() { return queue.length > 0 && heldT >= TUT_WAIT; }
 function unspot() { if (cur && cur.bot) cur.bot.spot = false; }
 function finish() { unspot(); cur = null; chain++; sinceEnd = 0; gapT = BREATHE; chain = 0; }
@@ -246,7 +256,7 @@ function handle(evs, s, meta, dtReal) {
   var defGo = gapT > 0 && BREATHE - gapT >= DEF_GAP && defWaiting();   // the player's own buys don't wait out the breather
   if (!cur && (gapT <= 0 || defGo) && queue.length && !s.overrun && !s.ended) {
     var busy = (C && ((C.isInteracting && C.isInteracting()) || C.get().following)) || blocked();
-    if (!busy) { var q = pickNext(s, gapT > 0); if (q) { heldT = 0; if (!start(s, meta, q)) { /* nothing alive to show */ } } }
+    if (!busy) { var q = pickNext(s, gapT > 0 || shopping()); if (q) { heldT = 0; if (!start(s, meta, q)) { /* nothing alive to show */ } } }
   }
   hudSync();
 }
