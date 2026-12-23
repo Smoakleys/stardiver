@@ -122,7 +122,7 @@ function doPrestige(s, forced) {
 }
 
 /* ---------- waves ---------- */
-function hpm(w) { return Math.pow(D.wave.hpGrowth, w - 1); }
+function hpm(w) { const L = D.wave.hpLate; return Math.pow(D.wave.hpGrowth, w - 1) * (L && w > L.from ? Math.pow(L.mult, w - L.from) : 1); }
 function rwm(w) { return Math.pow(D.wave.scrapGrowth, w - 1); }
 // calm opening: 0 at wave 1, 1 from wave ramp.until on
 function rampF(w) { const R = D.wave.ramp; if (!R) return 1; return Math.max(0, Math.min(1, (w - 1) / Math.max(1, R.until - 1))); }
@@ -173,10 +173,14 @@ function bossType(w) { return w < (D.wave.bossFrom || 1) ? null : w % D.wave.sup
 // a wave with no boss pays its Warden's kill scrap into the clear bonus instead, so the opening economy stays as it was
 function noBossScrap(w) { return bossType(w) ? 0 : killScrap('boss', w); }
 function buildMortar(s) { if (!built(s, 'mortar')) buy(s, 'mortar'); }   // never fight without one (tutorial skipped or a stale save)
+function windowOf(w) { const T = D.wave.tighten, W = D.wave.spawnWindow; return T ? W + (T.window - W) * Math.max(0, Math.min(1, (w - T.from) / (T.to - T.from))) : W; }
+// waves already beaten in an earlier run come faster while the player is on top of them (D.wave.rush): a hit on the planet brings the
+// next wave back to normal pace, and new ground always plays at full length
+function rushed(s, w) { const R = D.wave.rush, best = s.meta && s.meta.bestWave || 0; return !!R && best > 0 && w <= best - R.margin && !s.leakedThisWave && w % D.wave.superEvery !== 0; }
 function startWave(s) {
   buildMortar(s);
   s.snap = runSnapshot(s);   // start-of-wave save point (a reload replays this wave from here, it never keeps mid-wave gains)
-  s.wave++; s.win = (CMD && CMD.early(s.wave, s.meta)) || D.wave.spawnWindow; s.phase = 'spawning'; s.phaseT = s.win; s.leakedThisWave = false; s.waveScrap = 0; s.bossOut = false; s.boss = null;
+  s.wave++; s.win = (CMD && CMD.early(s.wave, s.meta)) || windowOf(s.wave) * (rushed(s, s.wave) ? D.wave.rush.window : 1); s.phase = 'spawning'; s.phaseT = s.win; s.leakedThisWave = false; s.waveScrap = 0; s.bossOut = false; s.boss = null;
   if (CMD) cmdClear(s);   // Command Core: reaching a wave opens what it unlocks (before this wave's enemies are picked)
   if (E2) E2.onWave(s);   // wave modifier (s.mod)
   const BT = D.battle, list = waveSquads(s.wave, s);
@@ -880,7 +884,7 @@ function step(s, dt) {
       const bonus = Math.ceil(D.wave.clearBonus * full * (perfect ? D.wave.perfectMult : 1) + noBossScrap(s.wave));
       s.scrap += bonus; s.earned += bonus; s.highestCleared = s.wave;
       s.events.push({ k: 'clear', w: s.wave, bonus, perfect });
-      s.phase = 'break'; s.phaseT = s.breakTime && s.wave <= ((D.perm && D.perm.deploy && D.perm.deploy.until) || 1e9) ? s.breakTime : D.wave.breakTime; restoreShield(s); if (E2) E2.onClear(s);   // Defense repair
+      s.phase = 'break'; s.phaseT = rushed(s, s.wave + 1) ? D.wave.rush.break : s.breakTime && s.wave <= ((D.perm && D.perm.deploy && D.perm.deploy.until) || 1e9) ? s.breakTime : D.wave.breakTime; restoreShield(s); if (E2) E2.onClear(s);   // Defense repair
       if (CMD) cmdClear(s);   // Command Core level-ups (and what they open) on this clear
     }
   }
