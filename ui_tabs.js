@@ -93,19 +93,13 @@
     '#sheet{--rg:#ffc65a;--ww:#fff0c8;--em:#4dff9a;--wd:#a39a8a;position:absolute;left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px);max-width:' + SH_MAXW + 'px;margin:0 auto;',
     'bottom:' + BAR_H + 'px;height:' + Math.round(SH_VH * 100) + 'vh;max-height:' + Math.round(SH_MAXF * 100) + 'vh;display:flex;flex-direction:column;overflow:hidden;pointer-events:auto;',
     'background:linear-gradient(180deg,rgba(48,45,41,.97),rgba(30,27,23,.97));border:1px solid rgba(255,198,90,.34);border-radius:20px;',
-    'box-shadow:0 -12px 40px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,240,200,.08);color:var(--ww);animation:shIn .34s cubic-bezier(.2,.9,.25,1);transition:transform .22s var(--ease);will-change:transform}',
-    '@keyframes shIn{0%{transform:translateY(48px);opacity:0}55%{opacity:1}100%{transform:none;opacity:1}}#sheet.drag{transition:none}',
-    // closing slides it back down (it used to vanish in one frame); taps pass through while it goes
-    '#sheet.shOut{animation:shOut .2s cubic-bezier(.4,0,1,1) forwards;pointer-events:none}@keyframes shOut{from{transform:none;opacity:1}to{transform:translateY(56px);opacity:0}}',
-    // switching Upgrades / Research: the new page fades up instead of snapping in
-    '#upPane:not(.hidden),#resPane:not(.hidden){animation:paneIn .24s cubic-bezier(.2,.9,.25,1)}@keyframes paneIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}',
-    // the details bubble grows out of its notch
-    '#gbBub:not(.hidden){animation:bubIn .2s cubic-bezier(.2,.9,.25,1);transform-origin:48px 100%}#gbBub.below:not(.hidden){transform-origin:48px 0}',
-    '@keyframes bubIn{from{opacity:0;transform:scale(.94) translateY(4px)}to{opacity:1;transform:none}}',
+    'box-shadow:0 -12px 40px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,240,200,.08);color:var(--ww);transition:transform .22s var(--ease);will-change:transform}',
+    '#sheet.drag{transition:none}',
+    // the sheet, its two pages and the details bubble ease in and out in ui_motion.js; the bubble grows out of its notch
+    '#gbBub{transform-origin:48px 100%}#gbBub.below{transform-origin:48px 0}',
     // presses: a quick, soft give under the finger
     '.ds .buy,#tabUp,#tabRes,#shMul,#shX,.gb{transition:transform .12s cubic-bezier(.2,.9,.25,1),border-color .2s,box-shadow .2s,background .2s,filter .2s}',
     '.ds .buy:active,#tabUp:active,#tabRes:active,#shMul:active,#shX:active{transform:scale(.95)}',
-    '.sdh-calm #sheet.shOut,.sdh-calm #upPane,.sdh-calm #resPane,.sdh-calm #gbBub{animation:none !important}',
     '#shHead{flex:none;height:' + HEAD_H + 'px;position:relative;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab}',
     '#shHead .grab{width:46px;height:5px;border-radius:3px;background:rgba(255,240,200,.34);pointer-events:none}',
     '#shX{position:absolute;right:6px;top:3px;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:1px solid rgba(255,240,200,.16);background:rgba(22,19,16,.6);',
@@ -148,11 +142,11 @@
     '.ds .buy .bl{flex:none;font-weight:700;letter-spacing:.1em;margin-right:6px;color:var(--ww);white-space:nowrap}',
     '.ds .buy .mk{flex:none;display:inline-block;width:7px;height:7px;margin-right:6px;background:currentColor;transform:rotate(45deg)}',
     '.ds .buy em{font-style:normal;font-weight:700;white-space:nowrap}',
-    '.ds .buy .sv{position:absolute;left:8px;right:8px;bottom:4px;height:3px;border-radius:2px;background:rgba(255,198,90,.14);overflow:hidden;display:none}',
+    '.ds .buy .sv{position:absolute;left:8px;right:8px;bottom:4px;height:3px;border-radius:2px;background:rgba(255,198,90,.14);overflow:hidden;opacity:0;transition:opacity .2s}',
     '.ds .buy .sv i{display:block;height:100%;background:rgba(255,198,90,.7);transform-origin:left center}',
     '.ds .buy.can{border-color:var(--rg);background:linear-gradient(180deg,#ffc65a,#e0a23e);color:#1d1710;box-shadow:0 0 14px rgba(255,198,90,.3),inset 0 1px 0 rgba(255,250,230,.6)}',
     '.ds .buy.can .bl{color:#1d1710}.ds .buy.can .mk{background:#1d1710}',
-    '.ds .buy.poor{color:rgba(255,198,90,.55)}.ds .buy.poor .sv{display:block}',
+    '.ds .buy.poor{color:rgba(255,198,90,.55)}.ds .buy.poor .sv{opacity:1}',
     '.ds .buy.max{border-style:dashed;border-color:rgba(255,240,200,.2);background:transparent;color:var(--wd)}.ds .buy.max .mk,.ds .buy.max svg{display:none}',
     '.ds .buy.held{filter:brightness(1.12)}',
     '.ds .buy.flash{animation:gbFlash .6s ease-out}.ds .buy.shake{animation:shake .25s}',
@@ -181,10 +175,10 @@
     '.gb .ct .mk{flex:none;display:inline-block;width:7px;height:7px;margin-right:6px;background:var(--rg);transform:rotate(45deg)}',
     '.gb .ct .mk.sp{transform:none;width:8px;height:9px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}',
     '.gb .ct svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-    '.gb .sv{position:absolute;left:8px;right:8px;bottom:3px;height:3px;border-radius:2px;background:rgba(255,198,90,.16);overflow:hidden;display:none}',
+    '.gb .sv{position:absolute;left:8px;right:8px;bottom:3px;height:3px;border-radius:2px;background:rgba(255,198,90,.16);overflow:hidden;opacity:0;transition:opacity .2s}',
     '.gb .sv i{display:block;height:100%;background:rgba(255,198,90,.7);transform-origin:left center}',
     '.gb.can{border-color:rgba(255,198,90,.75);box-shadow:0 0 14px rgba(255,198,90,.22),inset 0 0 14px rgba(255,198,90,.08)}',
-    '.gb.poor .ct{color:rgba(255,198,90,.5)}.gb.poor .ct .mk{background:rgba(255,198,90,.5)}.gb.poor .art{opacity:.6}.gb.poor .lv{color:var(--wd)}.gb.poor .sv{display:block}',
+    '.gb.poor .ct{color:rgba(255,198,90,.5)}.gb.poor .ct .mk{background:rgba(255,198,90,.5)}.gb.poor .art{opacity:.6}.gb.poor .lv{color:var(--wd)}.gb.poor .sv{opacity:1}',
     '.gb.max .ct{color:var(--wd);letter-spacing:.12em}.gb.max .ct .mk{display:none}',
     '.gb.new::after{content:"";position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:var(--em);box-shadow:0 0 6px var(--em)}',
     '.gb.new .lv{right:14px}',
@@ -206,8 +200,8 @@
     '#tabBar .tab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
     '#tabBar .tab .tl{font-weight:600;white-space:nowrap;line-height:1}',
     '#tabBar .tab.on{border-color:rgba(255,198,90,.75);background:linear-gradient(180deg,rgba(255,198,90,.2),rgba(255,198,90,.06));color:var(--rg)}#tabBar .tab.on .tl{color:var(--ww)}',
-    '#tabBar .tab .dot{position:absolute;right:6px;top:5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--rg);color:#1a1612;font-size:11px;font-weight:700;line-height:16px;text-align:center;display:none}',
-    '#tabBar .tab .dot.on{display:block}',
+    '#tabBar .tab .dot{position:absolute;right:6px;top:5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--rg);color:#1a1612;font-size:11px;font-weight:700;line-height:16px;text-align:center;opacity:0;transform:scale(.5);transition:opacity .18s,transform .22s cubic-bezier(.3,1.5,.5,1)}',
+    '#tabBar .tab .dot.on{opacity:1;transform:none}',
     '#tabBar .tab .lk7{position:absolute;right:8px;top:6px;font-size:12px;font-weight:700;color:var(--ww)}',
     '#tabRes.locked{border-style:dashed}',
     '#tabMid{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px}',
@@ -544,11 +538,14 @@
       return '<button type="button" data-tgt="' + m + '" class="' + (m === p ? 'on' : '') + '" aria-label="Target ' + m + ' first"><svg viewBox="0 0 24 16">' + tt[1] + '</svg>' +
         (fp ? '<em style="font-size:' + fp + 'px" data-room="' + room + '" data-ls="0.08">' + tt[0] + '</em>' : '') + '</button>'; }).join('') + '</div>';
   }
+  var lastRows = null;
   function renderSections(s) {
     var list = items(s), tz = teaser(s), key = list.join(',') + '|' + (tz ? tz.k + tz.lv : '') + '|' + LY.secIn;
     if (key !== order) {
+      var had = lastRows; lastRows = list.slice();
       order = key; listBox.innerHTML = '';
-      for (var i = 0; i < list.length; i++) { var t0 = tiles[list[i]] || makeTile(list[i]); t0._k = null; listBox.appendChild(t0.sec); }
+      for (var i = 0; i < list.length; i++) { var t0 = tiles[list[i]] || makeTile(list[i]); t0._k = null; listBox.appendChild(t0.sec);
+        if (had && had.indexOf(list[i]) < 0 && t0.sec.animate) t0.sec.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' }); }   // unlocked while the panel is open: it comes in, not pops in
       if (tz) { lockTile = lockTile || makeLock(); lockTile.tz = tz; lockTile.sec.setAttribute('aria-label', 'Opens at level ' + (tz.wave || 1)); listBox.appendChild(lockTile.sec); }
       else lockTile = null;
       listBox.appendChild(padEl);
@@ -628,7 +625,8 @@
   window.addEventListener('resize', function () { layout(); if (tab === 'up') { camKey = ''; pickCur(true); } });
 
   /* ---------- the current section: the one at the top of the scroll view (worked out from the known section height) ---------- */
-  var curK = '', camKey = '', camMount = null, tookAt = -1, camOwn = false, revealed = '';
+  var curK = '', camKey = '', camMount = null, tookAt = -1, camOwn = false, revealed = '', revealAt = 0;
+  function inView(k) { var i = upKeys().indexOf(k), top = i * stride(), y = listBox.scrollTop || 0; return i < 0 || (top >= y - 2 && top + RH <= y + (listBox.clientHeight || LY.view) + 2); }
   function stride() { return RH + RGAP; }
   function upKeys() { var u = U(), s = u && u.state; return s && s.levels ? items(s) : []; }
   // the current row: the one you tapped; while you scroll, the list's scroll position walks it from the first row (top) to the last (bottom)
@@ -665,6 +663,7 @@
     if (tapK && nowMs() > progUntil && Math.abs((listBox.scrollTop || 0) - scrollFrom) > RH * 0.6) tapK = '';
     pickCur();
   }, { passive: true });
+  listBox.addEventListener('pointerdown', function () { revealAt = 0; }, { passive: true });
   // the list scrolls on a phone (the page blocks touchmove otherwise)
   listBox.addEventListener('touchmove', function (e) { if (!(e.touches && e.touches.length > 1)) e.stopPropagation(); }, { passive: true });
 
@@ -1025,9 +1024,6 @@
     }
     refresh();
   }
-  var shutAt = 0;
-  function calmOn() { return document.body.classList.contains('sdh-calm'); }
-  function finishShut(now) { if (shutAt && (now === undefined || nowMs() >= shutAt)) { shutAt = 0; setCls(sheet, 'shOut', false); setCls(sheet, 'hidden', true); } }
   function closeSheet() {
     if (!tab) return;
     if (tab === 'up') { upScroll = listBox.scrollTop || 0; releaseCam(); }
@@ -1037,9 +1033,8 @@
     setCls(tabUp, 'on', tab === 'up'); setCls(tabRes, 'on', tab === 'res');
     tabUp.setAttribute('aria-selected', tab === 'up' ? 'true' : 'false'); tabRes.setAttribute('aria-selected', tab === 'res' ? 'true' : 'false');
     tabUp.setAttribute('aria-expanded', tab === 'up' ? 'true' : 'false'); tabRes.setAttribute('aria-expanded', tab === 'res' ? 'true' : 'false');
-    // closing: the panel slides down for 0.2 s, then hides (frame() finishes it); opening cancels a close in progress
-    if (!tab && !sheet.classList.contains('hidden') && !calmOn()) { if (!shutAt) { shutAt = nowMs() + 200; setCls(sheet, 'shOut', true); } }
-    else { shutAt = 0; setCls(sheet, 'shOut', false); setCls(sheet, 'hidden', !tab); }
+    // hidden at once for the game; ui_motion.js slides it down and away, or back up if it is opened again half way
+    setCls(sheet, 'hidden', !tab);
     if (tab) { setCls(upPane, 'hidden', tab !== 'up'); setCls(resPane, 'hidden', tab !== 'res'); setCls(mulBtn, 'hidden', tab === 'res'); }   // the buy amount is for scrap upgrades only
     sheet.setAttribute('aria-label', tab === 'res' ? 'Research' : 'Upgrades');
     setCls(dock, 'tab-res', tab === 'res');
@@ -1121,7 +1116,7 @@
       if (n.sp && n.have >= n.wave) { goal = commas(n.sp) + ' SP'; f = Math.max(0, Math.min(1, n.haveSp / n.sp)); }
       else { var nk = n.adds[0] || n.foes[0]; goal = (nk ? String(CMD.info(nk).name).toUpperCase() + ' \u00b7 ' : '') + 'WAVE ' + Math.max(1, n.wave); f = Math.max(0, Math.min(1, (Math.min(n.have, n.wave) - base) / Math.max(1, n.wave - base))); }
       var k = n.adds[0] || n.foes[0] || '', rk = k + '|' + n.lv;
-      if (cRew._k !== rk) { cRew._k = rk; cRew.innerHTML = SPR[k] ? sprite(k, 22) : '<svg viewBox="0 0 16 16">' + (I16[k] || I16.pref) + '</svg>'; }
+      if (cRew._k !== rk) { cRew._k = rk; if (window.SDMotion) window.SDMotion.swap(cRew); cRew.innerHTML = SPR[k] ? sprite(k, 22) : '<svg viewBox="0 0 16 16">' + (I16[k] || I16.pref) + '</svg>'; }
       cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s) + ', next unlock at ' + goal.toLowerCase() + ': ' + n.adds.map(function (x) { return CMD.info(x).name; }).join(', '));
     } else { cRew._k = ''; setHtml(cRew, ''); cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s)); }
     setCls(cRew, 'hidden', !n);
@@ -1144,7 +1139,7 @@
       if (treeView && u.screen === 'tree') renderView(treeView);
     }
     var n = ready(), showDot = n > 0 && tab !== 'up';
-    setCls(tabDot, 'on', showDot); fitText(tabDot, String(n), 30, 11, 9, 0);
+    setCls(tabDot, 'on', showDot); if (showDot) fitText(tabDot, String(n), 30, 11, 9, 0);
     var spd = $('speedBtn'); if (spd && spd.textContent) fitText(spd, spd.textContent, 50 - 2 - 8, 14, 10, 0);
     // prestige value: sized to its button
     var pv = $('prestigeBtn'), pvt = pv && pv.querySelector('.pv'); if (pvt && pvt.textContent) { var p = fitPx(pvt.textContent, 72 - 2 - 8 - 14 - 4, 12, 9, 0) || 9; if (pvt._p !== p) { pvt._p = p; pvt.style.fontSize = p + 'px'; pvt.setAttribute('data-room', String(72 - 2 - 8 - 14 - 4)); } }
@@ -1167,7 +1162,7 @@
   var lastS = null, nextT = 0, lastScreen = null;
   function frame(now) {
     requestAnimationFrame(frame);
-    holdStep(now); finishShut(now);
+    holdStep(now);
     var u = U(), s = u && u.state;
     if (s !== lastS) { lastS = s; order = ''; stopHold(); closeBubble(); seenNew = {}; upScroll = 0; listBox.scrollTop = 0; closeSheet(); }
     if (u && u.screen !== lastScreen) { lastScreen = u.screen; closeBubble(); if (u.screen !== 'run') closeSheet(); }
@@ -1187,7 +1182,15 @@
     open: function (k) { setTab('up'); refresh(); if (!tiles[k] || tiles[k].sec.parentNode !== listBox) return false; showSec(k); return true; },
     show: showSec,
     // the tutorial: bring section k to the top once per opening (later scrolling is the player's)
-    reveal: function (k) { if (tab !== 'up' || revealed === k) return; revealed = k; if (curK !== k) showSec(k); },
+    // bring a row fully into view, once; after that the scrolling is the player's. (It used to skip the row already counted as
+    // current even when it was half under the edge, and a scroll cut short by a redraw was never finished: the tutorial's light
+    // then sat over the tab bar and a tap on it hit the wrong thing.)
+    reveal: function (k) {
+      if (tab !== 'up') return;
+      var n = nowMs(); if (revealed === k && (!revealAt || n - revealAt < 600)) return;
+      if (revealed === k && inView(k)) { revealAt = 0; return; }
+      revealed = k; revealAt = n; showSec(k);
+    },
     get current() { return curK; },
     close: function () { closeBubble(); closeSheet(); }, closeBubble: closeBubble, get bubble() { return bub.on; }, bubbleEl: bubEl,
     sheetEl: sheet, listEl: listBox, layout: function () { return LY; }, visArea: visArea,
