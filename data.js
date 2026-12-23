@@ -9,6 +9,7 @@ const D = {
            warnTime: 0.75, landR: 62 },
   wave: { spawnWindow: 27, breakTime: 6, hpGrowth: 1.10, scrapGrowth: 1.075,
           clearBonus: 0.25, perfectMult: 2, superEvery: 10,
+          first50: 10,   // SP the first time wave 50 is ever cleared (ui.js milestone50)
           bossAt: 0.75,  // boss warps in at 75% of the spawn window
           bossFrom: 5,   // the first Warden: wave 5 (about 3 minutes in), not seconds into the first fight (owner's ask)
           // calm opening: waves 1..until ramp Mite/Dropper counts from count0 and every bot's speed from speed0 up to full
@@ -101,7 +102,8 @@ const D = {
   gunBonus: 0.08,   // each extra gun of a weapon: +8% to its total fire rate (keeps the first run near wave 25, as before) (sim.js gunBonus, weapons2.js)
   mounts2: { flak: [1, 10, 25, 50, 100, 200], tesla: [1, 10, 25, 50, 100, 200], missile: [1, 10, 25, 50, 100, 200], lance: [1, 10, 25, 50, 100, 200] },   // six of each, like the first two
   power: { perLevel: 0.1, doubleEvery: 25, costGrowth: 1.12, costEarly: { until: 10, f0: 0.5 } },   // costEarly: start small (sim.js costEarly)
-  prestige: { minWave: 11, exp: 1.3, div: 4, overrunShare: 0.6 },
+  // late: past wave `from` each run pays x(1 + (W - from) / per), so runs keep getting richer after the last unlock
+  prestige: { minWave: 11, exp: 1.3, div: 4, overrunShare: 0.6, late: { from: 50, per: 50 } },
   tree: {
     tierCost: t => 5 * Math.pow(2, t - 1),          // t = 1..8
     masteryCost: n => Math.round(150 * Math.pow(1.2, n - 1)),   // was 1000 x 1.25^(n-1); old saves get the difference back (ui.js MIGRATE[2])
@@ -182,30 +184,31 @@ const D = {
   // perfectRun (perfect waves in a row in one run), fullAt (clear wave n with every zone full), shieldRun (waves in a row without a
   // shield break), lastZone (clear a wave with one zone standing), prestige (prestige by choice), runs, tier8, tree (all 24 tiers),
   // mastery, perm (permanent upgrade levels), allBuilt (all 7 weapons in one run), level (one weapon level), drones, warp
+  // late ones pay about what a run does by the time they are earned (a tier costs 80-640 SP there), so they stay worth chasing
   achievements: [
     { id: 'w10', name: 'Holding the Line', desc: 'Clear wave 10', sp: 1, when: { wave: 10 } },
     { id: 'w25', name: 'Veteran', desc: 'Clear wave 25', sp: 2, when: { wave: 25 } },
     { id: 'w50', name: 'Siege Breaker', desc: 'Clear wave 50', sp: 3, when: { wave: 50 } },
-    { id: 'w75', name: 'Fortress World', desc: 'Clear wave 75', sp: 4, when: { wave: 75 } },
-    { id: 'w100', name: 'Centurion', desc: 'Clear wave 100', sp: 5, title: 'Centurion', when: { wave: 100 } },
-    { id: 'w150', name: 'Unbroken', desc: 'Clear wave 150', sp: 8, title: 'Unbroken', when: { wave: 150 } },
+    { id: 'w75', name: 'Fortress World', desc: 'Clear wave 75', sp: 10, when: { wave: 75 } },
+    { id: 'w100', name: 'Centurion', desc: 'Clear wave 100', sp: 25, title: 'Centurion', when: { wave: 100 } },
+    { id: 'w150', name: 'Unbroken', desc: 'Clear wave 150', sp: 80, title: 'Unbroken', when: { wave: 150 } },
     { id: 'dn1', name: 'First Dreadnought', desc: 'Destroy a Dreadnought', sp: 1, when: { dn: 1 } },
-    { id: 'dn10', name: 'Dreadnought Breaker', desc: 'Destroy 10 Dreadnoughts', sp: 3, when: { dn: 10 } },
-    { id: 'dn50', name: 'Fleet Killer', desc: 'Destroy 50 Dreadnoughts', sp: 5, title: 'Fleet Killer', when: { dn: 50 } },
+    { id: 'dn10', name: 'Dreadnought Breaker', desc: 'Destroy 10 Dreadnoughts', sp: 5, when: { dn: 10 } },
+    { id: 'dn50', name: 'Fleet Killer', desc: 'Destroy 50 Dreadnoughts', sp: 25, title: 'Fleet Killer', when: { dn: 50 } },
     { id: 'k10k', name: 'Ten Thousand', desc: 'Destroy 10,000 enemies', sp: 2, when: { kills: 10000 } },
-    { id: 'k100k', name: 'Hundred Thousand', desc: 'Destroy 100,000 enemies', sp: 4, when: { kills: 100000 } },
+    { id: 'k100k', name: 'Hundred Thousand', desc: 'Destroy 100,000 enemies', sp: 8, when: { kills: 100000 } },
     { id: 'perf10', name: 'Spotless', desc: '10 perfect waves in a row', sp: 2, when: { perfectRun: 10 } },
     { id: 'full20', name: 'Untouched', desc: 'Clear wave 20 with full planet health', sp: 2, when: { fullAt: 20 } },
     { id: 'shield25', name: 'Iron Dome', desc: '25 waves in a row, shield never down', sp: 2, when: { shieldRun: 25 } },
     { id: 'last', name: 'By a Thread', desc: 'Clear a wave with one zone left', sp: 2, title: 'Last Stand', when: { lastZone: true } },
     { id: 'pres', name: 'Strategic Withdrawal', desc: 'Prestige before you fall', sp: 1, when: { prestige: true } },
     { id: 'runs10', name: 'Old Hand', desc: 'Finish 10 runs', sp: 2, when: { runs: 10 } },
-    { id: 'cap', name: 'Capstone', desc: 'Own a tier 8 node', sp: 3, when: { tier8: true } },
-    { id: 'tree', name: 'Full Arsenal', desc: 'Finish all three gun trees', sp: 5, title: 'Grand Admiral', when: { tree: true } },
-    { id: 'mast', name: 'Master Gunner', desc: 'Buy a Mastery level', sp: 2, when: { mastery: 1 } },
+    { id: 'cap', name: 'Capstone', desc: 'Own a tier 8 node', sp: 40, when: { tier8: true } },
+    { id: 'tree', name: 'Full Arsenal', desc: 'Finish all three gun trees', sp: 150, title: 'Grand Admiral', when: { tree: true } },
+    { id: 'mast', name: 'Master Gunner', desc: 'Buy a Mastery level', sp: 20, when: { mastery: 1 } },
     { id: 'perm', name: 'Quartermaster', desc: 'Buy a Depot upgrade', sp: 1, when: { perm: 1 } },
-    { id: 'seven', name: 'Seven Guns', desc: 'Build all seven guns in one run', sp: 3, when: { allBuilt: true } },
-    { id: 'lv100', name: 'Overclocked', desc: 'Get a gun to level 100', sp: 2, when: { level: 100 } },
+    { id: 'seven', name: 'Seven Guns', desc: 'Build all seven guns in one run', sp: 5, when: { allBuilt: true } },
+    { id: 'lv100', name: 'Overclocked', desc: 'Get a gun to level 100', sp: 5, when: { level: 100 } },
     { id: 'drones12', name: 'Drone Swarm', desc: '12 drones in the air', sp: 2, when: { drones: 12 } },
     { id: 'warp', name: 'Warp Jump', desc: 'Use a Warp Start', sp: 1, when: { warp: true } }
   ],
@@ -213,8 +216,8 @@ const D = {
   // skipped waves killed plus perfect clear bonuses, x scrapShare, spent cheapest-first. SP counts only waves fought after the warp.
   warp: { share: 0.5, minStart: 5, scrapShare: 0.83 },  // 0.83: what the real sim earns by wave 30-60 (measured 0.83-0.84 of the full-kill model)
   // idle (#7), the owner's rule: away (tab hidden or app backgrounded) the wave in progress plays out with no buying, then play stops.
-  // maxSim: most sim seconds resolved on return (a wave still going after that carries on live); dt: step used for it
-  idle: { maxSim: 900, dt: 1 / 30, minAway: 2 },
+  // maxSim: most sim seconds resolved on return (a wave still going after that carries on live); dt: step used for it; welcomeAfter: seconds away before the welcome-back card
+  idle: { maxSim: 900, dt: 1 / 30, minAway: 2, welcomeAfter: 900 },
   // ---- enemies and defense (#8, #12): enemies2.js. on = master switch; each feature has its own switch (A/B measurement) ----
   // The new types join D.bots at sim init.
   enemies2: {

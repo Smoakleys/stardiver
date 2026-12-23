@@ -113,13 +113,13 @@
     }
     s = Sim.restoreRun(meta, run);
     screen = 'run';
+    var gone = Math.max(0, (Date.now() - num(run.savedAt, Date.now())) / 1000);
     if (run.mid) {
       // the page was closed mid-wave: the wave restarts from its save point and plays out on its own for the time
       // it had run plus the time since (no buying). Won or lost there, play stops and waits (the owner's idle rule).
-      var away = Math.max(0, (Date.now() - num(run.savedAt, Date.now())) / 1000);
-      awayResolve(num(run.into, 0) + away);
+      awayResolve(num(run.into, 0) + gone);
     }
-    return { fresh: false };
+    return { fresh: false, away: gone };
   }
 
   /* ---------- HUD refs ---------- */
@@ -240,11 +240,11 @@
   }
   // wave 50, the first time ever: the payoff of the 1-50 arc (owner, 2026-12-16: "get up to wave 50 ... finished up and perfect")
   function milestone50() {
-    meta.w50 = 1; meta.sp += 10; meta.lifetimeSp += 10;
+    var pay = D.wave.first50; meta.w50 = 1; meta.sp += pay; meta.lifetimeSp += pay;
     setTimeout(function () {
       if (!s || s.ended || s.overrun) return;
       if (window.SDAudio && window.SDAudio.cue) window.SDAudio.cue('clear');
-      dialog('Wave 50', '<p>Sector secured.</p><div class="bigsp">+10 SP</div>', [{ label: 'Keep fighting', cls: 'primary', fn: closeModal }], { pause: true, id: 'w50Card' });
+      dialog('Wave 50', '<p>Sector secured.</p><div class="bigsp">+' + pay + ' SP</div>', [{ label: 'Keep fighting', cls: 'primary', fn: closeModal }], { pause: true, id: 'w50Card' });
       save();
     }, 1400);
   }
@@ -360,7 +360,7 @@
       return;
     }
     if (dockCollapsed) return;
-    if (!hints.upgrade && !window.SDArmory) {
+    if (!hints.upgrade && !window.SDArmory && ui.up.mortar) {   // the old dock buttons only (before ui_tabs.js loads there is nothing to point at)
       var best = null;
       WPS.forEach(function (wp) { var c = Sim.upgradeCost(s, wp); if (s.scrap >= c && (!best || c < best.c)) best = { wp: wp, c: c }; });
       if (best) showTip('upgrade', 'Tap to upgrade', ui.up[best.wp].btn, 7);
@@ -528,7 +528,7 @@
     }).join('');
     openModal('<h2>' + esc(title) + '</h2>' + bodyHtml + '<div class="btns">' + bh + '</div>', opts && opts.id);
     if (opts && opts.out) modalOut = opts.out;
-    // no pause, ever: only the away card (shown after the wave already ended) holds the clock
+    // no pause, ever: only the away card (shown on coming back) holds the clock
     dialogPause = !!(opts && opts.pause && opts.id === 'awayCard');
   }
 
@@ -540,6 +540,7 @@
     var gain = Sim.prestigeValue(s, false);
     dialog('Prestige?',
       '<div class="bigsp">+' + commas(gain) + ' SP</div>' +
+      powerLine(meta.lifetimeSp, meta.lifetimeSp + gain + (meta.ach && meta.ach.pend || 0)) +
       (s.warp > 1 ? '<p class="dim">SP counts from wave ' + s.warp + ', where you warped in.</p>' : '') +
       '<p class="dim">Ends this run. Guns and scrap reset, unlocks stay.</p>',
       [{ label: 'Keep playing', fn: closeModal },
@@ -557,17 +558,23 @@
   });
 
   var FALL_MS = 1500;   // the planet's last moment plays out (render.js 'overrun') before the card comes up
+  // what skill points are worth: every SP ever earned makes all guns hit harder, for good (sim.js prestigePower)
+  function mult(v) { return '&times;' + (v >= 100 ? commas(Math.round(v)) : v.toFixed(1)); }
+  function powerAt(life) { return Sim.prestigePower({ lifetimeSp: life }); }
+  function powerLine(from, to) { return '<p class="dmgUp">All damage ' + mult(powerAt(from)) + ' &rarr; <b>' + mult(powerAt(to)) + '</b> for good</p>'; }
+
   function onOverrun(note) {
     if (s.ended) return;
     s.ended = true;
     stopHold();
     var full = Sim.prestigeValue(s, false);
-    var spWas = meta.sp || 0;
+    var spWas = meta.sp || 0, lifeWas = meta.lifetimeSp || 0;
     var gain = Sim.doPrestige(s, true), extra = Math.max(0, Math.round((meta.sp || 0) - spWas - gain));   // award SP is paid with the run
     updateHUD();   // the HUD stops updating off the run screen: show the last zone falling first
     screen = 'overrun';
     var body = '<p>' + esc(note || 'You reached wave ' + s.wave + '.') + '</p>' +
       '<div class="bigsp">+' + commas(gain + extra) + ' SP' + (full > gain ? ' <span class="dim">' + Math.round(D.prestige.overrunShare * 100) + '%</span>' : '') + '</div>';
+    if (meta.lifetimeSp > lifeWas) body += powerLine(lifeWas, meta.lifetimeSp);
     // one number: the headline is everything paid now (it read +4 beside "SP earned +5" when an award paid 1 with the run)
     if (extra > 0) body += '<p class="dim">' + commas(gain) + ' run + ' + commas(extra) + ' awards</p>';
     if (full > gain) body += '<p class="dim">Prestige before you fall for the full ' + commas(full) + '.</p>';
@@ -575,8 +582,7 @@
     // the first losses say what carries over (blind review 2026-12-23: run 2 began with every gun back at level 0 and no word why)
     if ((meta.runs || 0) <= 3) body += '<p>Guns and scrap reset. Unlocks stay.</p>';
     // the reason to go again: the next thing to unlock and its wave (same name and wave as the line under the wave bar)
-    var nx = Sim.CMD && Sim.CMD.next(meta, s), nk = nx && (nx.adds[0] || nx.foes[0]);
-    if (nk) body += '<p>Next: <b>' + esc(Sim.CMD.info(nk).name) + '</b> at wave ' + Math.max(1, nx.wave) + '.</p>';
+    body += goalLine();
     var treeOn = Sim.cmdHas(meta, 'tree');   // Command Core: before the skill tree opens, the next run starts straight away
     // the run is already settled and saved below; only the card waits
     var run = s, show = function () {
@@ -601,6 +607,7 @@
   function renderTree() {
     ui.treeStats.innerHTML =
       '<span><b>' + (window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp)) + '</b> SP</span>' +
+      '<span class="dim">All damage ' + mult(powerAt(meta.lifetimeSp)) + '</span>' +
       '<span class="dim">Best wave ' + meta.bestWave + '</span>';
     var tabBtns = ui.tabs.querySelectorAll('button');
     for (var i = 0; i < tabBtns.length; i++) {
@@ -716,6 +723,7 @@
   /* ---------- speed / settings ---------- */
   ui.speed.addEventListener('click', function () {
     speed = window.SDLong && meta ? window.SDLong.nextSpeed(speed, meta) : (speed === 1 ? 2 : 1);   // 1x, 2x (3x with Overdrive, longterm.js)
+    if (meta) { meta.speed = speed; save(); }   // kept between visits
     ui.speed.innerHTML = speed + '&times;';
     ui.speed.classList.toggle('fast', speed > 1);
     ui.speed.setAttribute('aria-pressed', speed > 1 ? 'true' : 'false');
@@ -827,10 +835,25 @@
       dialog('While you were away',
         '<p>Wave ' + w + ' cleared' + (kills ? ', ' + commas(kills) + (kills === 1 ? ' kill' : ' kills') : '') + '.</p>' +
         '<div class="bigsp">+' + commas(r.bonus) + ' scrap' + (r.perfect ? ' <span class="dim">perfect</span>' : '') + '</div>' +
-        '<p class="dim">The next wave waited for you.</p>',
-        [{ label: 'Continue', cls: 'primary', fn: closeModal }], { pause: true, id: 'awayCard' });
+        goalLine(),
+        [{ label: 'Continue', cls: 'primary', fn: closeModal }], { pause: true, out: closeModal, id: 'awayCard' });
     }
     return r;
+  }
+
+  // one line on what comes next, for the loss card and the cards a returning player sees
+  function goalLine() {
+    var g = Sim.CMD && Sim.CMD.goal ? Sim.CMD.goal(meta, s) : null; if (!g) return '';
+    var k = g.next && (g.next.adds[0] || g.next.foes[0]);
+    return '<p>Next: <b>' + (k ? esc(Sim.CMD.info(k).name) : '+' + g.sp + ' SP') + '</b> at wave ' + g.wave + '.</p>';
+  }
+  // back after a real break with the run still standing: hold the clock and say where things are, instead of dropping the
+  // player into a wave already on its way. Nothing is earned while away (the owner's idle rule).
+  function welcomeBack(secs) {
+    if (!(secs >= (D.idle.welcomeAfter || 900)) || !s || screen !== 'run' || s.overrun || s.ended || dialogPause || !(s.wave > 0)) return;
+    stopHold();
+    dialog('Welcome back', '<div class="bigsp">Wave ' + (s.phase === 'break' ? s.wave + 1 : s.wave) + '</div>' + goalLine(),
+      [{ label: 'Continue', cls: 'primary', fn: closeModal }], { pause: true, out: closeModal, id: 'awayCard' });
   }
 
   // keep the screen awake while a run is on screen (Screen Wake Lock API where it exists, silent where it does not)
@@ -858,7 +881,7 @@
       hiddenPause = true; hiddenAt = Date.now(); stopHold(); save(); syncWake();
     } else {
       hiddenPause = false; last = 0; acc = 0;
-      if (hiddenAt) awayResolve(Math.max(0, (Date.now() - hiddenAt) / 1000) * speed);
+      if (hiddenAt) { var gone = Math.max(0, (Date.now() - hiddenAt) / 1000); awayResolve(gone * speed); welcomeBack(gone); }
       hiddenAt = 0;
       if (meta) meta.lastSeen = Date.now();
       save(); syncWake();
@@ -936,4 +959,6 @@
     setDock: setDock, get dockCollapsed() { return dockCollapsed; }, get hints() { return hints; }, waveProgress: waveProgress,
     openSettings: openSettings, closeModal: closeModal, doResize: doResize, toast: toast, get dialogPause() { return dialogPause; }, get speed() { return speed; }
   };
+  if (meta.speed > 1) { window.SDUI.setSpeed(meta.speed); }
+  welcomeBack(info.away);
 })();

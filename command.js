@@ -47,6 +47,19 @@ function next(meta, s) {
 }
 // the furthest wave reached in any run (a level opens on reaching its wave, not on beating it)
 function best(meta, s) { return Math.max(meta && meta.bestWave || 0, meta && meta.cmd ? meta.cmd.best || 0 : 0, s && s.meta === meta ? Math.max(s.highestCleared || 0, s.wave || 0) : 0); }
+// what the player is working towards: the next unlock, then (after the last one) the next wave award and what it pays.
+// { wave, base (the milestone before it), have, sp } with next = the unlock entry when it is one; null when everything is done
+function goal(meta, s) {
+  const n = next(meta, s), have = best(meta, s);
+  if (n) { const cur = entry(level(meta)); return { next: n, wave: Math.max(1, n.wave), base: cur ? cur.wave || 0 : 0, have, sp: 0 }; }
+  if (!on() || !meta) return null;
+  const got = meta.ach && meta.ach.got || {}, L = levels();
+  let base = L.length ? L[L.length - 1].wave || 0 : 0;
+  for (const a of D.achievements || []) { const w = a.when && a.when.wave; if (!w) continue;
+    if (w <= L[L.length - 1].wave || got[a.id]) { base = Math.max(base, w); continue; }
+    return { next: null, wave: w, base, have, sp: (a.sp || 0) + (w === 50 && !meta.w50 ? D.wave.first50 || 0 : 0) }; }
+  return null;
+}
 // at a wave start (and clear): raise the level as far as the furthest wave reached allows. Returns the new levels.
 function check(s) {
   if (!on() || !s || !s.meta) return [];
@@ -71,6 +84,6 @@ function info(key) { const c = C(); return (c && c.info && c.info[key]) || { nam
 function early(w, meta) { const c = C(); if (!on() || !c.early || !(w >= 1 && w <= c.early.length)) return null;
   return meta && c.earlyBelow && level(meta) >= c.earlyBelow ? null : c.early[w - 1]; }   // only for a new commander
 
-const API = { fromBest, wave, commander, init, on, levels, maxLv, ensure, level, entry, unlockLv, has, cap, mounts, fronts, foe, next, best, check, info, early };
+const API = { fromBest, wave, commander, init, on, levels, maxLv, ensure, level, entry, unlockLv, has, cap, mounts, fronts, foe, next, goal, best, check, info, early };
 if (typeof module !== 'undefined') module.exports = API; else root.SDCommand = API;
 })(this);
