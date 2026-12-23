@@ -60,7 +60,7 @@
     '#waveLbl{flex-direction:column;align-items:center;gap:0;font-size:10px;letter-spacing:.32em;padding-left:.32em;line-height:1;color:var(--dim)}',
     '#waveNum{display:block;font-size:34px;font-weight:700;letter-spacing:-.01em;line-height:1;margin-top:2px;color:#fff;',
     'text-shadow:0 0 14px rgba(143,216,255,.35),0 1px 2px rgba(0,0,0,.9);transition:color .3s,text-shadow .3s}',
-    '#waveNum.bump{animation:sdhBump .55s var(--ease)}@keyframes sdhBump{0%{transform:scale(1.35);color:var(--accent)}100%{transform:scale(1)}}',
+    '#waveNum.bump{animation:sdhBump .55s var(--ease)}@keyframes sdhBump{0%{transform:scale(1)}18%{transform:scale(1.3);color:var(--accent)}100%{transform:scale(1)}}',
     '#hudC.dread #waveNum{color:#ff6b80;text-shadow:0 0 16px rgba(226,52,79,.6),0 1px 2px rgba(0,0,0,.9)}#hudC.dread #waveLbl{color:#ff8a9b}',
     '#waveLbl #sdModTag{font-size:10px;line-height:1;margin-top:4px;letter-spacing:.2em;padding-left:.2em}',
     '#hudC #prog{width:112px;margin:7px 0 0;gap:2px}#hudC #notch{display:none}',
@@ -156,7 +156,7 @@
     return (s && s.meta ? Sim.pref(s, wp) : (m && m.pref && m.pref[wp])) || 'closest'; }
   function toast(text) {
     var box = $('toasts'); if (!box) return;
-    var old = box.querySelector('.sdh-toast'); if (old) old.remove();
+    var old = box.querySelector('.sdh-toast'); if (old) { if (window.SDMotion) window.SDMotion.leave(old); else old.remove(); }
     var t = el('div', 'toast sdh-toast'); t.textContent = text; box.appendChild(t);
     setTimeout(function () { t.remove(); }, 2700);
   }

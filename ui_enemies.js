@@ -20,7 +20,6 @@
     '#up-defense .lv { color: #7ce0b8; }\n' +
     '#up-defense.maxed .cost { color: var(--dim); }\n' +
     '#sdModTag { color: #ff9a5a; letter-spacing: 0.18em; }\n' +
-    '#sdModTag.hidden { display: none; }\n' +
     '.sde-toast { border-color: rgba(255,154,90,.45) !important; }\n';
   document.head.appendChild(css);
 
