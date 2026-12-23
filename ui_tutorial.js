@@ -656,7 +656,8 @@
     if (u.screen === 'tree') dt = 1 / 60;
     if (meta !== curMeta) { curMeta = meta; cur = null; }
     var t = T(meta), screen = u.screen;
-    if (s !== lastS) { lastS = s; kills = 0; if (cur && cur.kind === 'main') stepT = 0; }
+    if (s !== lastS) { lastS = s; kills = 0; if (cur && cur.kind === 'main') stepT = 0;
+      if (t.replay && s && !(s.wave > 0)) { delete t.replay; t.main = 0; t.skip = 0; cur = null; shownT = 0; save(); } }
     for (var ki = 0; ki < evs.length; ki++) if (evs[ki].k === 'kill') kills++;
     if (s) { if (s.wave !== waveN) { waveN = s.wave; waveT = 0; } waveT += dt; }
     // Command Core level-ups: a toast only for what waits on the Research screen; Vega's card names the rest
@@ -713,9 +714,14 @@
       if (act === 'perk' && !visible($('sdPerk')) && !visible($('sdPerkPill'))) { if (window.SDPerks && !window.SDPerks.offer(s)) finishCoach(t); hideCard(); return; }
       if (act === 'focus' && !bigBot(s)) { hideCard(); return; }
       // "Tap Defense" waits until the first level is affordable (playtester: it asked with 4 scrap against a price of 40)
+<<<<<<< Updated upstream
       // spent on something else while it was up: put off like LATER (back once, then done), so it neither blinks with the scrap
       // nor keeps pointing at a button the player can't pay for
       if (act === 'defense' && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { if (shownT > 0) putOff(t, s); hideCard(); return; }
+=======
+      // (once up it stays up: hiding whenever the scrap was spent made it flash on and off for three waves)
+      if (act === 'defense' && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { hideCard(); return; }
+>>>>>>> Stashed changes
       // "You can Prestige now" waits until the button really pays (it came a wave early, pointing at Research)
       if (cur.key === 'tree' && !(Sim.prestigeValue && Sim.prestigeValue(s, false) > 0)) { hideCard(); return; }
       // the numbers and the forecast are for a quiet moment, not the middle of a fight
@@ -744,7 +750,11 @@
   /* ---------- settings: replay ---------- */
   function replay() {
     var u = U(), meta = u && u.meta; if (!meta) return;
-    meta.tut = { v: 1, main: 0, skip: 0, seen: {} };
+    // mid-run, Replay used to walk 15+ cards for things already owned against whatever was on screen (blind review 2026-12-23):
+    // it now starts with the next run, and replays the opening lesson only
+    var st = u.state, fresh = !st || st.ended || st.overrun || !(st.wave > 0);
+    if (!fresh) { meta.tut = meta.tut || {}; meta.tut.replay = 1; if (u.toast) u.toast('Tutorial replays on your next run'); save(); return; }
+    meta.tut = { v: 1, main: 0, skip: 0, seen: (meta.tut && meta.tut.seen) || {} };
     cur = null; stepT = 0; kills = 0; shownT = 0;
     save();
   }

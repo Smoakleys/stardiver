@@ -578,7 +578,11 @@
   function onOverrun(note) {
     if (s.ended) return;
     s.ended = true;
+<<<<<<< Updated upstream
     dropIntro();
+=======
+    if (window.SDIntro && window.SDIntro.reset) window.SDIntro.reset();   // an intro in progress never outlives the run
+>>>>>>> Stashed changes
     stopHold();
     var full = Sim.prestigeValue(s, false);
     var spWas = meta.sp || 0, lifeWas = meta.lifetimeSp || 0;
