@@ -9,6 +9,7 @@ const D = {
            warnTime: 0.75, landR: 62 },
   wave: { spawnWindow: 27, breakTime: 6, hpGrowth: 1.10, scrapGrowth: 1.075,
           clearBonus: 0.25, perfectMult: 2, superEvery: 10,
+          first50: 10,   // SP the first time wave 50 is ever cleared (ui.js milestone50)
           bossAt: 0.75,  // boss warps in at 75% of the spawn window
           bossFrom: 5,   // the first Warden: wave 5 (about 3 minutes in), not seconds into the first fight (owner's ask)
           // calm opening: waves 1..until ramp Mite/Dropper counts from count0 and every bot's speed from speed0 up to full
@@ -92,7 +93,7 @@ const D = {
     tesla:   { unlock: 1, name: 'Tesla', title: 'Tesla Coil', job: 'Short-range arcs that jump through swarms at the rim', pref: 'closest', dmg: 11, rate: 0.28, rate0: 0.18, rateFullAt: 10, rateGrowth: 0.006,
                range: 80, jumps: 3, jumpsPer: 25, jumpsMax: 10, chainR: 30, falloff: 0.85, costBase: 16 },
     // Missile Pod: slow salvos of homing missiles at far targets (out to the arena edge); each explodes in a small blast.
-    missile: { unlock: 2, name: 'Missiles', title: 'Missile Pod', job: 'Slow salvos of homing missiles that hunt far targets', pref: 'furthest', dmg: 30, salvo: 2, salvoPer: 50, salvoMax: 6, every: 10, every0: 12, rateFullAt: 12,
+    missile: { unlock: 2, name: 'Missile', title: 'Missile Pod', job: 'Slow salvos of homing missiles that hunt far targets', pref: 'furthest', dmg: 30, salvo: 2, salvoPer: 50, salvoMax: 6, every: 10, every0: 12, rateFullAt: 12,
                blast: 6, range: 260, v0: 45, vmax: 150, accel: 170, turn: 5, life: 4.5, costBase: 18 },
     // Beam Lance: a continuous beam out to range that turns at most turn rad/s, so it sweeps across the lane between targets
     // and burns everything along it (ignores armor). dps is shared by the emplacements that have a target.
@@ -101,7 +102,8 @@ const D = {
   gunBonus: 0.08,   // each extra gun of a weapon: +8% to its total fire rate (keeps the first run near wave 25, as before) (sim.js gunBonus, weapons2.js)
   mounts2: { flak: [1, 10, 25, 50, 100, 200], tesla: [1, 10, 25, 50, 100, 200], missile: [1, 10, 25, 50, 100, 200], lance: [1, 10, 25, 50, 100, 200] },   // six of each, like the first two
   power: { perLevel: 0.1, doubleEvery: 25, costGrowth: 1.12, costEarly: { until: 10, f0: 0.5 } },   // costEarly: start small (sim.js costEarly)
-  prestige: { minWave: 11, exp: 1.3, div: 4, overrunShare: 0.6 },
+  // late: past wave `from` each run pays x(1 + (W - from) / per), so runs keep getting richer after the last unlock
+  prestige: { minWave: 11, exp: 1.3, div: 4, overrunShare: 0.6, late: { from: 50, per: 50 } },
   tree: {
     tierCost: t => 5 * Math.pow(2, t - 1),          // t = 1..8
     masteryCost: n => Math.round(150 * Math.pow(1.2, n - 1)),   // was 1000 x 1.25^(n-1); old saves get the difference back (ui.js MIGRATE[2])
@@ -134,34 +136,34 @@ const D = {
     weaponUnlocks: [150, 400, 900, 1800],
     branches: {
       mortar: [
-        [{ id: 'heavy', name: 'Heavy Shells', desc: 'Shells 50% bigger, blast 22 to 30 pt' }],
-        [{ id: 'twin', name: 'Twin Tubes', desc: '2 shells per volley, 80% each' }, { id: 'longbarrel', name: 'Long Barrel', desc: 'Reach +50 pt, +25% damage, lands 30% sooner' }],
-        [{ id: 'shock', name: 'Shockwave', desc: 'Blasts shove bots back 10 pt' }],
-        [{ id: 'cluster', name: 'Cluster', desc: 'Shells split into 4 bomblets' }, { id: 'incend', name: 'Incendiary', desc: 'Burning cloud for 3 s, burns landed Droppers' }],
-        [{ id: 'ground', name: 'Bunker Buster', desc: 'Shells ignore armor, hit landed Droppers' }],
-        [{ id: 'triple', name: 'Triple Tubes', desc: '3 shells per volley' }, { id: 'siege', name: 'Siege Shell', desc: 'Every 5th shell is giant, 3x blast' }],
+        [{ id: 'heavy', name: 'Heavy Shells', desc: 'Bigger shells, +35% blast' }],
+        [{ id: 'twin', name: 'Twin Tubes', desc: '2 shells per volley, 80% damage each' }, { id: 'longbarrel', name: 'Long Barrel', desc: 'Longer range, +25% damage, faster shells' }],
+        [{ id: 'shock', name: 'Shockwave', desc: 'Blasts shove enemies back' }],
+        [{ id: 'cluster', name: 'Cluster', desc: 'Shells split into 4 bomblets' }, { id: 'incend', name: 'Incendiary', desc: 'Leaves a 3 s fire' }],
+        [{ id: 'ground', name: 'Bunker Buster', desc: 'Shells ignore armor and hit landed Droppers' }],
+        [{ id: 'triple', name: 'Triple Tubes', desc: '3 shells per volley' }, { id: 'siege', name: 'Siege Shell', desc: 'Every 5th shell: 3× blast' }],
         [{ id: 'chain', name: 'Chain Detonation', desc: 'Kills explode for 30%' }],
-        [{ id: 'second', name: 'Second Mortar', desc: 'Every volley also fires from the next mortar' }, { id: 'nova', name: 'Nova Shell', desc: 'Every 14 s, clear a 70 pt circle' }]
+        [{ id: 'second', name: 'Second Mortar', desc: 'Mortars fire in pairs' }, { id: 'nova', name: 'Nova Shell', desc: 'Every 14 s: a huge blast' }]
       ],
       station: [
-        [{ id: 'fourth', name: 'Fourth Drone', desc: 'Base drones 2 to 4, shoot rounds from 70 pt' }],
-        [{ id: 'lancer', name: 'Lancer Drones', desc: 'Beams ignore armor, +60% damage' }, { id: 'intercept', name: 'Interceptors', desc: '60% faster, ram Mites and live' }],
-        [{ id: 'hangar', name: 'Fast Hangar', desc: 'Respawn 1.5 s, shoot rounds from 110 pt' }],
-        [{ id: 'squadron', name: 'Squadron', desc: 'Base drones 4 to 8' }, { id: 'gunship', name: 'Gunship', desc: 'Two drones become 6x gunships' }],
-        [{ id: 'cannon', name: 'Station Cannon', desc: 'The station fires a heavy round every 0.5 s' }],
-        [{ id: 'twinst', name: 'Twin Stations', desc: 'A second station circles the other way' }, { id: 'escort', name: 'Escort Wings', desc: 'Drones 3x damage, Mites cannot down them' }],
-        [{ id: 'lastrun', name: 'Last Run', desc: 'Dying drones explode, 34 pt at 12x' }],
-        [{ id: 'mother', name: 'Mothership', desc: 'Base drones 14' }, { id: 'ion', name: 'Ion Net', desc: 'Bots within 150 pt slowed 45%' }]
+        [{ id: 'fourth', name: 'Fourth Drone', desc: '2 more drones. They shoot down enemy fire' }],
+        [{ id: 'lancer', name: 'Lancer Drones', desc: 'Beams: +60% damage, ignore armor' }, { id: 'intercept', name: 'Interceptors', desc: '60% faster. Ram Mites and survive' }],
+        [{ id: 'hangar', name: 'Fast Hangar', desc: 'Drones return in 1.5 s and guard wider' }],
+        [{ id: 'squadron', name: 'Squadron', desc: '8 base drones' }, { id: 'gunship', name: 'Heavy Drones', desc: '2 drones hit 6× harder' }],
+        [{ id: 'cannon', name: 'Station Cannon', desc: 'The station gets its own gun' }],
+        [{ id: 'twinst', name: 'Twin Stations', desc: 'A second station' }, { id: 'escort', name: 'Escort Wings', desc: '3× drone damage. Mites can\u2019t down them' }],
+        [{ id: 'lastrun', name: 'Last Run', desc: 'Drones explode when lost' }],
+        [{ id: 'mother', name: 'Mothership', desc: '14 base drones' }, { id: 'ion', name: 'Ion Net', desc: 'Nearby enemies fly 45% slower' }]
       ],
       railgun: [
-        [{ id: 'pierce', name: 'Pierce', desc: 'Beam passes through 3 bots' }],
-        [{ id: 'twinrail', name: 'Twin Rails', desc: 'Second shot at next strongest' }, { id: 'overcharge', name: 'Overcharge', desc: '0.9 s charge, 3x damage' }],
-        [{ id: 'shred', name: 'Shred', desc: 'Hit bots lose all armor for 6 s' }],
-        [{ id: 'arc', name: 'Arc Rail', desc: 'Lightning jumps to 3 bots' }, { id: 'wide', name: 'Wide Lance', desc: 'Beam width 8 to 26 pt, +30% damage' }],
-        [{ id: 'killshot', name: 'Kill Shot', desc: 'A kill refunds 50% charge' }],
-        [{ id: 'triplerail', name: 'Triple Rails', desc: 'Three shots per volley' }, { id: 'sunlance', name: 'Sunlance', desc: 'Every 15 s, a 360 degree sweep' }],
-        [{ id: 'marked', name: 'Marked', desc: 'Target takes +25% from all weapons' }],
-        [{ id: 'orbital', name: 'Orbital Lance', desc: 'Satellite strike every 2 s, 3x' }, { id: 'antimatter', name: 'Antimatter Slug', desc: 'Beam ends in a 60 pt explosion' }]
+        [{ id: 'pierce', name: 'Pierce', desc: 'Beam hits 3 enemies' }],
+        [{ id: 'twinrail', name: 'Twin Rails', desc: 'A second shot at the next strongest' }, { id: 'overcharge', name: 'Overcharge', desc: '3× damage, slower charge' }],
+        [{ id: 'shred', name: 'Shred', desc: 'Hits strip all armor for 6 s' }],
+        [{ id: 'arc', name: 'Arc Rail', desc: 'Lightning jumps to 3 enemies' }, { id: 'wide', name: 'Wide Lance', desc: '3× wider beam, +30% damage' }],
+        [{ id: 'killshot', name: 'Kill Shot', desc: 'Kills refund half the reload' }],
+        [{ id: 'triplerail', name: 'Triple Rails', desc: '3 shots per volley' }, { id: 'sunlance', name: 'Sunlance', desc: 'Every 15 s: a full-circle beam' }],
+        [{ id: 'marked', name: 'Marked', desc: 'Targets take +25% from all guns' }],
+        [{ id: 'orbital', name: 'Orbital Lance', desc: 'A satellite strike every 2 s' }, { id: 'antimatter', name: 'Antimatter Slug', desc: 'Beam ends in a big explosion' }]
       ]
     }
   },
@@ -171,10 +173,10 @@ const D = {
   // break between waves (6 without); readout: the next wave's makeup shown in the break; overdrive: extra game speed on the speed
   // button; briefing: one more perk to choose from (shown only once perks.js reads s.perkChoices and D.perks.runChoices is true)
   perm: {
-    supply:    { name: 'Supply Cache', desc: 'Start every run with scrap in hand', levels: [30, 80, 200, 500, 1200], cost: [3, 8, 20, 45, 100], fmt: '+{v} scrap at the start of every run' },
-    deploy:    { name: 'Quick Deploy', desc: 'Shorter breaks in the opening waves', levels: [5, 4], until: 25, cost: [12, 35], fmt: '{v} s breaks through wave 25 (from 6)' },  // early waves only, so the long-term pace stays put
+    supply:    { name: 'Supply Cache', desc: 'Start every run with scrap in hand', levels: [30, 80, 200, 500, 1200], cost: [3, 8, 20, 45, 100], fmt: 'Start with {v} scrap' },
+    deploy:    { name: 'Quick Deploy', desc: 'Shorter breaks in the opening waves', levels: [5, 4], until: 25, cost: [12, 35], fmt: '{v} s breaks up to wave 25' },  // early waves only, so the long-term pace stays put
     readout:   { name: 'Tactical Readout', desc: 'See what the next wave brings during the break', levels: [1], cost: [4], fmt: 'Next wave shown in the break' },
-    overdrive: { name: 'Overdrive', desc: 'A 3x setting on the speed button', levels: [3], cost: [40], fmt: '{v}x game speed unlocked' },
+    overdrive: { name: 'Overdrive', desc: 'A 3x setting on the speed button', levels: [3], cost: [40], fmt: '{v}× speed unlocked' },
     briefing:  { name: 'Wider Briefing', desc: 'One more perk to choose from', levels: [1], cost: [25], needs: 'perks', fmt: '+{v} perk choice' }
   },
   // achievements: checked from sim events and run results (longterm.js). sp is paid when the run ends (never into the run that earned
@@ -182,39 +184,40 @@ const D = {
   // perfectRun (perfect waves in a row in one run), fullAt (clear wave n with every zone full), shieldRun (waves in a row without a
   // shield break), lastZone (clear a wave with one zone standing), prestige (prestige by choice), runs, tier8, tree (all 24 tiers),
   // mastery, perm (permanent upgrade levels), allBuilt (all 7 weapons in one run), level (one weapon level), drones, warp
+  // late ones pay about what a run does by the time they are earned (a tier costs 80-640 SP there), so they stay worth chasing
   achievements: [
     { id: 'w10', name: 'Holding the Line', desc: 'Clear wave 10', sp: 1, when: { wave: 10 } },
     { id: 'w25', name: 'Veteran', desc: 'Clear wave 25', sp: 2, when: { wave: 25 } },
     { id: 'w50', name: 'Siege Breaker', desc: 'Clear wave 50', sp: 3, when: { wave: 50 } },
-    { id: 'w75', name: 'Fortress World', desc: 'Clear wave 75', sp: 4, when: { wave: 75 } },
-    { id: 'w100', name: 'Centurion', desc: 'Clear wave 100', sp: 5, title: 'Centurion', when: { wave: 100 } },
-    { id: 'w150', name: 'Unbroken', desc: 'Clear wave 150', sp: 8, title: 'Unbroken', when: { wave: 150 } },
-    { id: 'dn1', name: 'Giant Slayer', desc: 'Destroy a Dreadnought', sp: 1, when: { dn: 1 } },
-    { id: 'dn10', name: 'Dreadnought Breaker', desc: 'Destroy 10 Dreadnoughts', sp: 3, when: { dn: 10 } },
-    { id: 'dn50', name: 'Fleet Killer', desc: 'Destroy 50 Dreadnoughts', sp: 5, title: 'Fleet Killer', when: { dn: 50 } },
+    { id: 'w75', name: 'Fortress World', desc: 'Clear wave 75', sp: 10, when: { wave: 75 } },
+    { id: 'w100', name: 'Centurion', desc: 'Clear wave 100', sp: 25, title: 'Centurion', when: { wave: 100 } },
+    { id: 'w150', name: 'Unbroken', desc: 'Clear wave 150', sp: 80, title: 'Unbroken', when: { wave: 150 } },
+    { id: 'dn1', name: 'First Dreadnought', desc: 'Destroy a Dreadnought', sp: 1, when: { dn: 1 } },
+    { id: 'dn10', name: 'Dreadnought Breaker', desc: 'Destroy 10 Dreadnoughts', sp: 5, when: { dn: 10 } },
+    { id: 'dn50', name: 'Fleet Killer', desc: 'Destroy 50 Dreadnoughts', sp: 25, title: 'Fleet Killer', when: { dn: 50 } },
     { id: 'k10k', name: 'Ten Thousand', desc: 'Destroy 10,000 enemies', sp: 2, when: { kills: 10000 } },
-    { id: 'k100k', name: 'Hundred Thousand', desc: 'Destroy 100,000 enemies', sp: 4, when: { kills: 100000 } },
-    { id: 'perf10', name: 'Spotless', desc: '10 perfect waves in a row in one run', sp: 2, when: { perfectRun: 10 } },
-    { id: 'full20', name: 'Untouched', desc: 'Clear wave 20 with every zone at full health', sp: 2, when: { fullAt: 20 } },
-    { id: 'shield25', name: 'Iron Dome', desc: 'Clear 25 waves in a row without the shield breaking', sp: 2, when: { shieldRun: 25 } },
-    { id: 'last', name: 'By a Thread', desc: 'Clear a wave with one zone left standing', sp: 2, title: 'Last Stand', when: { lastZone: true } },
-    { id: 'pres', name: 'Strategic Withdrawal', desc: 'Prestige by choice', sp: 1, when: { prestige: true } },
+    { id: 'k100k', name: 'Hundred Thousand', desc: 'Destroy 100,000 enemies', sp: 8, when: { kills: 100000 } },
+    { id: 'perf10', name: 'Spotless', desc: '10 perfect waves in a row', sp: 2, when: { perfectRun: 10 } },
+    { id: 'full20', name: 'Untouched', desc: 'Clear wave 20 with full planet health', sp: 2, when: { fullAt: 20 } },
+    { id: 'shield25', name: 'Iron Dome', desc: '25 waves in a row, shield never down', sp: 2, when: { shieldRun: 25 } },
+    { id: 'last', name: 'By a Thread', desc: 'Clear a wave with one zone left', sp: 2, title: 'Last Stand', when: { lastZone: true } },
+    { id: 'pres', name: 'Strategic Withdrawal', desc: 'Prestige before you fall', sp: 1, when: { prestige: true } },
     { id: 'runs10', name: 'Old Hand', desc: 'Finish 10 runs', sp: 2, when: { runs: 10 } },
-    { id: 'cap', name: 'Capstone', desc: 'Own a tier 8 node', sp: 3, when: { tier8: true } },
-    { id: 'tree', name: 'Full Arsenal', desc: 'Complete all three branches of the tree', sp: 5, title: 'Grand Admiral', when: { tree: true } },
-    { id: 'mast', name: 'Master Gunner', desc: 'Buy a Mastery level', sp: 2, when: { mastery: 1 } },
-    { id: 'perm', name: 'Quartermaster', desc: 'Buy a permanent upgrade', sp: 1, when: { perm: 1 } },
-    { id: 'seven', name: 'Seven Guns', desc: 'Build all seven weapons in one run', sp: 3, when: { allBuilt: true } },
-    { id: 'lv100', name: 'Overclocked', desc: 'Take a weapon to level 100', sp: 2, when: { level: 100 } },
-    { id: 'drones12', name: 'Drone Swarm', desc: 'Have 12 drones in the air', sp: 2, when: { drones: 12 } },
-    { id: 'warp', name: 'Warp Jump', desc: 'Start a run with a warp', sp: 1, when: { warp: true } }
+    { id: 'cap', name: 'Capstone', desc: 'Own a tier 8 node', sp: 40, when: { tier8: true } },
+    { id: 'tree', name: 'Full Arsenal', desc: 'Finish all three gun trees', sp: 150, title: 'Grand Admiral', when: { tree: true } },
+    { id: 'mast', name: 'Master Gunner', desc: 'Buy a Mastery level', sp: 20, when: { mastery: 1 } },
+    { id: 'perm', name: 'Quartermaster', desc: 'Buy a Depot upgrade', sp: 1, when: { perm: 1 } },
+    { id: 'seven', name: 'Seven Guns', desc: 'Build all seven guns in one run', sp: 5, when: { allBuilt: true } },
+    { id: 'lv100', name: 'Overclocked', desc: 'Get a gun to level 100', sp: 5, when: { level: 100 } },
+    { id: 'drones12', name: 'Drone Swarm', desc: '12 drones in the air', sp: 2, when: { drones: 12 } },
+    { id: 'warp', name: 'Warp Jump', desc: 'Use a Warp Start', sp: 1, when: { warp: true } }
   ],
   // warp start (#1): a run may begin at share x best wave (only offered from minStart). Scrap there is modelled as every bot of the
   // skipped waves killed plus perfect clear bonuses, x scrapShare, spent cheapest-first. SP counts only waves fought after the warp.
   warp: { share: 0.5, minStart: 5, scrapShare: 0.83 },  // 0.83: what the real sim earns by wave 30-60 (measured 0.83-0.84 of the full-kill model)
   // idle (#7), the owner's rule: away (tab hidden or app backgrounded) the wave in progress plays out with no buying, then play stops.
-  // maxSim: most sim seconds resolved on return (a wave still going after that carries on live); dt: step used for it
-  idle: { maxSim: 900, dt: 1 / 30, minAway: 2 },
+  // maxSim: most sim seconds resolved on return (a wave still going after that carries on live); dt: step used for it; welcomeAfter: seconds away before the welcome-back card
+  idle: { maxSim: 900, dt: 1 / 30, minAway: 2, welcomeAfter: 900 },
   // ---- enemies and defense (#8, #12): enemies2.js. on = master switch; each feature has its own switch (A/B measurement) ----
   // The new types join D.bots at sim init.
   enemies2: {
@@ -247,17 +250,17 @@ const D = {
     // hp/speed x every enemy, armorX x the armor of armored enemies, mites x the Mite count, rof x enemy fire rate,
     // elite x the elite chance, scrap x every kill in that wave. The chance grows from 0 at wave from-1 to full over ramp waves.
     mod: { from: 15, chance: 0.3, ramp: 15, list: [
-      { id: 'armored', name: 'Armored', desc: 'Enemies other than Mites have 20% more HP, armored ones 50% more armor', hp: 1.2, armorX: 1.5, scrap: 1.3 },
-      { id: 'swift', name: 'Swift', desc: 'Enemies fly 20% faster', speed: 1.2, scrap: 1.2 },
+      { id: 'armored', name: 'Armored', desc: 'everything but Mites is tougher', hp: 1.2, armorX: 1.5, scrap: 1.3 },
+      { id: 'swift', name: 'Swift', desc: 'everything flies 20% faster', speed: 1.2, scrap: 1.2 },
       { id: 'swarm', name: 'Swarm', desc: '40% more Mites', mites: 1.4 },
-      { id: 'barrage', name: 'Barrage', desc: 'Enemy guns fire 50% faster', rof: 1.5, scrap: 1.2 },
-      { id: 'vanguard', name: 'Vanguard', desc: 'Three times as many elites', elite: 3, minWave: 20, scrap: 1.1 } ] },
+      { id: 'barrage', name: 'Barrage', desc: 'enemies fire 50% faster', rof: 1.5, scrap: 1.2 },
+      { id: 'vanguard', name: 'Vanguard', desc: '3× the elites', elite: 3, minWave: 20, scrap: 1.1 } ] },
     // boss phases at HP share `at`: speed x, rof x (gun fire rate), mites (a pack called in once), bomb / launch x (Dreadnought bomb and
     // launch rate), salvo (bombs dropped at once across neighbouring zones)
     phase: {
       from: { boss: 8, super: 30 },   // first wave whose Warden / Dreadnought has phases
-      boss:  [{ at: 0.5, name: 'Overdrive', rof: 1.4 }, { at: 0.25, name: 'Brood Call', mites: 3 }],
-      super: [{ at: 0.6, name: 'Broadside', launch: 1.3 }, { at: 0.3, name: 'Rage', salvo: 2 }] },
+      boss:  [{ at: 0.5, name: 'firing faster', rof: 1.4 }, { at: 0.25, name: 'calling Mites', mites: 3 }],
+      super: [{ at: 0.6, name: 'launching more Mites', launch: 1.3 }, { at: 0.3, name: 'heavy bombing', salvo: 2 }] },
     // Defense (#12), bought with scrap in the run from wave `from`: each level +shield of the shield's max, and at every wave clear each
     // zone still standing is repaired by repair x level HP. No top level. cost = costBase x costGrowth^level
     def: { from: 6, costBase: 25, costGrowth: 1.45, shield: 0.05, repair: 1 },   // no level cap (owner, 2026-12-15); the price curve is the limit
@@ -273,9 +276,10 @@ const D = {
   // focus fire: tap an enemy to mark it; every gun that can reach it prefers it while it lives
   focus: { on: true },
   // botInfo: the "what it does" line of the enemy card (types without a line show none)
-  botInfo: { mite: 'Swarms in packs, strafes with needles, then rams a zone', dropper: 'Lands on the planet and drills a zone; drones and Bunker Buster dig it out',
-    bulwark: 'Armored rammer: hits a zone for 40 and fires heavy slugs', hive: 'Holds at range and launches Mite packs', boss: 'Lance beams from range, then rams for 100',
-    super: 'Holds at range, bombs the planet, fires torpedoes and launches Mites' },
+  botInfo: { mite: 'Swarms, then rams.', dropper: 'Lands and drills. Drones dig it out.',
+    bulwark: 'Armored. Rams for 40.', hive: 'Hangs back, launches Mites.', boss: 'Beams from range, then rams for 100.',
+    super: 'Bombs the planet, launches Mites.', gunship: 'Hangs back, shells your guns.', aegis: 'Shields ships near it.',
+    jammer: 'Knocks guns offline.', splitter: 'Bursts into Splinters.', splinter: 'A Splitter fragment. Rams.' },
   // perks: every `every` waves cleared, pick 1 of `choices` for the rest of the run (no pause, no auto-pick). A perk can come back in a
   // later offer up to max stacks; stacks add. need: only offered when strike / focus is on, or weapons 4-7 are unlocked (w2).
   // Effect keys (per stack): dmg { source: +share }, rate { mortar | railgun: +share }, drones (+n), respawn (share sooner), droneRate,
@@ -286,21 +290,21 @@ const D = {
     { id: 'loader', name: 'Autoloader', desc: 'Mortar fires 15% faster', max: 3, rate: { mortar: 0.15 } },
     { id: 'slugs', name: 'Tungsten Slugs', desc: 'Railgun damage +35%', max: 3, dmg: { railgun: 0.35 } },
     { id: 'caps', name: 'Capacitor Bank', desc: 'Railgun recharges 20% faster', max: 3, rate: { railgun: 0.2 } },
-    { id: 'ammo', name: 'Drone Ammo', desc: 'Station damage +40%', max: 3, dmg: { station: 0.4 } },
+    { id: 'ammo', name: 'Drone Ammo', desc: 'Drone damage +40%', max: 3, dmg: { station: 0.4 } },
     { id: 'wing', name: 'Wingmen', desc: '+2 drones', max: 3, drones: 2 },
-    { id: 'hangar', name: 'Hot Hangar', desc: 'Drones relaunch 35% sooner and fire 25% faster', max: 2, respawn: 0.35, droneRate: 0.25 },
+    { id: 'hangar', name: 'Hot Hangar', desc: 'Drones return 35% sooner, fire 25% faster', max: 2, respawn: 0.35, droneRate: 0.25 },
     { id: 'shcap', name: 'Shield Capacitors', desc: 'Shield strength +25%', max: 3, shieldMax: 0.25 },
     { id: 'regen', name: 'Shield Regenerator', desc: 'Shield recharges 60% faster', max: 3, shieldRegen: 0.6 },
-    { id: 'repair', name: 'Field Repair', desc: 'Each wave cleared repairs up to 5 HP on every zone still standing', max: 3, repair: 5 },
-    { id: 'salvage', name: 'Salvage Crews', desc: '+15% scrap from kills', max: 3, scrap: 0.15 },
-    { id: 'uplink', name: 'Fast Capacitors', desc: 'EMP recharges 25% faster', max: 2, strikeCd: 0.25, need: 'strike' },
-    { id: 'payload', name: 'Overcharge', desc: 'EMP damage +50%, stuns 30% longer', max: 3, strikeDmg: 0.5, empStun: 0.3, need: 'strike' },
+    { id: 'repair', name: 'Field Repair', desc: 'Up to +40 planet health per wave', max: 3, repair: 5 },
+    { id: 'salvage', name: 'Salvage Crews', desc: '+15% scrap', max: 3, scrap: 0.15 },
+    { id: 'uplink', name: 'Quick Charge', desc: 'EMP recharges 25% faster', max: 2, strikeCd: 0.25, need: 'strike' },
+    { id: 'payload', name: 'Big Pulse', desc: 'EMP damage +50%, stun +30%', max: 3, strikeDmg: 0.5, empStun: 0.3, need: 'strike' },
     { id: 'twin', name: 'Twin Pulse', desc: 'EMP holds a second charge', max: 1, charges: 1, need: 'strike' },
-    { id: 'reboot', name: 'Rapid Reboot', desc: 'Guns knocked offline come back twice as fast', max: 1, reboot: 1 },
-    { id: 'drag', name: 'Ion Drag', desc: 'Every enemy flies 8% slower', max: 2, slow: 0.08 },
-    { id: 'slayer', name: 'Giant Slayer', desc: 'Bulwarks, Hives and bosses take 30% more damage', max: 3, big: 0.3 },
-    { id: 'battery', name: 'Secondary Batteries', desc: 'Flak, Tesla, Missile and Lance damage +30%', max: 3, dmg: { flak: 0.3, tesla: 0.3, missile: 0.3, lance: 0.3 }, need: 'w2' },
-    { id: 'painter', name: 'Target Painter', desc: 'The enemy you focus takes 50% more damage', max: 2, paint: 0.5, need: 'focus' }
+    { id: 'reboot', name: 'Rapid Reboot', desc: 'Knocked-out guns return twice as fast', max: 1, reboot: 1 },
+    { id: 'drag', name: 'Ion Drag', desc: 'Enemies fly 8% slower', max: 2, slow: 0.08 },
+    { id: 'slayer', name: 'Giant Slayer', desc: '+30% damage to big ships and bosses', max: 3, big: 0.3 },
+    { id: 'battery', name: 'Secondary Batteries', desc: '+30% damage: Flak, Tesla, Missile, Lance', max: 3, dmg: { flak: 0.3, tesla: 0.3, missile: 0.3, lance: 0.3 }, need: 'w2' },
+    { id: 'painter', name: 'Target Painter', desc: 'Focused enemy takes +50% damage', max: 2, paint: 0.5, need: 'focus' }
   ] },
   // ---- Command Core (command.js, ui_armory.js, ui_tutorial.js): the planet's command level, kept in meta.cmd across runs ----
   // It gates what exists. A level is earned by REACHING its wave (`wave`: the furthest wave reached in any run counts; owner, 2026-12-15: unlock on reaching a wave, not on beating it), so the goal is
@@ -350,7 +354,7 @@ const D = {
       pref:    { name: 'Target Orders', what: 'Each gun can shoot the closest, furthest or largest enemy first.', do: 'Tap a gun in Upgrades, then pick its target.' },
       focus:   { name: 'Focus Fire', what: 'Every gun in reach shoots the enemy you mark first.', do: 'Tap an enemy to mark it.' },
       perks:   { name: 'Perks', what: 'Every 5th wave cleared, pick 1 of 3 boosts for this run.', do: 'Pick one now. The battle keeps going.' },
-      tree:    { name: 'Skill Tree', what: 'Skill points from each run buy lasting power.', do: 'Prestige or fall, then spend SP in Research.' },
+      tree:    { name: 'Research', what: 'Skill points buy lasting power.', do: 'Spend them between runs.' },
       defense: { name: 'Defense', what: 'More shield, and repairs after every wave.', do: 'Tap it below to upgrade it.' },
       stats:   { name: 'Battle Stats', what: 'Damage by gun, threats and run history.', do: 'Tap the chart button to open it.' },
       readout: { name: 'Tactical Readout', what: 'The next wave shown during the break.', do: 'Watch for it after each clear.' },
@@ -361,7 +365,7 @@ const D = {
       tesla:   { name: 'Tesla Coil', what: 'Arcs that jump through swarms at the rim.', do: 'Tap its + button below to build it.' },
       missile: { name: 'Missile Pod', what: 'Homing salvos that hunt far targets.', do: 'Tap its + button below to build it.' },
       lance:   { name: 'Beam Lance', what: 'A sweeping beam that burns through armor.', do: 'Tap its + button below to build it.' },
-      dropper: { name: 'Droppers', what: 'They land and drill a district.', do: 'Drones dig them out.', foe: true },
+      dropper: { name: 'Droppers', what: 'They land and drill the planet.', do: 'Drones dig them out.', foe: true },
       bulwark: { name: 'Bulwarks', what: 'Armored rammers that hit for 40.', do: 'The Railgun pierces armor.', foe: true },
       hive:    { name: 'Hives', what: 'Carriers that hold back and launch Mites.', do: 'EMP them or let the Railgun reach.', foe: true },
       mite:    { name: 'Mites', what: '', do: '', foe: true },

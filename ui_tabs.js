@@ -433,7 +433,7 @@
       var tb = ev.target.closest ? ev.target.closest('[data-tgt]') : null; if (!tb) return;
       var u = U(), meta = u && u.meta; if (!meta) return;
       var m = tb.getAttribute('data-tgt');
-      if (Sim.setPref(meta, k, m)) { if (u.toast) u.toast(title(k) + ' targets: ' + m + ' first'); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
+      if (Sim.setPref(meta, k, m)) { if (u.toast) u.toast(title(k) + ' target: ' + (TGT[m] ? TGT[m][0] : m)); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
       t._tg = null; refresh();
     });
     // tap the picture or the name: this defense becomes the current one (the camera goes to it) and its details open
@@ -547,7 +547,7 @@
       order = key; listBox.innerHTML = '';
       for (var i = 0; i < list.length; i++) { var t0 = tiles[list[i]] || makeTile(list[i]); t0._k = null; listBox.appendChild(t0.sec);
         if (had && had.indexOf(list[i]) < 0 && t0.sec.animate) t0.sec.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' }); }   // unlocked while the panel is open: it comes in, not pops in
-      if (tz) { lockTile = lockTile || makeLock(); lockTile.tz = tz; lockTile.sec.setAttribute('aria-label', 'Opens at level ' + (tz.wave || 1)); listBox.appendChild(lockTile.sec); }
+      if (tz) { lockTile = lockTile || makeLock(); lockTile.tz = tz; lockTile.sec.setAttribute('aria-label', 'Opens at wave ' + (tz.wave || 1)); listBox.appendChild(lockTile.sec); }
       else lockTile = null;
       listBox.appendChild(padEl);
       sizeSections();
@@ -782,13 +782,14 @@
     } else if (it.kind === 'lock') {
       var tz = it.tz;
       var goal = tz.sp && tz.wave <= (CMD.best(s && s.meta, s) || 0) ? commas(tz.sp) + ' SP' : '';
-      h += headHtml('LEVEL ' + (tz.wave || 1), esc(goal));
+      h += headHtml('WAVE ' + (tz.wave || 1), esc(goal));
       h += '<div class="tx" data-wrap="1">' + esc(CMD.info(tz.k).name || '') + '</div>';
     } else if (it.kind === 'cmd') {
       var n = CMD.next(meta, s);
-      if (!n) { h += headHtml('LEVEL ' + CMD.commander(meta, s), 'MAX'); }
+      var g = CMD.goal(meta, s);
+      if (!n) { h += headHtml('WAVE ' + (g ? g.wave : CMD.commander(meta, s)), g ? '+' + g.sp + ' SP' : ''); if (g) h += '<div class="tx" data-wrap="1">Clear it to earn the award.</div>'; }
       else {
-        h += headHtml('LEVEL ' + Math.max(1, n.wave), n.sp && n.have >= n.wave ? commas(n.sp) + ' SP' : '');
+        h += headHtml('WAVE ' + Math.max(1, n.wave), n.sp && n.have >= n.wave ? commas(n.sp) + ' SP' : '');
         h += '<div class="tx" data-wrap="1">' + n.adds.concat(n.foes).map(function (k2) { return esc(CMD.info(k2).name); }).join(' · ') + '</div>';
       }
     } else h += researchBubble(it, meta);
@@ -802,7 +803,7 @@
     var tb = ev.target.closest ? ev.target.closest('[data-tgt]') : null;
     if (tb && bub.on.kind === 'gun') {
       var wp = bub.on.k, m = tb.getAttribute('data-tgt');
-      if (Sim.setPref(meta, wp, m)) { if (u.toast) u.toast(title(wp) + ' targets: ' + m + ' first'); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
+      if (Sim.setPref(meta, wp, m)) { if (u.toast) u.toast(title(wp) + ' target: ' + (TGT[m] ? TGT[m][0] : m)); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
       renderBubble(); return;
     }
     // BUY in a research node's details (SP is permanent, so the player reads what it does before paying)
@@ -873,7 +874,7 @@
   function permPair(k, lv) {
     var a = permVal(k, lv), b = permVal(k, lv + 1);
     if (k === 'supply') return ['START SCRAP', a === null ? '0' : '+' + a, '+' + b];
-    if (k === 'deploy') return ['BREAK', (a === null ? 6 : a) + ' s', b + ' s'];
+    if (k === 'deploy') return ['WAVE BREAK', (a === null ? 6 : a) + ' s', b + ' s'];
     if (k === 'overdrive') return ['TOP SPEED', a === null ? '2×' : a + '×', b + '×'];
     if (k === 'briefing') { var c = (D.perks && D.perks.choices) || 3; return ['PERK CHOICES', String(c + (a || 0)), String(c + b)]; }
     return ['LEVEL', String(lv), String(lv + 1)];
@@ -892,7 +893,7 @@
         (opts.length > 1 && !tm ? ' off' : '') + '"><em data-wrap="1">' + esc(o.name) + '</em></button>'; }).join('') + '</div>';
       h += '<div class="tx" data-wrap="1">' + esc(opts[pick].desc) + '</div>';
       if (buyable) h += rsBuyHtml(it, meta);
-      else if (!own && it.t > br.tiers) h += '<div class="when">' + svg16('lock') + 'TIER ' + it.t + ' FIRST</div>';
+      else if (!own && it.t > br.tiers) h += '<div class="when">' + svg16('lock') + 'NEEDS TIER ' + it.t + '</div>';
       else if (!tm && !own) h += whenHtml();
     } else if (it.kind === 'mast') {
       var md = Math.round(D.tree.masteryDmg * 100), ml = meta.tree[it.wp].mastery;
@@ -925,7 +926,7 @@
     v.secs.addEventListener('click', function (ev) {
       var b = ev.target.closest ? ev.target.closest('[data-rs-sec]') : null; if (!b) return;
       var id = b.getAttribute('data-rs-sec');
-      if (id === 'lock') { var lv = +b.getAttribute('data-lv'); toggleBubble({ kind: 'cmd' }, cmdLine); if (U() && U().toast && treeMode()) U().toast('Depot and Awards open at level ' + lv); return; }
+      if (id === 'lock') { var lv = +b.getAttribute('data-lv'); toggleBubble({ kind: 'cmd' }, cmdLine); if (U() && U().toast && treeMode()) U().toast('Depot and Awards open at wave ' + lv); return; }
       v.sec = id; closeBubble(); renderView(v);
     });
     v.box.addEventListener('click', function (ev) {
@@ -948,7 +949,7 @@
     if (v.when) setCls(v.when, 'hidden', !open || tm);
     if (!open) {
       var lv = CMD ? CMD.wave(CMD.unlockLv('tree')) : 11;
-      if (v.lockKey !== String(lv)) { v.lockKey = String(lv); v.lock.innerHTML = '<button type="button" class="gb lock" data-rs-lock="' + lv + '" aria-label="Research opens at level ' + lv + '"><span class="lk"><svg viewBox="0 0 22 22">' + G.lock + '</svg></span><span class="ct"><em></em></span></button>';
+      if (v.lockKey !== String(lv)) { v.lockKey = String(lv); v.lock.innerHTML = '<button type="button" class="gb lock" data-rs-lock="' + lv + '" aria-label="Research opens at wave ' + lv + '"><span class="lk"><svg viewBox="0 0 22 22">' + G.lock + '</svg></span><span class="ct"><em></em></span></button>';
         fitText(v.lock.querySelector('.ct em'), String(lv), BTN_W - 2 - 2 * PADX, 15, 11, 0); }
       return;
     }
@@ -961,7 +962,7 @@
         var inner = x.kind === 'branch' ? '<span class="art">' + sprite(x.id, 32) + '</span>' : x.kind === 'lock' ? '<span class="art"><svg viewBox="0 0 16 16">' + I16.lock + '</svg></span><b class="n">' + x.lv + '</b>'
           : '<span class="art"><svg viewBox="0 0 16 16">' + I16[x.id] + '</svg></span>';
         return '<button type="button" class="rs-sec' + (x.kind === 'lock' ? ' lock' : '') + '" data-rs-sec="' + x.id + '"' + (x.lv ? ' data-lv="' + x.lv + '"' : '') +
-          ' aria-label="' + (x.kind === 'lock' ? 'Opens at level ' + x.lv : x.id === 'station' ? 'Drone Station' : x.id.charAt(0).toUpperCase() + x.id.slice(1)) + '">' + inner + '</button>';
+          ' aria-label="' + (x.kind === 'lock' ? 'Opens at wave ' + x.lv : x.id === 'station' ? 'Drone Station' : x.id.charAt(0).toUpperCase() + x.id.slice(1)) + '">' + inner + '</button>';
       }).join('');
     }
     var sb = v.secs.querySelectorAll('[data-rs-sec]'); for (var i = 0; i < sb.length; i++) setCls(sb[i], 'on', sb[i].getAttribute('data-rs-sec') === v.sec);
@@ -1108,19 +1109,22 @@
   var cLv = cmdLine.querySelector('.hex b'), cFill = cmdLine.querySelector('.cbar i'), cGoal = cmdLine.querySelector('.cgoal'), cRew = cmdLine.querySelector('.crew');
   cmdLine.addEventListener('click', function () { toggleBubble({ kind: 'cmd' }, cmdLine); });
   function renderCmd(s) {
-    var u = U(), on = cmdOn() && u && u.screen === 'run' && s && s.meta && !!CMD.next(s.meta, s);   // after the last unlock the line goes
+    var u = U(), on = cmdOn() && u && u.screen === 'run' && s && s.meta && !!CMD.goal(s.meta, s);   // unlocks first, then wave awards; gone when both are done
     setCls(cmdLine, 'hidden', !on);
     if (!on) return;
-    var meta = s.meta, lv = CMD.level(meta), n = CMD.next(meta, s), cur = CMD.entry(lv), base = cur ? cur.wave : 0, f = 1, goal = 'MAX';
+    var meta = s.meta, g = CMD.goal(meta, s), n = g.next, f = 1, goal = '';
     fitText(cLv, String(CMD.commander(meta, s)), 20, 12, 9, 0);
     if (n) {
       if (n.sp && n.have >= n.wave) { goal = commas(n.sp) + ' SP'; f = Math.max(0, Math.min(1, n.haveSp / n.sp)); }
-      else { var nk = n.adds[0] || n.foes[0]; goal = (nk ? String(CMD.info(nk).name).toUpperCase() + ' \u00b7 ' : '') + 'WAVE ' + Math.max(1, n.wave); f = Math.max(0, Math.min(1, (Math.min(n.have, n.wave) - base) / Math.max(1, n.wave - base))); }
+      else { var nk = n.adds[0] || n.foes[0]; goal = (nk ? String(CMD.info(nk).name).toUpperCase() + ' \u00b7 ' : '') + 'WAVE ' + g.wave; f = Math.max(0, Math.min(1, (Math.min(g.have, g.wave) - g.base) / Math.max(1, g.wave - g.base))); }
       var k = n.adds[0] || n.foes[0] || '', rk = k + '|' + n.lv;
       if (cRew._k !== rk) { cRew._k = rk; if (window.SDMotion) window.SDMotion.swap(cRew); cRew.innerHTML = SPR[k] ? sprite(k, 22) : '<svg viewBox="0 0 16 16">' + (I16[k] || I16.pref) + '</svg>'; }
       cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s) + ', next unlock at ' + goal.toLowerCase() + ': ' + n.adds.map(function (x) { return CMD.info(x).name; }).join(', '));
-    } else { cRew._k = ''; setHtml(cRew, ''); cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s)); }
-    setCls(cRew, 'hidden', !n);
+    } else {
+      goal = '+' + g.sp + ' SP \u00b7 WAVE ' + g.wave; f = Math.max(0, Math.min(1, (g.have - g.base) / Math.max(1, g.wave - g.base)));
+      if (cRew._k !== 'award') { cRew._k = 'award'; cRew.innerHTML = '<svg viewBox="0 0 20 20">' + I16.awards + '</svg>'; }
+      cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s) + ', clear wave ' + g.wave + ' for ' + g.sp + ' SP');
+    }
     fitText(cGoal, goal, 190, 11, 9, 0.1);
     var fs = f.toFixed(3); if (cFill._f !== fs) { cFill._f = fs; cFill.style.transform = 'scaleX(' + fs + ')'; }
   }
@@ -1135,7 +1139,7 @@
       setCls(tabRes, 'locked', !open);
       setText(tabRes7, open ? '' : String(CMD ? CMD.wave(CMD.unlockLv('tree')) : 11));
       if (tabResIc._lk !== open) { tabResIc._lk = open; tabResIc.innerHTML = open ? I16.res : I16.lock; }
-      tabRes.setAttribute('aria-label', open ? 'Research' : 'Research opens at level ' + (CMD ? CMD.wave(CMD.unlockLv('tree')) : 11));
+      tabRes.setAttribute('aria-label', open ? 'Research' : 'Research opens at wave ' + (CMD ? CMD.wave(CMD.unlockLv('tree')) : 11));
       if (tab === 'res' && u.screen === 'run') renderView(resView);
       if (treeView && u.screen === 'tree') renderView(treeView);
     }

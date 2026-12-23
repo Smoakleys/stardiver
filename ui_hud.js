@@ -165,7 +165,7 @@
     var P = Sim.PREFS, n = P[(P.indexOf(curPref(wp)) + 1) % P.length];
     if (!Sim.setPref(meta, wp, n)) return;
     if (u.save) u.save();
-    toast(wpName(wp, btn) + ' targets: ' + n + ' first');
+    toast(wpName(wp, btn) + ' target: ' + (PSHORT[n] || n));
     refresh();
   }
   function scan() {
@@ -216,7 +216,7 @@
       '" aria-label="Reduce flashes and shake: ' + calmLabel() + '">' + calmLabel() + '</button></span></div>' +
       (HP && HP.available() ? '<div class="stat"><span class="dim">Vibration</span><span><button data-hud="hap" class="sdh-opt' + (HP.on() ? ' on' : '') +
       '" aria-label="Vibration">' + (HP.on() ? 'ON' : 'OFF') + '</button></span></div>' : '') +
-      (statsOpen() ? '<div class="stat"><span class="dim">Battle stats and run history</span><span><button data-hud="stats" class="sdh-opt">OPEN</button></span></div>' : '');
+      (statsOpen() ? '<div class="stat"><span class="dim">Battle stats</span><span><button data-hud="stats" class="sdh-opt">OPEN</button></span></div>' : '');
   };
   var modal = $('modal');
   if (modal) modal.addEventListener('click', function (ev) {

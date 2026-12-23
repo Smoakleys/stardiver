@@ -85,7 +85,7 @@
   var btnPg = btn.querySelector('.pg'), btnT = btn.querySelector('i'), btnCh = btn.querySelector('.ch');
   var info = el('div', 'hidden'); info.id = 'sdInfo'; info.setAttribute('role', 'dialog');
   var perk = el('div', 'hidden'); perk.id = 'sdPerk'; perk.setAttribute('role', 'dialog'); perk.setAttribute('aria-label', 'Choose a perk');
-  var pill = el('button', 'hidden', 'PERK READY · CHOOSE'); pill.id = 'sdPerkPill'; pill.type = 'button';
+  var pill = el('button', 'hidden', 'PICK A PERK'); pill.id = 'sdPerkPill'; pill.type = 'button';
   [btn, info, perk, pill].forEach(function (e) { document.body.appendChild(e); });
   var canvas = $('game');
 
@@ -184,15 +184,15 @@
     var L = s.levels[wp] || 0, m = pkm(s), o = { L: L, rows: [] }, W;
     if (wp === 'mortar') { W = D.weapons.mortar;
       var sh = Sim.has(s.meta, 'mortar', 'triple') ? 3 : Sim.has(s.meta, 'mortar', 'twin') ? 2 : 1, rate = Sim.mortarRate(s) * (1 + (m && m.rate.mortar || 0));
-      o.rows.push(['Damage per shell', num(W.dmg * Sim.wpMult(s, 'mortar') * dmgMul(s, 'mortar'))], ['Volleys', dec(rate, 2) + ' /s' + (sh > 1 ? ' · ' + sh + ' shells' : '')], ['Range', dec(Sim.mortarRange(s), 0) + ' pt']);
+      o.rows.push(['Damage per shell', num(W.dmg * Sim.wpMult(s, 'mortar') * dmgMul(s, 'mortar'))], ['Volleys', dec(rate, 2) + ' /s' + (sh > 1 ? ' · ' + sh + ' shells' : '')], ['Range', dec(Sim.mortarRange(s), 0)]);
       o.range = Sim.mortarRange(s); }
     else if (wp === 'railgun') { W = D.weapons.railgun;
       var ev = Sim.railEvery(s) / (1 + (m && m.rate.railgun || 0));
-      o.rows.push(['Damage per shot', num(W.dmg * Sim.wpMult(s, 'railgun') * dmgMul(s, 'railgun'))], ['Fires every', dec(ev, 2) + ' s'], ['Range', dec(Sim.railRange(s), 0) + ' pt']);
+      o.rows.push(['Damage per shot', num(W.dmg * Sim.wpMult(s, 'railgun') * dmgMul(s, 'railgun'))], ['Fires every', dec(ev, 2) + ' s'], ['Range', dec(Sim.railRange(s), 0)]);
       o.range = Sim.railRange(s); }
     else if (wp === 'station') { W = D.weapons.station;
       o.rows.push(['Drones', String(s.drones.length)], ['Damage per shot', num(W.dmg * Sim.wpMult(s, 'station') * dmgMul(s, 'station'))],
-        ['Shots per drone', dec(W.rate * (1 + (m && m.droneRate || 0)), 2) + ' /s'], ['Patrol range', dec(W.patrol || 0, 0) + ' pt']);
+        ['Shots per drone', dec(W.rate * (1 + (m && m.droneRate || 0)), 2) + ' /s'], ['Patrol range', dec(W.patrol || 0, 0)]);
       o.range = W.patrol || 0; }
     else if (D.weapons2 && D.weapons2[wp] && W2) { W = D.weapons2[wp];
       var mult = W2.mult ? W2.mult(s, wp) : 1;
@@ -200,7 +200,7 @@
       else o.rows.push(['Damage per hit', num(W.dmg * mult * dmgMul(s, wp))]);
       if (wp === 'missile' && W2.everyOf) o.rows.push(['Salvo every', dec(W2.everyOf(wp, L), 2) + ' s']);
       else if (wp !== 'lance' && W2.rateOf) o.rows.push(['Fire rate', dec(W2.rateOf(wp, L), 2) + ' /s']);
-      o.rows.push(['Range', dec(W.range, 0) + ' pt']); o.range = W.range; }
+      o.rows.push(['Range', dec(W.range, 0)]); o.range = W.range; }
     return o;
   }
   // the same numbers one level up (exact: the sim's own formulas with the level raised by one, then put back)
@@ -218,12 +218,12 @@
     h += '<div class="hd"><b>' + esc(nm) + '</b><button class="x" data-ir="close" aria-label="Close">&times;</button></div>';
     if (alive) {
       h += '<div class="r"><span>HP</span><span>' + num(b.hp) + ' / ' + num(b.maxhp) + '</span></div><div class="hp"><i style="transform:scaleX(' + f.toFixed(3) + ')"></i></div>';
-      if (b.armor > 0) h += '<div class="r"><span>Armor</span><span>' + num(b.armor) + ' per hit</span></div>';
+      if (b.armor > 0) h += '<div class="r"><span>Armor</span><span>' + num(b.armor) + '</span></div>';
       if (D.botInfo && D.botInfo[b.type]) h += '<div class="job">' + esc(D.botInfo[b.type]) + '</div>';
       if (focusOn()) {
         var isF = s.focus === b.id;
-        h += '<div class="fo">' + (isF ? 'Focus fire: every gun in reach shoots it first' + (pkm(s) && pkm(s).paint ? ' (+' + Math.round(pkm(s).paint * 100) + '% damage)' : '') : 'Not focused') + '</div>' +
-          '<div class="bt"><button data-ir="' + (isF ? 'unfocus' : 'focus') + '">' + (isF ? 'RELEASE FOCUS' : 'FOCUS FIRE') + '</button></div>';
+        h += (isF ? '<div class="fo">Every gun shoots it first' + (pkm(s) && pkm(s).paint ? ' (+' + Math.round(pkm(s).paint * 100) + '% damage)' : '') + '</div>' : '') +
+          '<div class="bt"><button data-ir="' + (isF ? 'unfocus' : 'focus') + '">' + (isF ? 'RELEASE' : 'FOCUS FIRE') + '</button></div>';
       }
     } else h += '<div class="job">Destroyed</div>';
     var who = sel.bot.id;   // another enemy: the old card fades over the new
@@ -247,10 +247,10 @@
   /* ---------- perk card ---------- */
   var shownOffer = null, hiddenOffer = null, lastOffer = null;
   function perkHtml(s, o) {
-    var h = '<div class="hd"><div><b>WAVE ' + o.w + ' CLEARED · CHOOSE A PERK</b><br><span>For the rest of this run. The battle keeps going.' +
-      (s.pk.offers.length > 1 ? ' ' + (s.pk.offers.length - 1) + ' more waiting.' : '') + '</span></div><button class="hide" data-pk="hide">HIDE</button></div>';
+    var h = '<div class="hd"><div><b>PICK A PERK</b><br><span>Lasts this run.' +
+      (s.pk.offers.length > 1 ? ' ' + (s.pk.offers.length - 1) + ' more after this.' : '') + '</span></div><button class="hide" data-pk="hide">HIDE</button></div>';
     o.ids.forEach(function (id, i) { var p = PK.byId(id); if (!p) return; var n = PK.stacks(s, id);
-      h += '<button class="op" data-pk="' + i + '"><b>' + esc(p.name) + '<em>' + (n ? 'have ' + n + ' of ' + (p.max || 1) : (p.max > 1 ? 'stacks to ' + p.max : '')) + '</em></b><span>' + esc(p.desc) + '</span></button>'; });
+      h += '<button class="op" data-pk="' + i + '"><b>' + esc(p.name) + '<em>' + (p.max > 1 ? n + '/' + p.max : '') + '</em></b><span>' + esc(p.desc) + '</span></button>'; });
     return h;
   }
   function placeLow(e, overPerk) {
@@ -262,7 +262,7 @@
   }
   function updatePerk() {
     var s = cur(), o = perksOn() && live() ? PK.offer(s) : null;
-    if (o && o !== lastOffer) { lastOffer = o; toast('Wave ' + o.w + ' cleared: choose a perk'); }
+    if (o) lastOffer = o;
     // one thing at a time: while the player has a details bubble open, the choice waits (it comes back the moment it closes)
     var A = window.SDRail, bubOpen = !!(A && A.bubble);
     var show = !!o && !modalOpen() && !bubOpen;
@@ -279,7 +279,7 @@
     if (a === 'hide') { hiddenOffer = PK.offer(s); updatePerk(); return; }
     var p = PK.pick(s, +a);
     if (p) { if (window.SDAudio) window.SDAudio.cue('perk'); if (window.SDHaptics) window.SDHaptics.play('good'); }
-    if (p) { toast('Perk: ' + p.name + ' · ' + p.desc); shownOffer = null; var u = U(); if (u && u.save) u.save(); }
+    if (p) { toast(p.name + ' added'); shownOffer = null; var u = U(); if (u && u.save) u.save(); }
     updatePerk();
   });
   pill.addEventListener('click', function () { var A = window.SDRail; if (A && A.isOpen) A.close(); hiddenOffer = null; shownOffer = null; updatePerk(); });
@@ -416,14 +416,14 @@
     if (strikeOn()) {
       h += '<div class="sds-h">EMP</div>';
       h += row('Status', K.ready(s) ? 'ready' + (K.maxCharges(s) > 1 ? ' · ' + K.charges(s) + ' of ' + K.maxCharges(s) + ' charges' : '') : 'recharging · ' + dec(K.cdLeft(s), 1) + ' s');
-      h += row('Damage', num(K.dmgNow(s)) + ' out to ' + dec(K.reach(s), 0) + ' pt');
+      h += row('Damage', num(K.dmgNow(s)));
       h += row('Stun', dec(K.stunFor(s, {}), 1) + ' s · bosses ' + dec(K.stunFor(s, { boss: true }), 1) + ' s');
       h += row('Recharge', dec(K.cdFull(s), 1) + ' s');
     }
     if (perksOn()) {
       var pk = s.pk, ord = pk ? pk.order : [], cnt = {};
       h += '<div class="sds-h">PERKS · ' + ord.length + ' PICKED</div>';
-      if (!ord.length && !(pk && pk.offers.length)) h += '<div class="sds-row dim">None yet · first choice after wave ' + (Math.floor((s.highestCleared || 0) / (D.perks.every || 5)) + 1) * (D.perks.every || 5) + '</div>';
+      if (!ord.length && !(pk && pk.offers.length)) h += '<div class="sds-row dim">First pick after wave ' + (Math.floor((s.highestCleared || 0) / (D.perks.every || 5)) + 1) * (D.perks.every || 5) + '</div>';
       ord.forEach(function (id) { cnt[id] = (cnt[id] || 0) + 1; });
       Object.keys(cnt).forEach(function (id) { var p = PK.byId(id); if (p) h += row(esc(p.name) + (cnt[id] > 1 ? ' ×' + cnt[id] : ''), esc(p.desc)); });
       if (pk && pk.offers.length) h += '<div class="sds-row" style="color:var(--gold)">' + pk.offers.length + ' choice' + (pk.offers.length > 1 ? 's' : '') + ' waiting</div>';
