@@ -58,7 +58,7 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
 .gold { color: var(--gold); }
 .cyan { color: var(--accent); }
 .dim { color: var(--dim); }
-.hidden { display: none !important; }
+.hidden:not(.mo-out) { display: none !important; }   /* mo-out: easing away, ui_motion.js */
 .caps { text-transform: uppercase; letter-spacing: 0.18em; font-weight: 600; }
 .num { font-variant-numeric: tabular-nums; }
 
@@ -183,7 +183,7 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
 .banner.gain.perfect .small { color: var(--accent); }
 @keyframes bannerAnim { 0% { opacity: 0; transform: translateY(5px); filter: blur(2px); } 22% { opacity: 1; transform: none; filter: none; }
                         72% { opacity: 1; } 100% { opacity: 0; transform: translateY(-5px); } }
-#toasts { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: transform .2s; }
+#toasts { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: transform .36s cubic-bezier(.4,0,.2,1); }
 .toast { background: var(--glass-hi); border: 1px solid var(--hair2); color: var(--gold); border-radius: 14px; padding: 6px 12px;
          font-size: 11px; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; animation: toastAnim 2.6s var(--ease) forwards; }
 @keyframes toastAnim { 0% { opacity: 0; transform: translateY(-6px); } 12% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
@@ -192,7 +192,6 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
        white-space: nowrap; animation: tipIn 0.5s var(--ease); }
 #tip.down::after { content: ''; position: absolute; left: calc(50% + var(--ax, 0px)); bottom: -5px; width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg);
                    background: var(--glass-hi); border-right: 1px solid rgba(143,216,255,0.4); border-bottom: 1px solid rgba(143,216,255,0.4); }
-#tip.out { opacity: 0; transition: opacity 0.4s; }
 @keyframes tipIn { from { opacity: 0; margin-top: 6px; } to { opacity: 1; margin-top: 0; } }
 
 /* ---------- modal / panels ---------- */
@@ -338,7 +337,7 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
 // every script with a fresh ?v= so a phone never runs a stale cached copy after an update (GitHub Pages caches files for 10 min);
 // inserted with async=false they still run in this order
 (function () {
-  var v = Date.now().toString(36), L = ['reset.js', 'data.js', 'weapons2.js', 'strike.js', 'perks.js', 'enemies2.js', 'command.js', 'sim.js', 'camera.js', 'planet_spin.js', 'render.js', 'audio.js', 'haptics.js', 'ui_stats.js', 'longterm.js', 'intro.js', 'ui.js', 'ui_hud.js', 'ui_tabs.js', 'ui_enemies.js', 'ui_inrun.js', 'ui_long.js', 'ui_tutorial.js', 'dev.js'];
+  var v = Date.now().toString(36), L = ['reset.js', 'data.js', 'weapons2.js', 'strike.js', 'perks.js', 'enemies2.js', 'command.js', 'sim.js', 'camera.js', 'planet_spin.js', 'render.js', 'audio.js', 'haptics.js', 'ui_stats.js', 'longterm.js', 'intro.js', 'ui.js', 'ui_hud.js', 'ui_tabs.js', 'ui_enemies.js', 'ui_inrun.js', 'ui_long.js', 'ui_tutorial.js', 'dev.js', 'ui_motion.js'];
   for (var i = 0; i < L.length; i++) { var s = document.createElement('script'); s.src = L[i] + '?v=' + v; s.async = false; document.body.appendChild(s); }
 })();
 </script>

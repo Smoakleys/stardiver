@@ -231,7 +231,7 @@
   var bannerT = null;
   function banner(big, small, cls) {
     var old = ui.fx.querySelectorAll('.banner');
-    for (var i = 0; i < old.length; i++) old[i].remove();
+    for (var i = 0; i < old.length; i++) { if (window.SDMotion) window.SDMotion.leave(old[i]); else old[i].remove(); }
     var b = el('div', 'banner' + (cls ? ' ' + cls : ''));
     b.appendChild(el('div', 'big', esc(big)));
     if (small) b.appendChild(el('div', 'small', esc(small)));
@@ -338,7 +338,7 @@
     var t = tip; tip = null;
     if (tipTarget) tipTarget.classList.remove('pulse');
     tipFor = null; tipTarget = null;
-    t.classList.add('out'); setTimeout(function () { t.remove(); }, 420);
+    if (window.SDMotion) window.SDMotion.leave(t); else t.remove();
   }
   // the tutorial's coach marks and an enemy / defense intro come first: one thing at a time, so a hint is never burned unseen
   function tutBusy() { var T = window.SDTutorial, I = window.SDIntro; return !!((T && T.busy && T.busy()) || (I && I.active && I.active())); }
@@ -422,7 +422,7 @@
       setText(ui.bossTag, Math.ceil(bf * 100) + '%');
       setScale(ui.bossFill, bf);
     }
-    setCls(ui.recenter, 'hidden', !(cam() && camZoom() > 1.3));
+    setCls(ui.recenter, 'hidden', !(cam() && camZoom() > 1.3) || !!(window.SDIntro && window.SDIntro.active && window.SDIntro.active()));   // not while an intro holds the camera: it flashed up and went with every one
     // upgrades
     var ready = 0;
     WPS.forEach(function (wp) {
@@ -496,16 +496,19 @@
   window.addEventListener('blur', stopHold);
 
   /* ---------- modal ---------- */
+  var wipeT = 0;
   function openModal(html, id) {
     modalOut = null;
+    clearTimeout(wipeT);
+    if (window.SDMotion && !ui.modal.classList.contains('hidden')) window.SDMotion.swap(ui.modalCard);   // one question after another: the old one fades over the new
     ui.modalCard.id = id || 'modalCard'; ui.modalCard.scrollTop = 0;
     ui.modalCard.innerHTML = html;
     ui.modal.classList.remove('hidden');
   }
   function closeModal() {
     ui.modal.classList.add('hidden');
-    ui.modalCard.innerHTML = '';
-    ui.modalCard.id = 'modalCard';
+    modalActions = {};
+    clearTimeout(wipeT); wipeT = setTimeout(function () { ui.modalCard.innerHTML = ''; ui.modalCard.id = 'modalCard'; }, 260);   // emptied once it has faded (ui_motion.js)
     dialogPause = false;
   }
   var modalActions = {}, modalOut = null;   // modalOut: what a tap outside the card does (null: the card needs an answer)

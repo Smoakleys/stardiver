@@ -114,7 +114,7 @@ function startDef(s, meta, q) {
   }
   var k = q.tag || DEFS[q.wp];
   cur = { key: q.key, def: q.wp, bot: null, type: 'def', t: 0, tag: { name: k.name, role: k.role, text: k.name + ' \u00b7 ' + k.role }, prev: prev, sx: sx, sy: sy,
-    ended: false, endT: 0, took: g ? g.took : 0, returned: false, rel: Infinity, wait: 0, x: p.x, y: p.y, size: 16, elite: false, zoom: z, slow: calm() ? SLOW_CALM : SLOW };
+    ended: false, endT: 0, took: g ? g.took : 0, returned: false, rel: Infinity, wait: 0, tapA0: 0, x: p.x, y: p.y, size: 16, elite: false, zoom: z, slow: calm() ? SLOW_CALM : SLOW };
   played++; noteStart();
   var A = root.SDAudio; if (A && typeof A.cue === 'function') { try { A.cue('intro', p.x, p.y); } catch (e) { /* sound never breaks this */ } }
   return true;
@@ -134,7 +134,7 @@ function start(s, meta, q) {
     C.pinTo(b.x, b.y, sx, sy, bz, PUNCH, 'intro', 'out');
     var np = C.get().pin; if (np) { sx = np.sx; sy = np.sy; }   // the resolved screen point, so per-frame re-pins keep the same key
   }
-  cur = { key: q.key, bot: b, type: b.type, t: 0, tag: label(b, q.key), prev: prev, sx: sx, sy: sy, ended: false, endT: 0, took: g ? g.took : 0, returned: false, rel: Infinity, wait: 0,
+  cur = { key: q.key, bot: b, type: b.type, t: 0, tag: label(b, q.key), prev: prev, sx: sx, sy: sy, ended: false, endT: 0, took: g ? g.took : 0, returned: false, rel: Infinity, wait: 0, tapA0: 0,
     x: b.x, y: b.y, size: b.size || 6, elite: q.key === 'elite', zoom: bz, slow: calm() ? SLOW_CALM : SLOW };
   b.spot = true;   // shown: it takes no damage until the player taps on (sim.js damage)
   played++; noteStart();
@@ -194,7 +194,7 @@ function blocked() {
 // the tutorial asks this: true once the intro has waited long enough and the card must step aside
 function shopping() {
   var d = root.document, sh = d && d.getElementById('sheet');
-  return !!(sh && !sh.classList.contains('hidden') && !sh.classList.contains('shOut') && nowS() - lastDown < SHOP_CALM);
+  return !!(sh && !sh.classList.contains('hidden') && nowS() - lastDown < SHOP_CALM);
 }
 function yielding() { return queue.length > 0 && heldT >= TUT_WAIT; }
 function unspot() { if (cur && cur.bot) cur.bot.spot = false; }
@@ -275,10 +275,10 @@ function smooth(e0, e1, v) { var t = (v - e0) / (e1 - e0); t = t < 0 ? 0 : t > 1
 function view() {
   if (!cur) return null;
   var t = cur.t, rel = cur.rel, end = isFinite(rel) ? rel + OUT : HOLD + 10, bars, tagA, tagS, tapA;
-  if (cur.ended) { var k = 1 - Math.min(1, cur.endT / END_FAST); bars = smooth(0, BAR_IN, t) * k; tagA = 0; tagS = 1; tapA = 0; }
+  if (cur.ended) { var k = 1 - Math.min(1, cur.endT / END_FAST); bars = smooth(0, BAR_IN, t) * k; tagA = smooth(TAG_AT, TAG_AT + 0.1, t) * (isFinite(rel) ? 1 - smooth(rel, rel + 0.3, t) : 1) * k; tagS = 1; tapA = cur.tapA0 * k; }
   else { bars = Math.min(smooth(0, BAR_IN, t), 1 - smooth(end - BAR_OUT, end, t)); tagA = smooth(TAG_AT, TAG_AT + 0.1, t) * (isFinite(rel) ? 1 - smooth(rel, rel + 0.3, t) : 1);
     tagS = 1 + 0.4 * (1 - smooth(TAG_AT, TAG_AT + 0.16, t));   // the tag slams in: 1.4x down to 1x in 0.16 s
-    tapA = isFinite(rel) ? 0 : smooth(TAP_MIN + 0.1, TAP_MIN + 0.45, t); }
+    tapA = isFinite(rel) ? cur.tapA0 * (1 - smooth(rel, rel + 0.2, t)) : (cur.tapA0 = smooth(TAP_MIN + 0.1, TAP_MIN + 0.45, t)); }
   return { key: cur.key, type: cur.type, def: cur.def || null, elite: cur.elite, x: cur.x, y: cur.y, size: cur.size, t: t, T: end, bars: bars,
     tapA: tapA, wait: cur.wait, held: !isFinite(rel),
     charge: smooth(0, 0.95, t), burst: t >= 0.95 && t < 1.6 ? 1 - (t - 0.95) / 0.65 : 0, fx: cur.ended ? 0 : 1, bot: cur.bot || null,
@@ -315,9 +315,14 @@ function hudSync() {
 }
 if (root.document && root.addEventListener) {
   var st = root.document.createElement('style');
-  st.textContent = '#top,#dock,#sheet,#stack,#fx,#tip,#gbBub,#sdInfo,#sdTut,#sdRing,#sdArrow,#sdStrike,#sdPerk,#sdPerkPill{transition:opacity .28s cubic-bezier(.4,0,.2,1)}' +
-    'body.sdIntroOn #top,body.sdIntroOn #dock,body.sdIntroOn #sheet,body.sdIntroOn #stack,body.sdIntroOn #fx,body.sdIntroOn #sdTut,body.sdIntroOn #sdRing,' +
-    'body.sdIntroOn #sdArrow,body.sdIntroOn #sdStrike,body.sdIntroOn #sdPerk,body.sdIntroOn #sdPerkPill,body.sdIntroOn #tip,body.sdIntroOn #gbBub,body.sdIntroOn #sdInfo{opacity:0 !important;pointer-events:none !important}';
+  st.textContent = '#top,#dock,#sheet,#stack,#fx,#sdTut,#sdPerk,#sdPerkPill{transition:opacity .28s cubic-bezier(.4,0,.2,1)}' +
+    // (the hint, the details bubble and the gun card are closed as an intro starts, and leave by themselves: ui_motion.js)
+    // these two have transitions of their own, which used to win and blink them off. The tutorial's light and arrow fade themselves
+    // (ui_tutorial.js, frame by frame): a transition on top held them lit until the frame they were taken away
+    'body #sheet{transition:opacity .28s cubic-bezier(.4,0,.2,1),transform .22s var(--ease)}body #sheet.drag{transition:none}' +
+    'body #sdStrike{transition:opacity .28s cubic-bezier(.4,0,.2,1),color .2s,border-color .2s,box-shadow .2s}' +
+    'body.sdIntroOn #top,body.sdIntroOn #dock,body.sdIntroOn #sheet,body.sdIntroOn #stack,body.sdIntroOn #fx,body.sdIntroOn #sdTut,' +
+    'body.sdIntroOn #sdStrike,body.sdIntroOn #sdPerk,body.sdIntroOn #sdPerkPill{opacity:0 !important;pointer-events:none !important}';
   (root.document.head || root.document.documentElement).appendChild(st);
   // every tap during an intro is the intro's (never a focus-fire tap, a pan or a button under the faded HUD)
   var eat = function (ev) { if (active() || root.performance && root.performance.now() < tapEat) { ev.stopPropagation(); if (ev.cancelable) ev.preventDefault(); return true; } return false; };

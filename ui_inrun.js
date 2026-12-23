@@ -62,7 +62,7 @@
     '#sdInfo .fo{margin-top:6px;color:#ffc98a;font-size:11.5px}',
     '#sdInfo .bt{display:flex;gap:6px;margin-top:7px}#sdInfo .bt button{flex:1;min-height:44px;font-size:12px;letter-spacing:.1em;border-radius:10px}',
     '#sdPerk{position:absolute;z-index:12;left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px);max-width:440px;margin:0 auto;padding:9px 10px 10px;border-radius:14px;',
-    'background:rgba(6,10,22,.9);border:1px solid rgba(232,193,112,.45);box-shadow:0 12px 36px rgba(0,0,0,.5);animation:fadeDown .3s var(--ease)}',
+    'background:rgba(6,10,22,.9);border:1px solid rgba(232,193,112,.45);box-shadow:0 12px 36px rgba(0,0,0,.5)}',
     '#sdPerk .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 6px 4px}#sdPerk .hd b{font-size:11px;font-weight:600;letter-spacing:.2em;color:var(--gold)}',
     '#sdPerk .hd span{font-size:11px;color:var(--dim)}#sdPerk .hide{min-height:30px;height:30px;padding:0 10px;font-size:11px;letter-spacing:.12em;border-radius:8px;border-color:var(--hair);background:transparent;color:var(--dim);position:relative}#sdPerk .hide::after{content:"";position:absolute;inset:-9px -10px -5px}',
     '#sdPerk .op{display:block;width:100%;text-align:left;min-height:48px;padding:7px 10px;margin-top:6px;border-radius:10px;border-color:var(--hair2);background:rgba(255,255,255,.035)}',
@@ -225,6 +225,9 @@
           '<div class="bt"><button data-ir="' + (isF ? 'unfocus' : 'focus') + '">' + (isF ? 'RELEASE FOCUS' : 'FOCUS FIRE') + '</button></div>';
       }
     } else h += '<div class="job">Destroyed</div>';
+    var who = sel.bot.id;   // another enemy: the old card fades over the new
+    if (window.SDMotion && info._who !== undefined && info._who !== who) window.SDMotion.swap(info);
+    info._who = who;
     setHtml(info, h);
     var top = $('top'); info.style.top = Math.round((top ? top.getBoundingClientRect().bottom : 40) + 8) + 'px';
     setCls(info, 'hidden', false);
@@ -264,7 +267,7 @@
     var show = !!o && !modalOpen() && !bubOpen;
     if (!show) { setCls(perk, 'hidden', true); setCls(pill, 'hidden', true); shownOffer = null; return; }
     var folded = hiddenOffer === o || !!(A && A.isOpen);   // over an open panel the choice is just its pill: card, panel and EMP don't fit a phone together
-    if (!folded && shownOffer !== o) { setHtml(perk, perkHtml(s, o)); shownOffer = o; }
+    if (!folded && shownOffer !== o) { if (window.SDMotion) window.SDMotion.swap(perk); setHtml(perk, perkHtml(s, o)); shownOffer = o; }
     setCls(perk, 'hidden', folded); setCls(pill, 'hidden', !folded);
     placeLow(folded ? pill : perk);
   }
