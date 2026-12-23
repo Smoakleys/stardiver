@@ -379,7 +379,7 @@
       if (isW) {
         var L0 = s.levels[wp], de = D.power.doubleEvery, a = hitAt(s, wp, L0), b = hitAt(s, wp, L0 + 1);
         if (a !== null && b !== null) h += '<div class="sds-sub"><span>Hit ' + dmgv(a) + ' → ' + dmgv(b) + ' next level' + ((L0 + 1) % de === 0 ? ' <b class="gold">×2</b>' : '') +
-          '</span><span class="dim">×2 at ' + (Math.floor(L0 / de) + 1) * de + '</span></div>';
+          '</span><span class="dim">damage ×2 at ' + (Math.floor(L0 / de) + 1) * de + '</span></div>';
         if (Sim.PREFS && Sim.pref) h += '<div class="sds-sub"><span class="dim">Target</span>' + prefCtl(meta, s, wp) + '</div>';
       }
       h += '</div>';

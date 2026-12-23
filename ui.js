@@ -553,11 +553,14 @@
     s.ended = true;
     stopHold();
     var full = Sim.prestigeValue(s, false);
-    var gain = Sim.doPrestige(s, true);
+    var spWas = meta.sp || 0;
+    var gain = Sim.doPrestige(s, true), extra = Math.max(0, Math.round((meta.sp || 0) - spWas - gain));   // award SP is paid with the run
     updateHUD();   // the HUD stops updating off the run screen: show the last zone falling first
     screen = 'overrun';
     var body = (note ? '<p>' + esc(note) + '</p>' : '') + '<p>Planet overrun at wave ' + s.wave + '.</p>' +
-      '<div class="bigsp">+' + commas(gain) + ' SP <span class="dim">' + Math.round(D.prestige.overrunShare * 100) + '%</span></div>';
+      '<div class="bigsp">+' + commas(gain + extra) + ' SP' + (full > gain ? ' <span class="dim">' + Math.round(D.prestige.overrunShare * 100) + '%</span>' : '') + '</div>';
+    // one number: the headline is everything paid now (it read +4 beside "SP earned +5" when an award paid 1 with the run)
+    if (extra > 0) body += '<p class="dim">' + commas(gain) + ' from the run, ' + commas(extra) + ' from awards.</p>';
     if (full > gain) body += '<p class="dim">Prestiging before the fall would have paid ' + commas(full) + ' SP.</p>';
     if (gain <= 0) body += '<p class="dim">Skill points start after clearing wave ' + Sim.nextPayWave(s) + (s.warp > 1 ? ' on a run that warps to wave ' + s.warp : '') + '.</p>';
     // the first losses say what carries over (blind review 2026-12-23: run 2 began with every gun back at level 0 and no word why)
@@ -754,7 +757,7 @@
     SND_LV.forEach(function (v, i) { modalActions['sndV' + i] = function () { if (A) { if (A.isMuted()) A.setMuted(false); A.setVolume(v); A.preview(); } updateSnd(); }; });
     var row = function (k, v) { return '<div class="stat"><span class="dim">' + k + '</span><span>' + v + '</span></div>'; };
     openModal('<h2>Stardiver</h2>' +
-      '<ul class="dim tips"><li>Guns fire on their own.</li><li>Tap a gun to buy, hold to keep buying.</li><li>Every 25 upgrades doubles a gun.</li><li>Pinch to zoom, drag to pan.</li><li>Leave mid-wave: it plays out, then waits.</li></ul>' +
+      '<ul class="dim tips"><li>Guns fire on their own.</li><li>Tap the gold button to upgrade, hold to keep buying.</li><li>Level 10, 20, 30: another gun.</li><li>Every 25 levels: double damage.</li><li>Pinch to zoom, drag to pan.</li><li>Leave mid-wave: it plays out, then waits.</li></ul>' +
       row('Skill points', window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp)) + row('Lifetime SP', commas(meta.lifetimeSp)) +
       row('Commander level', Sim.CMD.commander(meta, s && !s.ended ? s : null)) + row('Runs', meta.runs) + sndRow() + (window.SDHud ? window.SDHud.settingsRows() : '') +
       (window.SDTutorial ? window.SDTutorial.settingsRow() : '') + (window.SDDev ? window.SDDev.settingsRow() : '') +
