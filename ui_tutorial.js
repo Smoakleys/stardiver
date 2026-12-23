@@ -79,13 +79,13 @@
   }
   // what Vega says for each unlock (the Command data keeps the plain descriptions for the panels)
   var SAY = {
-    station: 'Droppers dig in. Drones dig them out. Tap Build.',
-    railgun: 'Armor? What armor? Tap Build.',
-    flak: 'This one shreds swarms. Tap Build.',
-    tesla: 'Zap, zap, zap. Tap Build.',
-    missile: 'They can run. Missiles chase. Tap Build.',
-    lance: 'The big one. It melts armor. Tap Build.',
-    defense: 'Let\'s toughen up that shield. Tap Defense.',
+    station: 'Droppers dig in. Drones dig them out.',
+    railgun: 'Armor? What armor?',
+    flak: 'This one shreds swarms.',
+    tesla: 'Zap, zap, zap.',
+    missile: 'They can run. Missiles chase.',
+    lance: 'The big one. It melts armor.',
+    defense: 'Let\'s toughen up that shield.',
     strike: 'EMP\'s ready! Fries anything close. Tap it!',
     pref: 'You pick who the guns shoot first. Tap Upgrades.',
     focus: 'Got a big one? Tap it. Every gun piles on.',
@@ -243,7 +243,9 @@
   function typeSync(now, still) {
     var tx = card.querySelector('.tx'); if (!tx) { setCls(card, 'typing', false); setCls(card, 'talk', false); return; }
     var full = tx.getAttribute('data-full') || '';
-    if (full !== TY.full) { TY.full = full; TY.at = now; TY.done = false; }
+    if (full !== TY.full) {   // a line that only changes its ending (Tap Upgrades -> Tap Build) types just the new part
+      var same = 0; while (same < full.length && full[same] === TY.full[same]) same++;
+      TY.full = full; TY.at = now - (same > 8 ? same * 1000 / CPS : 0); TY.done = false; }
     var n = still || TY.done ? full.length : Math.max(0, Math.floor((now - TY.at) * CPS / 1000));
     if (n >= full.length) { n = full.length; TY.done = true; }
     if (tx._n !== n) { tx._n = n; var a = tx.firstChild, b = tx.lastChild; if (a && b && a !== b) { a.textContent = full.slice(0, n); b.textContent = full.slice(n); } }
@@ -354,7 +356,12 @@
   /* ---------- the current card ---------- */
   // cur = { kind: 'main', i } | { kind: 'coach', key, lv, adds, foes, j } ; null = nothing on screen
   var cur = null, curMeta = null, lastS = null, stepT = 0, shownT = 0, kills = 0, prefAt = null, armedSeen = false, autoT = 0, gunsOpenT = 0;
-  function line(k) { var c = COACH[k]; return (c && c.line) || SAY[k] || CMD.info(k).do || ''; }
+  function line(k) {
+    var c = COACH[k], l = (c && c.line) || SAY[k] || CMD.info(k).do || '';
+    if (!c || (c.act !== 'build' && c.act !== 'defense')) return l;
+    // the ask names what the arrow points at: the Upgrades button first, then the button in the open panel
+    return l + (window.SDRail && window.SDRail.tab === 'up' ? (c.act === 'build' ? ' Tap Build.' : ' Tap Defense.') : ' Tap Upgrades.');
+  }
   function where(k) { var c = COACH[k]; return (c && c.where) || 'run'; }
 
   // does a tap (on the card or the battlefield) move this card on?
@@ -643,9 +650,9 @@
     if (s !== lastS) { lastS = s; kills = 0; if (cur && cur.kind === 'main') stepT = 0; }
     for (var ki = 0; ki < evs.length; ki++) if (evs[ki].k === 'kill') kills++;
     if (s) { if (s.wave !== waveN) { waveN = s.wave; waveT = 0; } waveT += dt; }
-    // Command Core level-ups: a toast for every level (its card may wait for its screen)
+    // Command Core level-ups: a toast only for what waits on the Research screen; Vega's card names the rest
     for (var i = 0; i < evs.length; i++) if (evs[i].k === 'cmdup') {
-      var e = evs[i], names = (e.adds || []).map(function (k) { return CMD.info(k).name; });
+      var e = evs[i], names = (e.adds || []).filter(function (k) { return where(k) === 'tree'; }).map(function (k) { return CMD.info(k).name; });
       if (u.toast && names.length) u.toast(names.join(' + ') + ' unlocked');
     }
     // the break before wave 1 waits for BEGIN while the tutorial is on its first steps
