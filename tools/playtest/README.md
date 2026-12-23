@@ -11,6 +11,9 @@ node tools/playtest/playtest.js --waves 4       # quick pass: the opening tutori
 node tools/playtest/playtest.js --url https://smoakleys.github.io/stardiver/   # the live link
 ```
 
+After any change to a popup, card, panel, tutorial step or the HUD, also run the motion check (10 seconds, frame by frame,
+finds anything that jumps, pops in or vanishes): `node tools/motion/motion.js`.
+
 Then read `playtest-report/report.md`. Every finding has a plain-language title, what happened, which players hit it,
 the wave, and a screenshot from the moment it was caught. `playtest-report/<player>-timeline.txt` lists every prompt,
 tap and cinematic in order, for working out the why. The command exits with code 1 if anything major was found

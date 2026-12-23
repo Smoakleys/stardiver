@@ -13,7 +13,7 @@
 <style>
 :root {
   --bg: #04070f;
-  --glass: rgba(6, 10, 22, 0.62);
+  --glass: rgba(6, 10, 22, 0.8);   /* no backdrop blur on anything that stays up in battle: iOS re-blurs it every frame */
   --glass-hi: rgba(10, 16, 32, 0.86);
   --hair: rgba(255, 255, 255, 0.09);
   --hair2: rgba(255, 255, 255, 0.16);
@@ -58,7 +58,7 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
 .gold { color: var(--gold); }
 .cyan { color: var(--accent); }
 .dim { color: var(--dim); }
-.hidden { display: none !important; }
+.hidden:not(.mo-out) { display: none !important; }   /* mo-out: easing away, ui_motion.js */
 .caps { text-transform: uppercase; letter-spacing: 0.18em; font-weight: 600; }
 .num { font-variant-numeric: tabular-nums; }
 
@@ -103,7 +103,7 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
 /* under-strip stack: boss bar + recenter chip */
 #stack { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 #boss { pointer-events: auto; cursor: pointer; width: min(300px, 74vw); padding: 5px 10px 6px; border-radius: 9px;
-        background: var(--glass); border: 1px solid rgba(240,163,60,0.28); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+        background: var(--glass); border: 1px solid rgba(240,163,60,0.28);
         animation: fadeDown 0.5s var(--ease); }
 #boss.super { border-color: rgba(226,52,79,0.38); }
 #bossHead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
@@ -115,7 +115,7 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
 #boss.super #bossFill { background: var(--crimson); }
 #recenter { pointer-events: auto; min-height: 28px; height: 28px; padding: 0 11px 0 9px; border-radius: 14px; font-size: 10.5px; letter-spacing: 0.16em;
             display: flex; align-items: center; gap: 6px; background: var(--glass); border-color: var(--hair2); color: var(--text);
-            -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: fadeDown 0.35s var(--ease); }
+            animation: fadeDown 0.35s var(--ease); }
 #recenter svg { width: 13px; height: 13px; }
 @keyframes fadeDown { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 
@@ -124,7 +124,6 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
   position: absolute; left: calc(var(--sal) + 8px); right: calc(var(--sar) + 8px); bottom: calc(var(--sab) + 6px);
   pointer-events: auto; touch-action: none;
   background: var(--glass); border: 1px solid var(--hair); border-radius: 16px;
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   padding: 0 6px 6px; transition: transform 0.35s var(--ease);
 }
 #handle { touch-action: none; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 18px; height: 18px; padding: 0;
@@ -167,7 +166,7 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
 #speedBtn.fast { color: var(--bg); background: var(--accent); border-color: var(--accent); }
 #prestigeBtn svg { width: 14px; height: 14px; }
 #prestigeBtn .pv { font-size: 8.5px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; line-height: 1; }
-#prestigeBtn:disabled { opacity: 0.45; }
+#prestigeBtn.off { opacity: 0.45; }
 #prestigeBtn.ready { color: var(--gold); border-color: rgba(232,193,112,0.5); box-shadow: 0 0 12px rgba(232,193,112,0.18); opacity: 1; }
 
 /* ---------- banners / toasts / hints ---------- */
@@ -184,7 +183,7 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
 .banner.gain.perfect .small { color: var(--accent); }
 @keyframes bannerAnim { 0% { opacity: 0; transform: translateY(5px); filter: blur(2px); } 22% { opacity: 1; transform: none; filter: none; }
                         72% { opacity: 1; } 100% { opacity: 0; transform: translateY(-5px); } }
-#toasts { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: transform .2s; }
+#toasts { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: transform .36s cubic-bezier(.4,0,.2,1); }
 .toast { background: var(--glass-hi); border: 1px solid var(--hair2); color: var(--gold); border-radius: 14px; padding: 6px 12px;
          font-size: 11px; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; animation: toastAnim 2.6s var(--ease) forwards; }
 @keyframes toastAnim { 0% { opacity: 0; transform: translateY(-6px); } 12% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
@@ -193,7 +192,6 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
        white-space: nowrap; animation: tipIn 0.5s var(--ease); }
 #tip.down::after { content: ''; position: absolute; left: calc(50% + var(--ax, 0px)); bottom: -5px; width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg);
                    background: var(--glass-hi); border-right: 1px solid rgba(143,216,255,0.4); border-bottom: 1px solid rgba(143,216,255,0.4); }
-#tip.out { opacity: 0; transition: opacity 0.4s; }
 @keyframes tipIn { from { opacity: 0; margin-top: 6px; } to { opacity: 1; margin-top: 0; } }
 
 /* ---------- modal / panels ---------- */
@@ -208,17 +206,20 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
         background: var(--bg); color: var(--text); font-size: 15px; font-weight: 600; }
 #turn svg { width: 44px; height: 44px; color: #ffc65a; }
 @keyframes cardIn { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+.card { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
+.card::-webkit-scrollbar { display: none; }
 .card h2 { margin: 0 0 10px; font-size: 11px; font-weight: 600; color: var(--dim); letter-spacing: 0.3em; text-transform: uppercase; }
 .card p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; color: var(--text); }
 .card p.dim { color: var(--dim); font-size: 12.5px; }
 .card .btns { display: flex; gap: 8px; margin-top: 14px; }
-.card .btns button { flex: 1; font-size: 14px; }
+.card .btns button { flex: 1; font-size: 14px; min-height: 48px; }
+#settings .btns { position: sticky; bottom: -14px; margin: 0 -16px -14px; padding: 12px 16px 14px; background: var(--bg); }
 #overrunCard h2 { color: #ff7489; }
 .bigsp { font-size: 26px; font-weight: 300; color: var(--accent); margin: 2px 0 8px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
 .bigsp .dim { font-size: 12px; }
 
 /* ---------- skill tree ---------- */
-#tree { position: absolute; inset: 0; z-index: 20; background: rgba(3,5,12,0.94); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+#tree { position: absolute; inset: 0; z-index: 20; background: rgba(3,5,12,0.94);
         display: flex; flex-direction: column; animation: fade 0.35s; }
 #treeHead { padding: calc(var(--sat) + 12px) calc(var(--sar) + 14px) 10px calc(var(--sal) + 14px); border-bottom: 1px solid var(--hair); }
 #treeHead h1 { margin: 0; font-size: 11px; font-weight: 600; color: var(--dim); letter-spacing: 0.32em; text-transform: uppercase; }
@@ -258,15 +259,16 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
 #launchBtn { width: 100%; min-height: 50px; font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase; }
 
 /* settings */
-#settings .stat { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--hair); font-variant-numeric: tabular-nums; }
+#settings .stat { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--hair); font-variant-numeric: tabular-nums; }
 #settings ul.tips { margin: 4px 0 10px; padding-left: 16px; font-size: 13px; line-height: 1.55; }
 #settings .stack { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 #settings .stack button { font-size: 14px; }
 #settings .sndCtl { display: flex; align-items: center; gap: 4px; }
-#settings .sndCtl button { min-height: 26px; height: 26px; border-radius: 8px; border-color: var(--hair); background: transparent; }
-#settings .sndOn { padding: 0 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.16em; color: var(--dim); margin-right: 4px; }
+#settings .sndCtl button { position: relative; min-height: 36px; height: 36px; border-radius: 8px; border-color: var(--hair); background: transparent; }
+#settings .sndCtl button::after { content: ''; position: absolute; inset: -6px -2px; }
+#settings .sndOn { padding: 0 8px; min-width: 48px; font-size: 10px; font-weight: 600; letter-spacing: 0.16em; color: var(--dim); margin-right: 4px; }
 #settings .sndOn.on { color: var(--accent); border-color: rgba(143,216,255,0.4); }
-#settings .lvb { width: 22px; padding: 0 0 6px; display: flex; align-items: flex-end; justify-content: center; }
+#settings .lvb { width: 34px; padding: 0 0 10px; display: flex; align-items: flex-end; justify-content: center; }
 #settings .lvb i { display: block; width: 4px; border-radius: 1px; background: rgba(255,255,255,0.18); }
 #settings .lvb.on i { background: var(--accent); }
 </style>
@@ -310,7 +312,7 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
       <button class="tab" id="tabUp" role="tab" aria-label="Upgrades"></button>
       <div id="tabMid">
         <button class="side" id="speedBtn" aria-label="Game speed">1&times;</button>
-        <button class="side" id="prestigeBtn" aria-label="Prestige" disabled><svg class="ic" viewBox="0 0 16 16"><path d="M4 8.5l4-4 4 4M4 12.5l4-4 4 4"/></svg><span class="pv">W11</span></button>
+        <button class="side" id="prestigeBtn" aria-label="Prestige"><svg class="ic" viewBox="0 0 16 16"><path d="M4 8.5l4-4 4 4M4 12.5l4-4 4 4"/></svg><span class="pv">W11</span></button>
       </div>
       <button class="tab" id="tabRes" role="tab" aria-label="Research"></button>
     </div>
@@ -341,7 +343,7 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
 // every script with a fresh ?v= so a phone never runs a stale cached copy after an update (GitHub Pages caches files for 10 min);
 // inserted with async=false they still run in this order
 (function () {
-  var v = Date.now().toString(36), L = ['reset.js', 'data.js', 'weapons2.js', 'strike.js', 'perks.js', 'enemies2.js', 'command.js', 'sim.js', 'camera.js', 'planet_spin.js', 'render.js', 'audio.js', 'haptics.js', 'ui_stats.js', 'longterm.js', 'intro.js', 'ui.js', 'ui_hud.js', 'ui_tabs.js', 'ui_enemies.js', 'ui_inrun.js', 'ui_long.js', 'ui_tutorial.js', 'dev.js'];
+  var v = Date.now().toString(36), L = ['reset.js', 'data.js', 'weapons2.js', 'strike.js', 'perks.js', 'enemies2.js', 'command.js', 'sim.js', 'camera.js', 'planet_spin.js', 'render.js', 'audio.js', 'haptics.js', 'ui_stats.js', 'longterm.js', 'intro.js', 'ui.js', 'ui_hud.js', 'ui_tabs.js', 'ui_enemies.js', 'ui_inrun.js', 'ui_long.js', 'ui_tutorial.js', 'dev.js', 'ui_motion.js'];
   for (var i = 0; i < L.length; i++) { var s = document.createElement('script'); s.src = L[i] + '?v=' + v; s.async = false; document.body.appendChild(s); }
 })();
 </script>

@@ -134,7 +134,7 @@
     '#sdTut .tb .sk{min-height:36px;padding:0 4px;border:0;background:transparent;color:#a39a8a;font-size:11px;letter-spacing:.06em;text-decoration:underline;text-underline-offset:3px}',
     '#sdTut .tb .sp{flex:1}',
     // the spotlight: the cutout's edge is the gold line; the veil is its box-shadow (set per frame, it relaxes after a few seconds)
-    '#sdRing{position:absolute;z-index:27;left:0;top:0;pointer-events:none;box-sizing:border-box;border:1.25px solid ' + GOLD + ';border-radius:50%;will-change:transform,opacity}',
+    '#sdRing{position:absolute;z-index:27;left:0;top:0;pointer-events:none;box-sizing:border-box;border:1.25px solid ' + GOLD + ';border-radius:50%;will-change:transform,opacity;transition:border-color .2s}',
     '#sdRing.incard{z-index:30}#sdRing.ghost{border-color:transparent}#sdRing.ghost::before{display:none}',
     // a soft breathing glow hugging the line (opacity only: it never repaints while the light moves)
     '#sdRing::before{content:"";position:absolute;inset:-1.5px;border-radius:inherit;box-shadow:0 0 6px 1px rgba(255,198,90,.7),inset 0 0 4px rgba(255,198,90,.35);animation:sdBreath 1.8s ease-in-out infinite}',
@@ -169,8 +169,10 @@
   var G = null;                                   // spotlight target {x, y, w, h, r, circle, incard, arrow, veil} (screen px)
   var shownK = '', seenK = '', outAt = -1, stepAt = -1e9, nowT = 0, lastT = 0;
   var L = { x: 0, y: 0, w: 0, h: 0, r: 0, o: 0, veil: 0, arrow: false, incard: false };   // the light as drawn
+  var O = { x: 0, y: 0, w: 0, h: 0, r: 0 }, TP = null, DIM = ['x', 'y', 'w', 'h', 'r'];  // how far the light still is from its target; the target last frame
   var C = { x: 0, y: 0, on: false, side: '' };                                             // the card as drawn
-  var AR = { o: 0, x: 0, y: 0, rot: 0 };
+  var AR = { o: 0, side: '' };
+  var moveCard = false, FAR = 80;   // a card never jumps or sweeps across the screen: further than this it dips out and comes back there
   var BEAT = 260, FADE_IN = 280, FADE_OUT = 180, SWAP = 170;
   function calm() { return document.body.classList.contains('sdh-calm'); }
   function rectOf(id) { var e = $(id); if (!e || !visible(e) || !e.getBoundingClientRect) return null; var r = e.getBoundingClientRect(); return r && r.height > 0 ? r : null; }
@@ -184,6 +186,7 @@
   // where the card sits: beside its target with a notch pointing at it, never over it, the Upgrades sheet or the tab bar
   var narrow = { on: false, x: 0, k: '' };
   function cardSpot() {
+    if (narrow.k !== shownK) { narrow.k = shownK; narrow.on = false; }
     var B = bounds(), cw = card.offsetWidth || Math.min(340, B.W - 24), ch = card.offsetHeight || 96, x = (B.W - cw) / 2, y, side = '';
     var u = U(), tree = u && u.screen === 'tree';
     if (G && G.moving) {   // a moving enemy: the card parks for the step (opposite half of the screen from where the enemy was), no notch
@@ -221,11 +224,10 @@
       // stands beside it. Once slim it stays slim for this card (no flip-flop as its height changes).
       if (bestA > 0 && !narrow.on) obs.forEach(function (o) { if (o.l < 40 && o.r < B.W * 0.35 && Math.min(y + ch, o.b) - Math.max(y, o.t) > 0) { narrow.on = true; narrow.x = o.r + 6; } });
     }
-    if (narrow.k !== shownK) { narrow.k = shownK; narrow.on = false; }
-    var nw = narrow.on ? Math.max(240, B.W - narrow.x - 12) + 'px' : '';
-    if (card.style.width !== nw) card.style.width = nw;
+    var nw = narrow.on ? Math.round(Math.max(240, B.W - narrow.x - 12)) + 'px' : '', fits = card.style.width === nw;
+    if (!fits && !C.on) { card.style.width = nw; if (card.style.width === nw) return cardSpot(); }   // resized only while it is out of sight, then placed at its new height
     if (narrow.on) { x = Math.max(12, B.W - 12 - (card.offsetWidth || 260)); C.nx = Math.max(20, Math.min((card.offsetWidth || 260) - 20, (G ? G.x : 0) - x)); }
-    return { x: x, y: y, side: side };
+    return { x: x, y: y, side: side, fits: fits };
   }
   function ease(a, b, k) { return a + (b - a) * k; }
   // a critically damped spring, solved exactly (stable at any frame time): leaves at rest, arrives without overshoot.
@@ -260,31 +262,37 @@
     if (want.show) {
       if (hid) { setHtml(card, want.html); shownK = want.k; seenK = want.k; stepAt = now; outAt = -1; card.classList.remove('out'); setCls(card, 'hidden', false);
         card.classList.remove('in'); card.classList.remove('pop'); void card.offsetWidth; if (!still) { card.classList.add('in'); card.classList.add('pop'); } C.on = false; }
-      else if (want.k !== shownK) {
-        if (outAt < 0) { outAt = now; card.classList.add('out'); }
-        else if (now - outAt >= SWAP || still) { setHtml(card, want.html); shownK = want.k; seenK = want.k; stepAt = now; outAt = -1; card.classList.remove('out');
+      else if (want.k !== shownK || want.html !== card._h || moveCard) {   // new words, or a new place too far to slide to: one dip does both
+        if (outAt < 0) { outAt = now; card.classList.remove('in'); card.classList.add('out'); }
+        if (now - outAt >= SWAP || still) { setHtml(card, want.html); if (want.k !== shownK) stepAt = now; shownK = want.k; seenK = want.k; outAt = -1; moveCard = false; C.on = false; card.classList.remove('out');
           card.classList.remove('in'); void card.offsetWidth; if (!still) card.classList.add('in'); }
-      } else { if (outAt >= 0) { outAt = -1; card.classList.remove('out'); } setHtml(card, want.html); }
+      } else if (outAt >= 0) { outAt = -1; card.classList.remove('out'); }
     } else if (!hid) {
-      if (outAt < 0) { outAt = now; card.classList.add('out'); }
-      else if (now - outAt >= FADE_OUT || still) { setCls(card, 'hidden', true); card.classList.remove('out'); outAt = -1; shownK = ''; C.on = false; }
+      if (outAt < 0) { outAt = now; card.classList.remove('in'); card.classList.add('out'); }
+      else if (now - outAt >= FADE_OUT || still) { setCls(card, 'hidden', true); card.classList.remove('out'); outAt = -1; moveCard = false; shownK = ''; C.on = false; }
     }
     if (!card.classList.contains('hidden')) typeSync(now, still);
     // --- the light: waits a beat after a new card, glides from where it was, grows in from a little larger when it appears
-    var go = !!G && (now - stepAt >= BEAT || still);
+    // (a glide once begun is never held up: the beat used to start when the new card came in, which froze the light half way)
+    var go = !!G && (still || (L.o > 0.01 && L.key === G.key) || (now - stepAt >= BEAT && (shownK === want.k || !want.show)));
     if (go) {
       var t0 = G;
-      if (L.o <= 0.01) { L.x = t0.x; L.y = t0.y; L.w = t0.w * 1.25; L.h = t0.h * 1.25; L.r = t0.r * 1.25; L.veil = 0; L.vx = L.vy = L.vw = L.vh = L.vr = 0; }
+      // what springs to zero is the light's distance from its target, not its place on the screen: once there it is glued on, and
+      // it closes in on a moving target just as surely. A new target, or the same one jumping (a panel opened and its button
+      // moved, a list grew a row), only adds distance, so the light always glides on from where it was drawn last.
       var tk = t0.key || '';
-      if (L.key !== tk) { L.key = tk; L.lock = false; }
-      if (!L.lock && Math.abs(L.x - t0.x) + Math.abs(L.y - t0.y) + Math.abs(L.w - t0.w) < 1.5) L.lock = true;   // arrived: from here on it is glued on
-      if (still || L.lock) { L.x = t0.x; L.y = t0.y; L.w = t0.w; L.h = t0.h; L.r = t0.r; L.vx = L.vy = L.vw = L.vh = L.vr = 0; }
-      else { spring(L, 'x', t0.x, W_LIGHT, dt); spring(L, 'y', t0.y, W_LIGHT, dt); spring(L, 'w', t0.w, W_LIGHT, dt); spring(L, 'h', t0.h, W_LIGHT, dt); spring(L, 'r', t0.r, W_LIGHT, dt); }
+      if (L.o <= 0.01) { L.key = tk; L.veil = 0; DIM.forEach(function (d) { O[d] = O['v' + d] = 0; }); O.w = t0.w * 0.25; O.h = t0.h * 0.25; O.r = t0.r * 0.25; }
+      else {
+        var hop = TP ? Math.max(Math.abs(t0.x - TP.x - TP.sx), Math.abs(t0.y - TP.y - TP.sy), Math.abs(t0.w - TP.w), Math.abs(t0.h - TP.h)) : 1e9;
+        if (L.key !== tk || hop > 6) { L.key = tk; DIM.forEach(function (d) { O[d] = L[d] - t0[d]; O['v' + d] = 0; }); TP = null; }
+      }
+      TP = { x: t0.x, y: t0.y, w: t0.w, h: t0.h, sx: TP ? t0.x - TP.x : 0, sy: TP ? t0.y - TP.y : 0 };
+      DIM.forEach(function (d) { if (still) O[d] = O['v' + d] = 0; else spring(O, d, 0, W_LIGHT, dt); L[d] = t0[d] + O[d]; });
       L.o = still ? 1 : Math.min(1, L.o + dt * 1000 / FADE_IN); L.arrow = !!t0.arrow; L.incard = !!t0.incard;
       // the veil draws the eye, then relaxes so a long step does not keep the battle dark
       var vt = t0.veil || 0; if (now - stepAt > 3000) vt *= 0.4;
       L.veil = ease(L.veil, vt, still ? 1 : 1 - Math.exp(-dt * 4));
-    } else if (!G) L.o = still ? 0 : Math.max(0, L.o - dt * 1000 / FADE_OUT);
+    } else { TP = null; if (!G) L.o = still ? 0 : Math.max(0, L.o - dt * 1000 / FADE_OUT); }
     var lo = L.o * L.o * (3 - 2 * L.o);   // eased fade
     if (L.o > 0.01) {
       // position by transform (moves on the compositor); size and the veil only change when they really change
@@ -300,12 +308,15 @@
     // --- the card's place: straight to its spot beside the target when it appears, then it glides on a spring
     if (!card.classList.contains('hidden')) {
       var sp = cardSpot();
-      if (!C.on || still) { C.x = sp.x; C.y = sp.y; C.vx = C.vy = 0; C.on = true; } else { spring(C, 'x', sp.x, W_CARD, dt); spring(C, 'y', sp.y, W_CARD, dt); }
+      if (!C.on || still) { C.x = sp.x; C.y = sp.y; C.vx = C.vy = 0; C.on = true; }
+      else if (outAt >= 0) { /* on its way out: it fades where it is */ }
+      else if (!sp.fits || Math.hypot(sp.x - C.x, sp.y - C.y) > FAR) moveCard = true;
+      else { spring(C, 'x', sp.x, W_CARD, dt); spring(C, 'y', sp.y, W_CARD, dt); }
       // gliding must never drag the card across the middle of what the light is on (the camera easing back after Upgrades
-      // closes moved the planet under it): if it would, it goes straight to its spot instead
-      if (C.on && G && !G.incard && !G.moving && L.o > 0.01) {
+      // closes moved the planet under it): if it would, it dips out and comes back at its spot instead
+      if (C.on && outAt < 0 && Math.hypot(sp.x - C.x, sp.y - C.y) > 8 && G && !G.incard && !G.moving && L.o > 0.01) {
         var cw0 = card.offsetWidth || 340, ch0 = card.offsetHeight || 96, inC = function (px0, py0) { return px0 > C.x && px0 < C.x + cw0 && py0 > C.y && py0 < C.y + ch0; };
-        if ((inC(L.x, L.y) || inC(G.x, G.y)) && !(sp.y < G.y && sp.y + ch0 > G.y)) { C.x = sp.x; C.y = sp.y; C.vx = C.vy = 0; }
+        if ((inC(L.x, L.y) || inC(G.x, G.y)) && !(sp.y < G.y && sp.y + ch0 > G.y)) moveCard = true;
       }
       var cl = px(C.x), ct = px(C.y); if (card.style.left !== cl) card.style.left = cl; if (card.style.top !== ct) card.style.top = ct;
       var near = Math.abs(C.y - sp.y) < 3 && L.o > 0.6;
@@ -313,15 +324,18 @@
       if (C.nx !== undefined) { var nx = Math.round(C.nx) + 'px'; if (card._nx !== nx) { card._nx = nx; card.style.setProperty('--nx', nx); } }
     }
     // --- the arrow: outside the light, on the card's side, pointing in
-    var showA = L.arrow && L.o > 0.01 && (!!G || L.o > 0.01);
-    if (showA) {
-      var cy = C.on ? C.y + (card.offsetHeight || 96) / 2 : 0, side = L.incard ? 'left' : (C.on && cy > L.y ? 'bottom' : 'top');
+    // (it comes in once the light has nearly landed; changing sides, it fades off one and in on the other; it used to flip across in one frame)
+    var showA = L.arrow && L.o > 0.01, cy = C.on ? C.y + (card.offsetHeight || 96) / 2 : 0, wantSide = L.incard ? 'left' : (C.on && cy > L.y ? 'bottom' : 'top');
+    if (AR.o <= 0.01) AR.side = wantSide;
+    if (showA && AR.side === wantSide && Math.abs(O.x) + Math.abs(O.y) < 40) AR.o = still ? 1 : Math.min(1, AR.o + dt * 1000 / 180); else AR.o = still ? 0 : Math.max(0, AR.o - dt * 1000 / 120);
+    if (AR.o > 0.01 && L.o > 0.01) {
+      var side = AR.side;
       var ax = L.x, ay = L.y, rot = 180;
       if (side === 'top') { ay = L.y - L.h / 2 - 24; rot = 180; }
       else if (side === 'bottom') { ay = L.y + L.h / 2 + 24; rot = 0; }
       else { ax = L.x - L.w / 2 - 24; rot = 90; }
       arrow.style.transform = 'translate3d(' + px(ax) + ',' + px(ay) + ',0) rotate(' + rot + 'deg)';
-      arrow.style.opacity = lo.toFixed(2); setCls(arrow, 'hidden', false);
+      arrow.style.opacity = (lo * AR.o).toFixed(2); setCls(arrow, 'hidden', false);
     } else setCls(arrow, 'hidden', true);
   }
   window.requestAnimationFrame(frame);
@@ -396,6 +410,9 @@
     if (!e || !visible(e)) { noRing(); return false; }
     var r = e.getBoundingClientRect(); pad = pad || 5;
     if (!(r.width > 0)) { noRing(); return false; }
+    // scrolled out of its list: no light floating over whatever is there instead
+    var box = e.closest ? e.closest('#upList,#resPane,#treeBody') : null, bb = box && box !== e ? box.getBoundingClientRect() : null, my = r.top + r.height / 2;
+    if (bb && bb.height > 0 && (my < bb.top || my > bb.bottom)) { noRing(); return true; }
     ringAt(r.left + r.width / 2, r.top + r.height / 2, 0, true, r.width + 2 * pad, r.height + 2 * pad, radiusOf(e) + pad, card.contains(e));
     if (G) G.tid = 'e' + (e._sdTid || (e._sdTid = ++tidN));
     return true;
@@ -471,7 +488,7 @@
     else if (act === 'perk') { ringEl($('sdPerk'), 3) || ringEl($('sdPerkPill'), 3); }
     else if (act === 'stats') ringEl($('statsBtn'), 3);
     else if (k === 'tree') { if (!ringEl($('prestigeBtn'), 3)) ringEl(window.SDRail && window.SDRail.tabResEl, 3); }
-    else if (k === 'treeuse') { var tb = document.querySelector('#rsTree .gb.can'); if (!ringEl(tb, 4)) ringEl($('launchBtn'), 3); }
+    else if (k === 'treeuse') { var bb = document.querySelector('#gbBub .rsbuy.can'), tb = bb && visible(bb) ? bb : document.querySelector('#rsTree .gb.can'); if (!ringEl(tb, 4)) ringEl($('launchBtn'), 3); }
     else if (k === 'depot' || k === 'awards') ringEl(window.SDRail && window.SDRail.secEl(k, true), 4);
     else if (k === 'warp') ringEl($('warpRow'), 4);
     else noRing();
@@ -533,6 +550,7 @@
     if (window.SDIntro && window.SDIntro.active && window.SDIntro.active()) return;
     var u = U(), meta = u && u.meta; if (!meta) return;
     if (!tapOK(meta) && !(optNow() && !(cur.kind === 'coach' && FIELD_ACT[(COACH[cur.key] || {}).act]))) return;
+    if (window.SDCamera && window.SDCamera.tapSpent) window.SDCamera.tapSpent();
     if (!typed()) { finishTyping(); return; }   // the first tap shows the whole line, so nothing is put away unread
     go(meta);   // "tap to go on" moves on; an optional ask is put away (the tap still reaches the battle)
   }, true);
@@ -545,7 +563,7 @@
   function engaged() {
     if (!cur || !seenK || seenK !== curK()) return false;
     if (performance.now() - lastTapAt > ENGAGED_IDLE) return false;   // the panel or bubble just left open, no taps: they're not doing it, intros may go
-    var sh = $('sheet'); return (visible(sh) && !sh.classList.contains('shOut')) || visible($('gbBub')) || visible($('sdInfo'));
+    var sh = $('sheet'); return visible(sh) || visible($('gbBub')) || visible($('sdInfo'));
   }
   // a boss the player has never met arrives this wave (the first Warden, the Dreadnought): cards not yet on screen wait for
   // its intro, so the boss is never hidden under a card and introduced a wave late (blind review 2026-12-23). BOSS_WAIT game
@@ -668,7 +686,7 @@
     // "Nice shot!" waits for the first kill (it was said 0.3 s after START, to an empty sky), and for the Mite's intro if one is due
     if (cur.kind === 'main' && MAIN[cur.i].id === 'scrap' && shownT <= 0 && (kills < 1 || (I && I.queue && I.queue.length && enemyOnly(I) && stepT < 14))) { hideCard(); return; }
     // the upgrade step waits, card hidden, until the Mortar's next level is affordable (or bought)
-    if (cur.kind === 'main' && MAIN[cur.i].id === 'upgrade' && s && s.scrap < Sim.upgradeCost(s, 'mortar')) { hideCard(); return; }
+    if (cur.kind === 'main' && MAIN[cur.i].id === 'upgrade' && shownT <= 0 && s && s.scrap < Sim.upgradeCost(s, 'mortar')) { hideCard(); return; }
     // perk coach waits for the offer card; focus waits for an enemy; strike waits for a charge
     // a bonus choice on screen has the player's attention: any other card waits for it (never two asks at once)
     if (screen === 'run' && visible($('sdPerk')) && !(cur.kind === 'coach' && (COACH[cur.key] || {}).act === 'perk')) { hideCard(); return; }
@@ -679,7 +697,8 @@
       if (act === 'perk' && !visible($('sdPerk')) && !visible($('sdPerkPill'))) { if (window.SDPerks && !window.SDPerks.offer(s)) finishCoach(t); hideCard(); return; }
       if (act === 'focus' && !bigBot(s)) { hideCard(); return; }
       // "Tap Defense" waits until the first level is affordable (playtester: it asked with 4 scrap against a price of 40)
-      if (act === 'defense' && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { hideCard(); return; }
+      // (once up it stays up: hiding whenever the scrap was spent made it flash on and off for three waves)
+      if (act === 'defense' && shownT <= 0 && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { hideCard(); return; }
       // "You can Prestige now" waits until the button really pays (it came a wave early, pointing at Research)
       if (cur.key === 'tree' && !(Sim.prestigeValue && Sim.prestigeValue(s, false) > 0)) { hideCard(); return; }
       // the numbers and the forecast are for a quiet moment, not the middle of a fight
@@ -701,7 +720,7 @@
   // the tree screen's own coach: buying a tier or launching ends it
   document.addEventListener('click', function (ev) {
     if (!cur || cur.kind !== 'coach' || cur.key !== 'treeuse') return;
-    var b = ev.target.closest ? ev.target.closest('#rsTree .gb.can,.buyTier,#launchBtn') : null; if (!b) return;
+    var b = ev.target.closest ? ev.target.closest('#gbBub .rsbuy.can,.buyTier,#launchBtn') : null; if (!b) return;
     treeUsed = true;   // finished on the next frame (handle), after the tree's own click handler has run
   }, true);
 

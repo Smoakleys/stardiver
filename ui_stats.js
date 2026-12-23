@@ -409,7 +409,7 @@
     var st = document.createElement('style');
     st.textContent =
       '.sds-panel{position:absolute;z-index:15;left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px);max-width:460px;margin:0 auto;display:flex;flex-direction:column;' +
-      'background:rgba(6,10,22,.9);border:1px solid var(--hair2);border-radius:14px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 14px 40px rgba(0,0,0,.5);animation:fadeDown .3s var(--ease)}' +
+      'background:rgba(6,10,22,.9);border:1px solid var(--hair2);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.5);animation:fadeDown .3s var(--ease)}' +
       '.sds-head{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 0 14px;font-size:11px;font-weight:600;letter-spacing:.26em;color:var(--dim)}' +
       '.sds-x{width:44px;height:44px;min-height:44px;padding:0;border:0;background:transparent;color:var(--dim);display:flex;align-items:center;justify-content:center}' +
       '.sds-body{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:0 14px 12px;font-size:12px}' +

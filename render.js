@@ -36,6 +36,28 @@ const PAD = 1.45;                        // sprite half-extent / bot radius
 let canvas = null, ctx = null, D = null, Sim = null;
 let cssW = 390, cssH = 844, dpr = 1, cx = 195, cy = 422, scale = 1, sized = false;
 let insetTop = 0, insetBot = 0;
+/* canvas resolution: the battle paints at up to RES[resI] pixels per css px. A 3x phone gets 2.5x (the HUD is DOM and stays
+   at full 3x), a third fewer pixels to fill on every layer, every frame. If a phone still can't hold its frame rate it steps
+   down one notch at a time (govern) and stays there until the next launch, so sharpness never pumps back and forth. */
+const RES = [2.5, 2, 1.5];
+let resI = 0, reqDpr = 1, lastInsets = null;
+const gov = { warm: 3, t: 0, n: 0, slow: 0, cap30: 0, held: !!(root.navigator && root.navigator.webdriver) };   // automated browsers paint in software: keep their screenshots sharp
+function govern(dt) {
+  if (gov.held || resI >= RES.length - 1 || !(dt > 0) || !canvas) return;
+  if (dt >= 0.1) { gov.warm = 1; gov.t = gov.n = gov.slow = gov.cap30 = 0; return; }   // back from the background or a one-off stall: start over
+  if (gov.warm > 0) { gov.warm -= dt; return; }          // loading and first paints don't count
+  gov.t += dt; gov.n++;
+  if (dt > 0.021) gov.slow++;                            // missed a 60 Hz frame
+  if (dt > 0.031 && dt < 0.036) gov.cap30++;
+  if (gov.t < 3) return;
+  const slow = gov.slow / gov.n > 0.35, locked = gov.cap30 / gov.n > 0.9;
+  gov.t = gov.n = gov.slow = gov.cap30 = 0;
+  if (!slow) return;
+  const before = dpr;
+  while (resI < RES.length - 1 && dpr === before) { resI++; resize(cssW, cssH, reqDpr, lastInsets); }
+  if (locked) gov.held = true;                           // Low Power Mode holds Safari at an even 30: one notch saves battery, more only costs looks
+  gov.warm = 1;
+}
 let P = 56, ORB = 90, SPAWN = 210, ZHP = 100, NZ = 8;
 let introBot = null, dtRealNow = 0;   // the unit an intro is showing; this frame's real dt (intro warp-in timing)
 function calmFx() { return !!API.calm; }
@@ -348,6 +370,8 @@ function finishAsset(key, img) {
   if (d.v2 && d.frame > 0 && !d.mgrid && Math.abs(w / cols - h / rows) > 0.5) { cols = Math.max(1, Math.round(w / d.frame)); rows = Math.max(1, Math.round(h / d.frame)); }
   IMG[key] = { img, w, h, cols, rows, fw: w / cols, fh: h / rows, lv: [{ c: img, s: 1 }], white: null, d };
   if (key === 'planet' || key === 'lights') planetDirty = true;
+  if (key === 'bg' && bgCan) { bgCan.width = bgCan.height = 0; bgCan = null; }   // ~9 MB back
+  bgKey = '';
 }
 function loadAssets() {
   const keys = Object.keys(ASSET_DEFS);
@@ -416,11 +440,22 @@ function applyManifest(m) {
     if (A && cols > 0 && rows > 0) { A.cols = cols; A.rows = rows; A.fw = A.w / cols; A.fh = A.h / rows; A.lv.length = 1; }
   }
 }
+// a canvas that is repainted in place, with its downscaled copies kept from one repaint to the next. New ones each time (it
+// repaints ~3 times a second) left megabytes a second of dead canvases, which Safari is slow to free and caps hard.
+function liveAsset(A, c) {
+  if (!A || A.lv[0].c !== c || A.w !== c.width) return { w: c.width, h: c.height, fw: c.width, fh: c.height, cols: 1, rows: 1, lv: [{ c, s: 1 }] };
+  for (let i = 1; i < A.lv.length; i++) A.lv[i].old = true;
+  return A;
+}
 // pick a pre-downscaled copy whose frame is at least `devPx` device pixels wide (halving chain, built lazily)
 function level(A, devPx) {
   const lv = A.lv;
   let i = 0;
   while (A.fw * lv[i].s * 0.5 >= devPx && A.fw * lv[i].s * 0.5 >= 8) {
+    if (i + 1 < lv.length && lv[i + 1].old) {      // the source was repainted (the spinning planet): refill this copy, don't make a new one
+      const src = lv[i], L = lv[i + 1], g = L.c.getContext('2d');
+      g.globalCompositeOperation = 'copy'; g.imageSmoothingQuality = 'high'; g.drawImage(src.c, 0, 0, L.c.width, L.c.height); L.old = false;
+    }
     if (i + 1 >= lv.length) {
       const src = lv[i], W = Math.max(1, Math.round(A.w * src.s * 0.5)), H = Math.max(1, Math.round(A.h * src.s * 0.5));
       const c = makeCanvas(W, H); if (!c) break;
@@ -817,9 +852,11 @@ function makeBackground() {
   g.globalAlpha = 1;
 }
 function resize(w, h, ratio, insets) {
-  cssW = Math.max(1, +w || 1); cssH = Math.max(1, +h || 1); dpr = Math.max(0.5, +ratio || 1);
+  cssW = Math.max(1, +w || 1); cssH = Math.max(1, +h || 1); reqDpr = Math.max(0.5, +ratio || 1); dpr = Math.min(reqDpr, RES[resI]);
+  lastInsets = insets || null; bgKey = '';
   insetTop = (insets && insets.top) || 0; insetBot = (insets && insets.bottom) || 0;
-  if (canvas) { canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr); }
+  if (canvas) { const w2 = Math.round(cssW * dpr), h2 = Math.round(cssH * dpr);   // setting a size wipes the canvas and reallocates it, even to the same size
+    if (canvas.width !== w2) canvas.width = w2; if (canvas.height !== h2) canvas.height = h2; }
   const availH = Math.max(50, cssH - insetTop - insetBot);
   cx = cssW / 2; cy = insetTop + availH / 2;
   scale = Math.min(cssW, availH) / 2 / FIT;
@@ -829,7 +866,7 @@ function resize(w, h, ratio, insets) {
     gVignette.addColorStop(0, 'rgba(0,0,0,0)'); gVignette.addColorStop(1, 'rgba(0,0,0,0.55)');
     gDanger = ctx.createRadialGradient(cssW / 2, cy, Math.min(cssW, cssH) * 0.38, cssW / 2, cy, R);
     gDanger.addColorStop(0, 'rgba(255,30,60,0)'); gDanger.addColorStop(1, 'rgba(255,30,60,0.45)');
-    makeBackground();
+    if (!IMG.bg) makeBackground();   // only the stand-in until bg_space.jpg is in
     makeGrade();
   }
   if (root.SDCamera && root.SDCamera.setViewport) root.SDCamera.setViewport(cx, cy, scale, cssW, cssH);
@@ -1119,12 +1156,28 @@ function tileLayer(A, par, tileCss, alpha) {
   for (let y = y0; y < cssH; y += tileCss) for (let x = x0; x < cssW; x += tileCss) ctx.drawImage(L.c, x, y, tileCss + 0.5, tileCss + 0.5);
   ctx.globalAlpha = 1;
 }
+// the sky (space, two star layers, the arena's halo) only changes when the camera moves. Once it has held still for a frame the
+// finished sky is kept and copied in one go, instead of blending four full screens again 60 times a second.
+let bgKey = '', bgHold = null, bgHeld = false;
+function drawSky() {
+  const key = camX + '|' + camY + '|' + zoom + '|' + shX + '|' + shY + '|' + shR;
+  const still = key === bgKey && !!IMG.bg && !!IMG.starsFar && !!IMG.starsNear;
+  if (!still) { bgKey = key; bgHeld = false; }
+  if (still && bgHeld) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'copy'; ctx.drawImage(bgHold, 0, 0); ctx.globalCompositeOperation = 'source-over'; setWorld(); return; }
+  drawBackground(); setWorld(); drawHalo();
+  if (!still) return;
+  if (!bgHold) bgHold = makeCanvas(canvas.width, canvas.height);
+  const g = bgHold && bgHold.getContext('2d'); if (!g) return;
+  if (bgHold.width !== canvas.width) bgHold.width = canvas.width;
+  if (bgHold.height !== canvas.height) bgHold.height = canvas.height;
+  g.globalCompositeOperation = 'copy'; g.drawImage(canvas, 0, 0); bgHeld = true;
+}
 function drawBackground() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  const B = IMG.bg;
   ctx.fillStyle = SPACE; ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const B = IMG.bg;
   if (B) {
     // cover the screen with ~16% margin, drift 3% of world motion
     const S = Math.max(cssW, cssH) * 1.16 * (1 + 0.03 * (zoom - 1)), m = (S - Math.max(cssW, cssH)) / 2;
@@ -1139,7 +1192,7 @@ function drawBackground() {
     const w = bgW * sc, h = bgH * sc;
     ctx.drawImage(bgCan, cssW / 2 - w / 2 + ox, cssH / 2 - h / 2 + oy, w, h);
   }
-  const tile = 1024 / Math.min(2, Math.max(1, dpr)) * (1 + 0.04 * (zoom - 1));
+  const tile = 1024 / Math.min(2, Math.max(1, reqDpr)) * (1 + 0.04 * (zoom - 1));
   if (IMG.starsFar) tileLayer(IMG.starsFar, 0.06 / Math.sqrt(zoom), tile, 0.9);
   if (IMG.starsNear) { tileLayer(IMG.starsNear, 0.16 / Math.sqrt(zoom), tile * 1.3, 0.95); return; }
   // procedural near layer: brighter stars, parallax 18%, wraps
@@ -1165,10 +1218,12 @@ function setWorld() {
 }
 
 /* ---------- planet ---------- */
-function drawArena() {
+function drawHalo() {
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = gHalo; ctx.globalAlpha = 1; circle(0, 0, SPAWN * 1.15); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
+}
+function drawArena() {
   ctx.lineWidth = px1;
   ctx.strokeStyle = 'rgba(150,180,230,' + (0.07 + 0.22 * waveT * waveT).toFixed(3) + ')'; circle(0, 0, SPAWN); ctx.stroke();
   // spawn-edge ticks, very faint
@@ -1192,7 +1247,7 @@ function rebuildPlanet(s) {
     const step = Math.max(0.0008, 0.5 / Math.max(1, P * K * dpr));
     if (!(Math.abs(spinG - spinDrawnG) < step) || planetDirty || !planetCan) {
       spun = SP.render({ base: IMG.planet.img, alb: IMG.albedo.img, maps: IMG.pmaps.img, cloud: CLs.img }, spinG, spinC, Math.min(1024, IMG.planet.w));
-      if (spun) { spinDrawnG = spinG; spinCan = spun.clouds; cloudLv = null; } else spinCan = null;
+      if (spun) { spinDrawnG = spinG; spinCan = spun.clouds; cloudLv = liveAsset(cloudLv, spinCan); } else spinCan = null;
     }
   } else spinCan = null;
   if (key === planetKey && !planetDirty && !spun) return;
@@ -1206,8 +1261,7 @@ function rebuildPlanet(s) {
     const g = planetCan && planetCan.getContext('2d');
     if (g) {
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-      planetLv = null;
-      g.clearRect(0, 0, S, S); g.drawImage(spun ? spun.surf : PB.img, 0, 0, S, S);
+      g.clearRect(0, 0, S, S); g.drawImage(spun ? spun.surf : PB.img, 0, 0, S, S); planetLv = liveAsset(planetLv, planetCan);
       if (CR) {
         const k = S / PB.w, disc = (PB.d.disc || PB.w * 0.49) * k;
         g.save(); g.beginPath(); g.arc(S / 2, S / 2, disc, 0, TAU); g.clip();
@@ -1250,7 +1304,7 @@ function drawPlanetImg(s) {
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = gAtmo; circle(0, 0, P * 1.24); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
-  if (planetCan) { if (!planetLv || planetLv.lv[0].c !== planetCan || planetLv.dirty) planetLv = { w: planetCan.width, h: planetCan.height, fw: planetCan.width, fh: planetCan.height, cols: 1, rows: 1, lv: [{ c: planetCan, s: 1 }] }; drawImg(planetLv, -ext, -ext, ext * 2, ext * 2); }
+  if (planetCan) drawImg(planetLv, -ext, -ext, ext * 2, ext * 2);
   else drawImg(PB, -ext, -ext, ext * 2, ext * 2);
   if (lightsCan && IMG.lights) {
     ctx.globalCompositeOperation = 'lighter';
@@ -1260,7 +1314,6 @@ function drawPlanetImg(s) {
   }
   const CL = IMG.clouds;
   if (CL && spinCan) {     // turned with the land, under the same fixed sunlight
-    if (!cloudLv) cloudLv = { w: spinCan.width, h: spinCan.height, fw: spinCan.width, fh: spinCan.height, cols: 1, rows: 1, lv: [{ c: spinCan, s: 1 }] };
     drawImg(cloudLv, -ext, -ext, ext * 2, ext * 2);
   } else if (CL) {
     ctx.save(); ctx.rotate(0.22 * Math.sin(time * 0.0045));      // slow drift; small swing keeps the baked sun lighting aligned
@@ -1855,11 +1908,18 @@ function drawDrones(s, dt) {
     let tr = trails[i]; if (!tr) { tr = trails[i] = { xs: new Float32Array(TRAIL), ys: new Float32Array(TRAIL), n: 0, h: 0 }; }
     if (!d.alive) { tr.n = 0; continue; }
     tr.h = (tr.h + 1) % TRAIL; tr.xs[tr.h] = d.x; tr.ys[tr.h] = d.y; if (tr.n < TRAIL) tr.n++;
-    for (let j = 1; j < tr.n; j++) {
+  }
+  // one stroke per age step for the whole flock (was one per drone per step: ~240 a frame)
+  for (let gun = 0; gun < 2; gun++) for (let j = 1; j < TRAIL; j++) {
+    let any = false;
+    for (let i = 0; i < ds.length; i++) {
+      const tr = trails[i]; if (!ds[i].alive || j >= tr.n || (ds[i].gun ? 1 : 0) !== gun) continue;
+      if (!any) { any = true; ctx.beginPath(); }
       const a = (tr.h - j + 1 + TRAIL) % TRAIL, b = (tr.h - j + TRAIL) % TRAIL;
-      ctx.globalAlpha = 0.35 * (1 - j / TRAIL); ctx.lineWidth = px1 * (d.gun ? 1.6 : 1.1) * (1 - j / TRAIL * 0.5);
-      ctx.beginPath(); ctx.moveTo(tr.xs[a], tr.ys[a]); ctx.lineTo(tr.xs[b], tr.ys[b]); ctx.stroke();
+      ctx.moveTo(tr.xs[a], tr.ys[a]); ctx.lineTo(tr.xs[b], tr.ys[b]);
     }
+    if (!any) continue;
+    ctx.globalAlpha = 0.35 * (1 - j / TRAIL); ctx.lineWidth = px1 * (gun ? 1.6 : 1.1) * (1 - j / TRAIL * 0.5); ctx.stroke();
   }
   for (const d of ds) {
     const pd = d.alive && d.pd;
@@ -3098,6 +3158,7 @@ function frame(s, events, dtReal) {
     const g = Cam.get();
     camX = isFinite(g.x) ? g.x : 0; camY = isFinite(g.y) ? g.y : 0; zoom = isFinite(g.zoom) && g.zoom > 0 ? g.zoom : 1;
   }
+  govern(+dtReal || 0);
   K = scale * zoom; px1 = 1 / K;
   if (events) for (let i = 0; i < events.length; i++) onEvent(events[i], s);
   // slow-motion hint for ui.js after a boss kill, an EMP or the planet's fall (slowBeat)
@@ -3123,8 +3184,7 @@ function frame(s, events, dtReal) {
   const extra = Math.abs(shR) * Math.max(hw, hh);
   vL = camX - hw - ox - m - extra; vR = camX + hw - ox + m + extra; vT = camY - hh - oy - m - extra; vB = camY + hh - oy + m + extra;
 
-  drawBackground();
-  setWorld();
+  drawSky();
   drawArena();
   drawPlanet(s);
   drawClouds(s);
@@ -3170,7 +3230,8 @@ function frame(s, events, dtReal) {
 }
 
 Object.assign(API, { init, resize, frame, addTrauma, worldToScreen, screenToWorld, fmt, timeScaleHint: 1, assetsReady: 0,
-  getView: () => ({ x: camX, y: camY, zoom, K, cx, cy }), _mounts: () => MST });
+  getView: () => ({ x: camX, y: camY, zoom, K, cx, cy }), _mounts: () => MST,
+  perf: () => ({ dpr, deviceDpr: reqDpr, w: canvas ? canvas.width : 0, h: canvas ? canvas.height : 0, steppedDown: resI, sky: bgHeld }), _gov: gov });
 root.SDRender = API;
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })();

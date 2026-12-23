@@ -240,7 +240,7 @@
   var bannerT = null;
   function banner(big, small, cls) {
     var old = ui.fx.querySelectorAll('.banner');
-    for (var i = 0; i < old.length; i++) old[i].remove();
+    for (var i = 0; i < old.length; i++) { if (window.SDMotion) window.SDMotion.leave(old[i]); else old[i].remove(); }
     var b = el('div', 'banner' + (cls ? ' ' + cls : ''));
     b.appendChild(el('div', 'big', esc(big)));
     if (small) b.appendChild(el('div', 'small', esc(small)));
@@ -347,19 +347,20 @@
     var t = tip; tip = null;
     if (tipTarget) tipTarget.classList.remove('pulse');
     tipFor = null; tipTarget = null;
-    t.classList.add('out'); setTimeout(function () { t.remove(); }, 420);
+    if (window.SDMotion) window.SDMotion.leave(t); else t.remove();
   }
   // the tutorial's coach marks and an enemy / defense intro come first: one thing at a time, so a hint is never burned unseen
+  function panelUp() { return ['sheet', 'sdPerk', 'sdInfo', 'gbBub', 'sdStats'].some(function (id) { var e = $(id); return e && !e.classList.contains('hidden'); }); }   // a hint would sit on top of it
   function tutBusy() { var T = window.SDTutorial, I = window.SDIntro; return !!((T && T.busy && T.busy()) || (I && I.active && I.active())); }
   function updateHints(dt) {
-    if (tip && tutBusy()) hideTip();   // the tutorial's coach marks come first, one thing at a time
+    if (tip && (tutBusy() || panelUp())) hideTip();   // the tutorial's coach marks come first, one thing at a time
     if (tip) {
       tipT -= dt;
       if (tipFor === 'zoom' && Math.abs(camZoom() - zoomAtTip) > 0.08) tipT = Math.min(tipT, 0.6);
       if (tipT <= 0 || screen !== 'run' || !ui.modal.classList.contains('hidden')) hideTip();
       return;
     }
-    if (!s || screen !== 'run' || !ui.modal.classList.contains('hidden') || tutBusy()) return;
+    if (!s || screen !== 'run' || !ui.modal.classList.contains('hidden') || tutBusy() || panelUp()) return;
     bootT += dt;
     if (!hints.zoom) {
       if (bootT > 1.6) {
@@ -424,7 +425,7 @@
       setText(ui.bossTag, Math.ceil(bf * 100) + '%');
       setScale(ui.bossFill, bf);
     }
-    setCls(ui.recenter, 'hidden', !(cam() && camZoom() > 1.3));
+    setCls(ui.recenter, 'hidden', !(cam() && camZoom() > 1.3) || !!(window.SDIntro && window.SDIntro.active && window.SDIntro.active()));   // not while an intro holds the camera: it flashed up and went with every one
     // upgrades
     var ready = 0;
     WPS.forEach(function (wp) {
@@ -448,11 +449,11 @@
     var pv = Sim.prestigeValue(s, false);   // exactly what the button pays now
     if (pv > 0) {
       setText(ui.prestigePv, '+' + commas(pv));
-      if (ui.prestige.disabled) ui.prestige.disabled = false;
+      setCls(ui.prestige, 'off', false);
       setCls(ui.prestige, 'ready', true);
     } else {
       setText(ui.prestigePv, 'W' + Sim.nextPayWave(s));   // the first wave whose clear pays
-      if (!ui.prestige.disabled) ui.prestige.disabled = true;
+      setCls(ui.prestige, 'off', true);
       setCls(ui.prestige, 'ready', false);
     }
   }
@@ -498,21 +499,25 @@
   window.addEventListener('blur', stopHold);
 
   /* ---------- modal ---------- */
+  var wipeT = 0;
   function openModal(html, id) {
-    ui.modalCard.id = id || 'modalCard';
+    modalOut = null;
+    clearTimeout(wipeT);
+    if (window.SDMotion && !ui.modal.classList.contains('hidden')) window.SDMotion.swap(ui.modalCard);   // one question after another: the old one fades over the new
+    ui.modalCard.id = id || 'modalCard'; ui.modalCard.scrollTop = 0;
     ui.modalCard.innerHTML = html;
     ui.modal.classList.remove('hidden');
   }
   function closeModal() {
     ui.modal.classList.add('hidden');
-    ui.modalCard.innerHTML = '';
-    ui.modalCard.id = 'modalCard';
+    modalActions = {};
+    clearTimeout(wipeT); wipeT = setTimeout(function () { ui.modalCard.innerHTML = ''; ui.modalCard.id = 'modalCard'; }, 260);   // emptied once it has faded (ui_motion.js)
     dialogPause = false;
   }
-  var modalActions = {};
+  var modalActions = {}, modalOut = null;   // modalOut: what a tap outside the card does (null: the card needs an answer)
   ui.modal.addEventListener('click', function (ev) {
     var t = ev.target.closest ? ev.target.closest('[data-act]') : null;
-    if (!t) return;
+    if (!t) { if (ev.target === ui.modal && modalOut) modalOut(); return; }
     var fn = modalActions[t.getAttribute('data-act')];
     if (fn) fn();
   });
@@ -524,6 +529,7 @@
       return '<button data-act="' + key + '" class="' + (b.cls || '') + '">' + esc(b.label) + '</button>';
     }).join('');
     openModal('<h2>' + esc(title) + '</h2>' + bodyHtml + '<div class="btns">' + bh + '</div>', opts && opts.id);
+    if (opts && opts.out) modalOut = opts.out;
     // no pause, ever: only the away card (shown after the wave already ended) holds the clock
     dialogPause = !!(opts && opts.pause && opts.id === 'awayCard');
   }
@@ -531,7 +537,8 @@
   /* ---------- prestige / overrun ---------- */
   ui.prestige.addEventListener('click', function () {
     hideTip('prestige');
-    if (!s || screen !== 'run' || s.overrun || s.ended || !Sim.unlocked(s, 'tree') || Sim.prestigeValue(s, false) <= 0) return;
+    if (!s || screen !== 'run' || s.overrun || s.ended || !Sim.unlocked(s, 'tree')) return;
+    if (Sim.prestigeValue(s, false) <= 0) { toast('Clear wave ' + Sim.nextPayWave(s) + ' to prestige'); return; }
     var gain = Sim.prestigeValue(s, false);
     dialog('Prestige?',
       '<p>End this run after wave ' + s.highestCleared + '.</p><div class="bigsp">+' + commas(gain) + ' SP</div>' +
@@ -547,7 +554,7 @@
           openTree();
           save();
         } }],
-      { pause: true });
+      { pause: true, out: closeModal });
     if (window.SDStats) { try { window.SDStats.decorate(ui.modalCard, s, meta, 'prestige'); } catch (e) { logRenderErr(e); } }   // run summary (ui_stats.js)
   });
 
@@ -766,7 +773,7 @@
       close: closeModal,
       reset: function () {
         dialog('Reset progress?', '<p>This wipes everything: the current run, your level, skill points, Research, run history, and the enemy and defense intros. You start again at wave 1 with the tutorial. Sound settings stay. It cannot be undone.</p>',
-          [{ label: 'Cancel', fn: openSettings }, { label: 'Reset', cls: 'danger', fn: resetSave }], { pause: true });
+          [{ label: 'Cancel', fn: openSettings }, { label: 'Reset', cls: 'danger', fn: resetSave }], { pause: true, out: closeModal });
       }
     };
     SND_LV.forEach(function (v, i) { modalActions['sndV' + i] = function () { if (A) { if (A.isMuted()) A.setMuted(false); A.setVolume(v); A.preview(); } updateSnd(); }; });
@@ -776,7 +783,9 @@
       row('Skill points', window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp)) + row('Lifetime SP', commas(meta.lifetimeSp)) +
       row('Commander level', Sim.CMD.commander(meta, s && !s.ended ? s : null)) + row('Runs', meta.runs) + sndRow() + (window.SDHud ? window.SDHud.settingsRows() : '') +
       (window.SDTutorial ? window.SDTutorial.settingsRow() : '') + (window.SDDev ? window.SDDev.settingsRow() : '') +
-      '<div class="stack"><button data-act="close" class="primary">Close</button><button data-act="reset" class="danger">Reset progress</button></div>', 'settings');
+      '<div class="stat"><span class="dim">Progress</span><span><button data-act="reset" class="sdh-opt danger" aria-label="Reset progress">RESET</button></span></div>' +
+      '<div class="btns"><button data-act="close" class="primary">Close</button></div>', 'settings');
+    modalOut = closeModal;
     updateSnd();
     dialogPause = false;   // settings never stops the battle (no pause, ever)
   }
@@ -872,7 +881,7 @@
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
   document.addEventListener('touchmove', function (e) {
     if (e.touches && e.touches.length > 1) { e.preventDefault(); return; }
-    if (!(e.target.closest && e.target.closest('#treeBody,#modal'))) e.preventDefault();
+    if (!(e.target.closest && e.target.closest('#treeBody,.card'))) e.preventDefault();
   }, { passive: false });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 

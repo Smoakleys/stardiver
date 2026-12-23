@@ -31,6 +31,7 @@ let took = 0;                 // counts the player's own camera moves (pinch, dr
 const ptrs = new Map();       // pointerId -> {x, y, t0, x0, y0}
 let pinch = null;             // {d0, z0, wx, wy}
 let lastMove = 0, dragMoved = false;
+let spent = false;             // the tap now ending was used by a tutorial card (tapSpent)
 let lastTap = null;           // {t, x, y}
 const listeners = [];
 let lastSent = { x: NaN, y: NaN, z: NaN, f: false };
@@ -167,12 +168,14 @@ function onUp(e) {
     const isTap = e.type !== 'pointercancel' && !dragMoved && t - q.t0 < TAP_MS && Math.hypot(q.x - q.x0, q.y - q.y0) < TAP_PX;
     if (isTap) {
       vx = vy = 0;
-      if (lastTap && t - lastTap.t < DTAP_MS && Math.hypot(q.x - lastTap.x, q.y - lastTap.y) < DTAP_PX) {
+      if (spent) { spent = false; lastTap = null; }   // tapping through Vega's lines is not a double tap: it threw the planet off the screen
+      else if (lastTap && t - lastTap.t < DTAP_MS && Math.hypot(q.x - lastTap.x, q.y - lastTap.y) < DTAP_PX) {
         lastTap = null; doubleTap(q.x, q.y);
       } else lastTap = { t, x: q.x, y: q.y };
     }
   }
 }
+function tapSpent() { spent = true; setTimeout(() => { spent = false; }, 0); }
 function doubleTap(sx, sy) {
   followBot = null; pin = null; took++;
   if (z > 2.5) recenter();
@@ -293,7 +296,7 @@ function emit() {
   }
 }
 
-root.SDCamera = { attach, update, focus, follow, recenter, get, onChange, setViewport, screenToWorld, worldToScreen, isInteracting, pinTo, unpin,
+root.SDCamera = { attach, update, focus, follow, recenter, get, onChange, setViewport, screenToWorld, worldToScreen, isInteracting, pinTo, unpin, tapSpent,
   _debug: { onDown, onMove, onUp, onWheel } };
 if (typeof module !== 'undefined' && module.exports) module.exports = root.SDCamera;
 })();

@@ -45,7 +45,7 @@ async function run(browser, url, w) {
     const r = R(); let a = 'tap';
     try {
       if (r < 0.62) await p.touchscreen.tap(5 + R() * 380, 30 + R() * 620);
-      else if (r < 0.7) { a = 'button'; const bs = await p.locator('button:visible').all(), b = bs.length && await bs[Math.floor(R() * bs.length)].boundingBox(); if (b) await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); }
+      else if (r < 0.7) { a = 'button'; const bs = await p.locator('button:visible').all(), b = bs.length && await bs[Math.floor(R() * bs.length)].boundingBox({ timeout: 500 }).catch(() => null); if (b) await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); }
       else if (r < 0.8) { a = 'leave'; await p.evaluate(s => window.__leave(s), [1, 5, 40, 3000][Math.floor(R() * 4)]); }
       else if (r < 0.85) { a = 'reload'; await p.reload(); await ready(); }
       else if (r < 0.88) { a = 'turn'; await p.setViewportSize({ width: 750, height: 342 }); await sleep(200); await p.setViewportSize({ width: 390, height: 664 }); }
