@@ -344,7 +344,7 @@ const D = {
       station: { name: 'Drone Station', what: 'Drones that hunt Droppers, even after they land.', do: 'Tap its + button below to build it.' },
       strike:  { name: 'EMP', what: 'A pulse from the planet: fries small enemies, freezes the rest.', do: 'Tap EMP when they close in.' },
       railgun: { name: 'Railgun', what: 'A long-range beam that punches through armor.', do: 'Tap its + button below to build it.' },
-      pref:    { name: 'Target Orders', what: 'Each gun can shoot the closest, furthest or largest enemy first.', do: 'Tap the i dot on a gun, then pick its target.' },
+      pref:    { name: 'Target Orders', what: 'Each gun can shoot the closest, furthest or largest enemy first.', do: 'Tap a gun in Upgrades, then pick its target.' },
       focus:   { name: 'Focus Fire', what: 'Every gun in reach shoots the enemy you mark first.', do: 'Tap an enemy to mark it.' },
       perks:   { name: 'Perks', what: 'Every 5th wave cleared, pick 1 of 3 boosts for this run.', do: 'Pick one now. The battle keeps going.' },
       tree:    { name: 'Skill Tree', what: 'Skill points from each run buy lasting power.', do: 'Prestige or fall, then spend SP in Research.' },
