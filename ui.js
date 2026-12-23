@@ -187,12 +187,14 @@
 
   /* ---------- layout ---------- */
   var dockCollapsed = false;
+  // the boss bar and toasts hang under the top strip, whose height changes (notch size known late, "ARMORED" line, goal line)
+  function placeUnderTop(topH) { ui.stack.style.top = (topH + 4) + 'px'; ui.toasts.style.top = (topH + 44) + 'px'; }
+  if (window.ResizeObserver) new ResizeObserver(function () { placeUnderTop(ui.top.getBoundingClientRect().bottom); }).observe(ui.top, { box: 'border-box' });   // border-box: the notch is padding
   function doResize() {
     var w = window.innerWidth, h = window.innerHeight, dpr = window.devicePixelRatio || 1;
     var topH = ui.top.getBoundingClientRect().bottom;
     var botH = Math.max(0, h - ui.dock.getBoundingClientRect().top);
-    ui.stack.style.top = (topH + 4) + 'px';
-    ui.toasts.style.top = (topH + 44) + 'px';
+    placeUnderTop(topH);
     if (R) {
       try { R.resize(w, h, dpr, { top: Math.round(topH), bottom: Math.round(botH) }); } catch (e) { logRenderErr(e); }
     }
@@ -798,7 +800,7 @@
       '<ul class="dim tips"><li>Hold a gold button to keep buying.</li><li>Fill a gold bar for another gun.</li><li>Every 25 levels: ×2 damage.</li><li>Pinch to zoom, drag to look around.</li></ul>' +
       row('Skill points', window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp)) +
       row('Commander level', Sim.CMD.commander(meta, s && !s.ended ? s : null)) + row('Runs', meta.runs) + sndRow() + (window.SDHud ? window.SDHud.settingsRows() : '') +
-      (window.SDTutorial ? window.SDTutorial.settingsRow() : '') + (window.SDDev ? window.SDDev.settingsRow() : '') +
+      (window.SDTutorial ? window.SDTutorial.settingsRow() : '') + (window.SDNative ? window.SDNative.settingsRow() : '') + (window.SDDev ? window.SDDev.settingsRow() : '') +
       '<div class="stat"><span class="dim">Progress</span><span><button data-act="reset" class="sdh-opt danger" aria-label="Reset progress">RESET</button></span></div>' +
       '<div class="btns"><button data-act="close" class="primary">Close</button></div>', 'settings');
     modalOut = closeModal;
