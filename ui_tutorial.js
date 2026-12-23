@@ -714,14 +714,9 @@
       if (act === 'perk' && !visible($('sdPerk')) && !visible($('sdPerkPill'))) { if (window.SDPerks && !window.SDPerks.offer(s)) finishCoach(t); hideCard(); return; }
       if (act === 'focus' && !bigBot(s)) { hideCard(); return; }
       // "Tap Defense" waits until the first level is affordable (playtester: it asked with 4 scrap against a price of 40)
-<<<<<<< Updated upstream
       // spent on something else while it was up: put off like LATER (back once, then done), so it neither blinks with the scrap
       // nor keeps pointing at a button the player can't pay for
       if (act === 'defense' && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { if (shownT > 0) putOff(t, s); hideCard(); return; }
-=======
-      // (once up it stays up: hiding whenever the scrap was spent made it flash on and off for three waves)
-      if (act === 'defense' && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { hideCard(); return; }
->>>>>>> Stashed changes
       // "You can Prestige now" waits until the button really pays (it came a wave early, pointing at Research)
       if (cur.key === 'tree' && !(Sim.prestigeValue && Sim.prestigeValue(s, false) > 0)) { hideCard(); return; }
       // the numbers and the forecast are for a quiet moment, not the middle of a fight
