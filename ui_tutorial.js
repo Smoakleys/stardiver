@@ -36,14 +36,14 @@
   // tap: a tap on the card (or anywhere on the battlefield) moves on; btn: a real button; neither: the action itself moves on
   var WHO = 'LT. VEGA';
   var MAIN = [
-    { id: 'hello', pre: true, line: 'Commander, you\'re back! Good timing. We\'re about to be attacked!', tap: true },
+    { id: 'hello', pre: true, line: 'Commander! Good timing. We\'re about to be attacked!', tap: true },
     { id: 'planet', pre: true, line: 'This is home. We can\'t let them break it.', tap: true },
     { id: 'shield', pre: true, line: 'See that green ring? That\'s our shield. It takes the hits for us.', tap: true },
     { id: 'mortar', pre: true, line: 'Quick! Build our first Mortar. Tap Upgrades.', open: 'Tap Build!' },
-    { id: 'start', pre: true, line: 'Here they come! Hit it when you\'re ready.', btn: 'START WAVE 1' },
+    { id: 'start', pre: true, line: 'They\'re almost here. Hit it when you\'re ready.', btn: 'START WAVE 1' },
     { id: 'scrap', line: 'Nice shot! Every kill drops scrap.', tap: true },
-    { id: 'upgrade', opt: true, line: 'Let\'s spend it! Tap Upgrades.', open: 'Tap the gold button. Watch it hit harder!' },
-    { id: 'goal', line: 'Way stronger! Win waves to level up. Every level unlocks something new.', tap: true }
+    { id: 'upgrade', opt: true, line: 'Let\'s spend it! Tap Upgrades.', open: 'Tap the gold button. Every level hits harder.' },
+    { id: 'goal', line: 'Stronger! Win waves to level up. Every level unlocks something new.', alt: 'Win waves to level up. Every level unlocks something new.', tap: true }
   ];
   var START_I = 0, FIRST_LIVE = 0;
   MAIN.forEach(function (m, i) { if (m.id === 'start') START_I = i; if (m.pre) FIRST_LIVE = i + 1; });
@@ -56,7 +56,7 @@
     focus: { act: 'focus' },
     perks: { act: 'perk' },
     tree: { act: 'info', line: 'You can Prestige now! End the run for skill points. Or fight till you fall and keep 60%.' },
-    treeuse: { act: 'treeuse', where: 'tree', line: 'Spend those skill points, then launch the next run!' },
+    treeuse: { act: 'treeuse', where: 'tree', line: 'Spend those skill points, then launch the next run!', poor: 'Skill points add up. Launch the next run to earn more!' },
     stats: { act: 'stats' },
     readout: { act: 'info' },
     depot: { act: 'info', where: 'tree' }, awards: { act: 'info', where: 'tree' }, warp: { act: 'info', where: 'tree' },
@@ -68,23 +68,24 @@
   var OPT = { build: 1, defense: 1, strike: 1, pref: 1, focus: 1, perk: 1, stats: 1, guns: 1, treeuse: 1 }, OPT_T = 30;
   // where the action itself is a tap on the battlefield, a tap there never puts the card away
   var FIELD_ACT = { focus: 1 };
+  var PREF_OPEN = 'Tap the Mortar, then pick who it shoots first.';
   var GUNS_FROM = 5, GUNS_AT = (D.mounts && D.mounts.mortar && D.mounts.mortar[1]) || 10;
   function gunsLine() {
     var A = window.SDRail, open = A && A.tab === 'up', b = Math.round(100 * (D.gunBonus || 0));
-    return open ? 'Fill the gold bar and you get another Mortar' + (b ? ', ' + b + '% faster' : '') + '. Every defense works like this!'
+    return open ? 'Fill the gold bar for another Mortar' + (b ? ' and +' + b + '% fire rate' : '') + '. Every defense works like this!'
       : 'Want a second Mortar? Get it to level ' + GUNS_AT + '! Tap Upgrades.';
   }
   // what Vega says for each unlock (the Command data keeps the plain descriptions for the panels)
   var SAY = {
-    station: 'Drone Station is ready! Tap + to build it. Drones dig out Droppers.',
-    railgun: 'Railgun online! Tap + to build it. It punches through armor.',
-    flak: 'Flak Battery unlocked! Tap + to build it. It shreds swarms.',
-    tesla: 'Tesla Coil unlocked! Tap + to build it. Zap, zap, zap.',
-    missile: 'Missile Pods unlocked! Tap + to build them. They hunt far targets.',
-    lance: 'Beam Lance unlocked! Tap + to build it. It melts armor.',
+    station: 'Drone Station unlocked! Tap Build. Drones dig out Droppers.',
+    railgun: 'Railgun unlocked! Tap Build. It punches through armor.',
+    flak: 'Flak Battery unlocked! Tap Build. It shreds swarms.',
+    tesla: 'Tesla Coil unlocked! Tap Build. Zap, zap, zap.',
+    missile: 'Missile Pods unlocked! Tap Build. They hunt far targets.',
+    lance: 'Beam Lance unlocked! Tap Build. It melts armor.',
     defense: 'Let\'s toughen up the shield. Tap Defense.',
-    strike: 'EMP is ready! Tap it when they close in.',
-    pref: 'Tell your guns who to shoot first. Tap the i, then pick.',
+    strike: 'EMP is ready! It stuns and shoves back anything close. Tap it!',
+    pref: 'Tell your guns who to shoot first. Tap Upgrades.',
     focus: 'Got a big one? Tap it and every gun hits it first.',
     perks: 'Bonus time! Pick one. The fight keeps going.',
     stats: 'Want the numbers? Tap the chart.',
@@ -335,7 +336,7 @@
 
   /* ---------- the current card ---------- */
   // cur = { kind: 'main', i } | { kind: 'coach', key, lv, adds, foes, j } ; null = nothing on screen
-  var cur = null, curMeta = null, lastS = null, stepT = 0, shownT = 0, kills = 0, prefAt = null, armedSeen = false, autoT = 0;
+  var cur = null, curMeta = null, lastS = null, stepT = 0, shownT = 0, kills = 0, prefAt = null, armedSeen = false, autoT = 0, gunsOpenT = 0;
   function line(k) { var c = COACH[k]; return (c && c.line) || SAY[k] || CMD.info(k).do || ''; }
   function where(k) { var c = COACH[k]; return (c && c.where) || 'run'; }
 
@@ -352,7 +353,7 @@
     var t = T(meta), btn = null, tx = '', who = WHO, chips = '', skipLink = !t.skip;
     if (cur.kind === 'main') {
       var m = MAIN[cur.i];
-      tx = m.open && window.SDRail && window.SDRail.tab === 'up' ? m.open : m.line;
+      tx = m.open && window.SDRail && window.SDRail.tab === 'up' ? m.open : (m.alt && t.upLater ? m.alt : m.line);
       btn = m.btn || (m.opt && !t.skip ? 'LATER' : null);
     } else {
       var k = cur.key;
@@ -361,7 +362,7 @@
         // a new Command level: the things it opened, as gold chips (new enemy types get their own intro when they first spawn)
         (cur.adds || []).forEach(function (a) { if (a === 'treeuse') return; chips += '<span>' + esc(String(CMD.info(a).name || a).toUpperCase()) + '</span>'; });
       }
-      tx = k === 'guns' ? gunsLine() : line(k);
+      tx = k === 'guns' ? gunsLine() : k === 'pref' && window.SDRail && window.SDRail.tab === 'up' ? PREF_OPEN : k === 'treeuse' && !document.querySelector('#rsTree .gb.can') ? COACH.treeuse.poor : line(k);
       var act = (COACH[k] || {}).act;
       if (OPT[act] && !t.skip && !tapOK(meta)) btn = 'LATER';
     }
@@ -407,12 +408,14 @@
   // between Mites), and the card parks in one place for the whole step instead of chasing it (owner's report)
   var pin = { key: null, bot: null, y: null };
   function pinKey() { return cur ? (cur.kind === 'main' ? 'm' + cur.i : cur.key) : null; }
-  function ringBot(s) {
+  function ringBot(s, big) {
     var k = pinKey(); if (pin.key !== k) { pin.key = k; pin.bot = null; pin.y = null; }
-    var b = pin.bot; if (!(b && b.hp > 0 && s.bots.indexOf(b) >= 0)) b = pin.bot = nearestBot(s);
+    var b = pin.bot; if (!(b && b.hp > 0 && s.bots.indexOf(b) >= 0)) b = pin.bot = (big ? bigBot(s) : nearestBot(s));
     if (!b) { noRing(); return null; }
     ringWorld(b.x, b.y, Math.max(10, b.size)); if (G) { G.moving = true; G.tid = 'b' + b.id; } return b;
   }
+  // "Got a big one?": the biggest thing out there, a boss first (it used to point at the nearest Mite with a Warden beside it)
+  function bigBot(s) { var b = null, bz = 0; for (var i = 0; i < s.bots.length; i++) { var o = s.bots[i]; if (!(o.hp > 0)) continue; var z = (o.size || 0) + (o.boss || o.type === 'super' ? 100 : 0); if ((o.size || 0) >= 10 && z > bz) { bz = z; b = o; } } return b; }
   function nearestBot(s) { var b = null, bd = Infinity; for (var i = 0; i < s.bots.length; i++) { var o = s.bots[i]; if (!(o.hp > 0) || o.boss) continue; var d = Math.hypot(o.x, o.y); if (d < bd) { bd = d; b = o; } } return b; }
   // the Upgrades panel (ui_tabs.js): while it is closed (or Research is open) the Upgrades tab that opens it; once open, the buy
   // button of that defense's section (brought to the top once, then the scrolling is the player's)
@@ -461,10 +464,10 @@
       // the target chips live in the details bubble: light the row's icon until the bubble is open, then the chips
       var ch = (upOn && A5.chipsEl && A5.chipsEl('mortar')) || document.querySelector('#gbBub:not(.hidden) .tsel');
       if (!(ch && ringEl(ch, 5))) ringEl(upOn ? A5.infoEl('mortar') : railEl('mortar'), upOn ? 6 : 4); }
-    else if (act === 'focus') ringBot(s);
+    else if (act === 'focus') ringBot(s, true);
     else if (act === 'perk') { ringEl($('sdPerk'), 3) || ringEl($('sdPerkPill'), 3); }
     else if (act === 'stats') ringEl($('statsBtn'), 3);
-    else if (k === 'tree') ringEl(window.SDRail ? window.SDRail.tabResEl : $('prestigeBtn'), 3);
+    else if (k === 'tree') { if (!ringEl($('prestigeBtn'), 3)) ringEl(window.SDRail && window.SDRail.tabResEl, 3); }
     else if (k === 'treeuse') { var tb = document.querySelector('#rsTree .gb.can'); if (!ringEl(tb, 4)) ringEl($('launchBtn'), 3); }
     else if (k === 'depot' || k === 'awards') ringEl(window.SDRail && window.SDRail.secEl(k, true), 4);
     else if (k === 'warp') ringEl($('warpRow'), 4);
@@ -478,13 +481,14 @@
     if (!cur) return;
     t.seen[cur.key] = 1;
     cur = null;   // the next one (this level's next thing, on its own screen) is picked by pendingCoach
-    stepT = 0; shownT = 0; armedSeen = false; prefAt = null; autoT = 0;
+    stepT = 0; shownT = 0; armedSeen = false; prefAt = null; autoT = 0; gunsOpenT = 0;
     save();
   }
   function go(meta) {
     var t = T(meta), u = U(), s = u && u.state; if (!cur || !t) return;
     if (cur.kind === 'main') {
       var id = MAIN[cur.i].id;
+      if (id === 'upgrade') t.upLater = 1;   // put off (LATER or a battlefield tap): the next line doesn't praise an upgrade
       if (id === 'start' && s) { s.hold = false; if (s.wave === 0 && s.phase === 'break') s.phaseT = Math.min(s.phaseT, 0.4); }
       finishMain(t);
     } else finishCoach(t);
@@ -505,8 +509,8 @@
     if (b || tapOK(meta)) go(meta);
   });
   // a tap anywhere on the battlefield does the same for "tap to go on" cards (never on the HUD, the panel or a menu)
-  var downAt = null;
-  document.addEventListener('pointerdown', function (ev) { downAt = { x: ev.clientX, y: ev.clientY }; }, true);
+  var downAt = null, lastTapAt = -1e9, ENGAGED_IDLE = 8000;
+  document.addEventListener('pointerdown', function (ev) { downAt = { x: ev.clientX, y: ev.clientY }; lastTapAt = performance.now(); }, true);
   document.addEventListener('pointerup', function (ev) {
     var d = downAt; downAt = null; if (!d || !cur || card.classList.contains('hidden') || !want.show) return;
     if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 12) return;   // a drag or pan, not a tap
@@ -525,7 +529,19 @@
   function curK() { return cur ? (cur.kind === 'main' ? 'm' + cur.i : 'c' + cur.key) : ''; }
   function engaged() {
     if (!cur || !seenK || seenK !== curK()) return false;
+    if (performance.now() - lastTapAt > ENGAGED_IDLE) return false;   // the panel or bubble just left open, no taps: they're not doing it, intros may go
     var sh = $('sheet'); return (visible(sh) && !sh.classList.contains('shOut')) || visible($('gbBub')) || visible($('sdInfo'));
+  }
+  // a boss the player has never met arrives this wave (the first Warden, the Dreadnought): cards not yet on screen wait for
+  // its intro, so the boss is never hidden under a card and introduced a wave late (blind review 2026-12-23). BOSS_WAIT game
+  // seconds into the wave at most.
+  var BOSS_WAIT = 40, waveN = -1, waveT = 0;
+  function bossComing(meta, s) {
+    if (waveT > BOSS_WAIT) return false;
+    var I = window.SDIntro, ls = CMD.levels();
+    for (var i = 0; i < ls.length; i++) { var e = ls[i]; if (e.wave !== s.wave) continue;
+      for (var j = 0; j < (e.foes || []).length; j++) { var f = e.foes[j]; if ((f === 'boss' || f === 'super') && I && I.seen && !I.seen(meta, f)) return true; } }
+    return false;
   }
   // in the opening lesson Vega's next card goes before a waiting new-enemy intro (each step ends by itself in seconds, and
   // the intro waits for a card on screen); only what the player just built (the first Mortar) gets the screen between steps
@@ -551,19 +567,18 @@
   // the condition that ends a step by itself (the real action), checked every frame
   function check(meta, s, evs, dt) {
     var t = T(meta);
-    for (var i = 0; i < evs.length; i++) if (evs[i].k === 'kill') kills++;
     stepT += dt;
     if (cur.kind === 'main') {
       var id = MAIN[cur.i].id;
       if (MAIN[cur.i].pre && !(s.wave === 0)) { finishMain(t); return; }   // the wave already began (a reload): skip ahead
-      if (id === 'scrap' && ((kills >= 4 && stepT > 3) || stepT > 10)) finishMain(t);   // a few kills to see scrap come in
+      if (id === 'scrap' && ((kills >= 4 && shownT > 3.5) || shownT > 9)) finishMain(t);   // a few kills to see scrap come in
       else if (id === 'mortar' && Sim.built(s, 'mortar')) {   // built by the player's tap: its deploy intro, then on
         if (window.SDIntro && window.SDIntro.play && !(meta.seen && meta.seen['def:mortar'])) window.SDIntro.play('def:mortar');
         if (window.SDRail && window.SDRail.close) window.SDRail.close();
         finishMain(t); }
       else if (id === 'upgrade') { for (var j = 0; j < evs.length; j++) if (evs[j].k === 'upgrade' || evs[j].k === 'build') { finishMain(t); return; } }
       else if (id === 'goal' && stepT > 12) finishMain(t);
-      else if (MAIN[cur.i].opt && shownT > OPT_T) finishMain(t);
+      else if (MAIN[cur.i].opt && shownT > OPT_T) { if (id === 'upgrade') t.upLater = 1; finishMain(t); }
       return;
     }
     var k = cur.key, act = (COACH[k] || {}).act;
@@ -578,7 +593,9 @@
     else if (act === 'perk') { for (var b = 0; b < evs.length; b++) if (evs[b].k === 'perk') { finishCoach(t); return; }
       if (window.SDPerks && !window.SDPerks.offer(s) && stepT > 1) finishCoach(t); }   // no offer waiting (picked elsewhere)
     else if (act === 'stats' && window.SDStats && window.SDStats.isOpen) finishCoach(t);
-    else if (act === 'guns' && ((s.levels.mortar || 0) >= GUNS_AT || stepT > 90)) finishCoach(t);   // it happened, or long enough
+    else if (act === 'guns') { var gOpen = !!(window.SDRail && window.SDRail.tab === 'up'); if (gOpen && shownT > 0) gunsOpenT += dt;
+      // said once: after the gold-bar line has been up long enough to read, closing the panel ends it (it used to come back as a second and third telling)
+      if ((s.levels.mortar || 0) >= GUNS_AT || stepT > 90 || (!gOpen && gunsOpenT > 3)) finishCoach(t); }   // it happened, or long enough
   }
 
   /* ---------- per frame (ui.js tick) ---------- */
@@ -591,6 +608,8 @@
     if (meta !== curMeta) { curMeta = meta; cur = null; }
     var t = T(meta), screen = u.screen;
     if (s !== lastS) { lastS = s; kills = 0; if (cur && cur.kind === 'main') stepT = 0; }
+    for (var ki = 0; ki < evs.length; ki++) if (evs[ki].k === 'kill') kills++;
+    if (s) { if (s.wave !== waveN) { waveN = s.wave; waveT = 0; } waveT += dt; }
     // Command Core level-ups: a toast for every level (its card may wait for its screen)
     for (var i = 0; i < evs.length; i++) if (evs[i].k === 'cmdup') {
       var e = evs[i], names = (e.adds || []).map(function (k) { return CMD.info(k).name; });
@@ -625,11 +644,13 @@
       }
     }
     // a Command Core reveal outranks the more-guns lesson: it steps aside (unseen) and comes back after
-    if (cur && cur.kind === 'coach' && cur.key === 'guns' && pendingCoach(meta, 'run')) { cur = pendingCoach(meta, 'run'); stepT = 0; autoT = 0; shownT = 0; }
+    if (cur && cur.kind === 'coach' && cur.key === 'guns' && pendingCoach(meta, 'run')) { if (gunsOpenT > 3) t.seen.guns = 1; cur = pendingCoach(meta, 'run'); stepT = 0; autoT = 0; shownT = 0; }
     if (!cur) { hideCard(); return; }
     if (screen === 'run' && (!s || s.ended || s.overrun)) { hideCard(); return; }
     // the real action ends a step (checked before any wait below hides the card, so no event is missed)
     if (s && screen === 'run') { check(meta, s, evs, dt); if (!cur) { hideCard(); return; } }
+    // "Nice shot!" waits for the first kill (it was said 0.3 s after START, to an empty sky), and for the Mite's intro if one is due
+    if (cur.kind === 'main' && MAIN[cur.i].id === 'scrap' && shownT <= 0 && (kills < 1 || (I && I.queue && I.queue.length && enemyOnly(I) && stepT < 14))) { hideCard(); return; }
     // the upgrade step waits, card hidden, until the Mortar's next level is affordable (or bought)
     if (cur.kind === 'main' && MAIN[cur.i].id === 'upgrade' && s && s.scrap < Sim.upgradeCost(s, 'mortar')) { hideCard(); return; }
     // perk coach waits for the offer card; focus waits for an enemy; strike waits for a charge
@@ -640,7 +661,13 @@
     if (cur.kind === 'coach' && !t.skip && s && screen === 'run') {
       var act = (COACH[cur.key] || {}).act;
       if (act === 'perk' && !visible($('sdPerk')) && !visible($('sdPerkPill'))) { if (window.SDPerks && !window.SDPerks.offer(s)) finishCoach(t); hideCard(); return; }
-      if (act === 'focus' && !nearestBot(s)) { hideCard(); return; }
+      if (act === 'focus' && !bigBot(s)) { hideCard(); return; }
+      // "You can Prestige now" waits until the button really pays (it came a wave early, pointing at Research)
+      if (cur.key === 'tree' && !(Sim.prestigeValue && Sim.prestigeValue(s, false) > 0)) { hideCard(); return; }
+      // the numbers and the forecast are for a quiet moment, not the middle of a fight
+      if ((act === 'stats' || cur.key === 'readout') && s.phase !== 'break' && shownT <= 0) { hideCard(); return; }
+      // a new enemy (a boss above all) is on screen and its intro is due: an optional card the player isn't acting on steps aside and comes back after
+      if (shownT <= 0 && bossComing(meta, s)) { hideCard(); return; }
       if (act === 'strike' && window.SDStrike && !window.SDStrike.ready(s)) { hideCard(); return; }
     }
     if (screen === 'tree' && cur && cur.kind === 'coach' && t.skip) { autoT += dt; if (autoT > 7) finishCoach(t); }

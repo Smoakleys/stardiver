@@ -155,15 +155,25 @@ function noteStart() {
 // pacing (owner, 2026-12-16: "don't get rid of cinematics, restructure so things just go more naturally"): never two back to
 // back. What the player just bought (a build, a second gun) plays right away, DEF_GAP s after anything before it (owner,
 // 2026-12-16: the "Second ..." came late when buying several); a new enemy waits for BREATHE s of play after the last one.
-var BREATHE = 6, DEF_GAP = 1;
-function rank(q) { return q.key === 'def:mortar' ? -1 : q.def ? 0 : 1; }
-function pickNext(s, defOnly) {
+// A boss is the exception (blind review 2026-12-23: the first Warden came and died unannounced, its intro played on the next
+// wave's): it goes ahead of other enemies and waits only BOSS_GAP s after the last intro. A held intro moves on by itself
+// after HOLD_MAX s without a tap, so an unattended phone never sits in slow motion while the planet is hit.
+var BREATHE = 6, DEF_GAP = 1, BOSS_GAP = 2, HOLD_MAX = 6;
+function isBoss(q) { return !q.def && !!q.bot && (q.bot.boss || q.bot.type === 'super' || q.key === 'boss' || q.key === 'super'); }
+function rank(q) { return q.key === 'def:mortar' ? -1 : q.def ? 0 : isBoss(q) ? 0.5 : 1; }
+// mode: 'def' = only the player's own buys, 'pri' = buys and bosses, falsy = anything
+function pickNext(s, mode) {
   var bi = -1;
-  for (var i = 0; i < queue.length; i++) { var q = queue[i]; if (defOnly && !q.def) continue;
+  for (var i = 0; i < queue.length; i++) { var q = queue[i]; if (mode && !q.def && !(mode === 'pri' && isBoss(q))) continue;
     if (bi < 0 || rank(q) < rank(queue[bi])) bi = i; }
   return bi < 0 ? null : queue.splice(bi, 1)[0];
 }
 function defWaiting() { for (var i = 0; i < queue.length; i++) if (queue[i].def) return true; return false; }
+function bossWaiting() { for (var i = 0; i < queue.length; i++) if (isBoss(queue[i]) && queue[i].bot.hp > 0) return true; return false; }
+function gapOK() { return gapT <= 0 || (BREATHE - gapT >= DEF_GAP && defWaiting()) || (BREATHE - gapT >= BOSS_GAP && bossWaiting()); }
+// the tutorial asks these: is an intro due right now (so an optional card should step aside), and is it a boss
+function due() { return !cur && queue.length > 0 && gapOK() && !(shopping() && !defWaiting()); }
+function bossDue() { return due() && bossWaiting(); }
 // owner (2026-12-20): "Intro scenes need to not interrupt tutorial stuff (mortar upgrade example)". A tutorial step the player
 // is on (its card up, or them carrying it out in the Upgrades panel) always goes first; every step ends by itself within ~30 s,
 // so TUT_WAIT is only a safety net. And a new enemy never cuts into the player's shopping: while the Upgrades panel is open
@@ -247,16 +257,15 @@ function handle(evs, s, meta, dtReal) {
       var g = C ? C.get() : null;
       if (g && (g.took !== cur.took || !g.pin || g.pin.key !== 'intro') && !cur.returned) cut();
       else if (C && !cur.returned && (cur.def || alive(s, cur.bot))) C.pinTo(cur.x, cur.y, cur.sx, cur.sy, cur.zoom, PUNCH, 'intro', 'out');   // same key: only the held point moves
-      if (!cur.ended && cur.rel === Infinity && cur.t > HOLD) { cur.wait += cur.t - HOLD; cur.t = HOLD; }   // held until a tap
+      if (!cur.ended && cur.rel === Infinity && cur.t > HOLD) { cur.wait += cur.t - HOLD; cur.t = HOLD; if (cur.wait >= HOLD_MAX) cur.rel = cur.t; }   // held until a tap (or HOLD_MAX s)
       if (!cur.ended && cur.t >= cur.rel) { unspot(); giveBack(); }
       if (!cur.ended && cur.t >= cur.rel + OUT) finish();
     } else { cur.endT += dt; if (cur.endT >= END_FAST) finish(); }
   } else if (gapT > 0) gapT -= dt;
   if (!cur && queue.length && tutUp()) heldT += dt; else if (!queue.length) heldT = 0;
-  var defGo = gapT > 0 && BREATHE - gapT >= DEF_GAP && defWaiting();   // the player's own buys don't wait out the breather
-  if (!cur && (gapT <= 0 || defGo) && queue.length && !s.overrun && !s.ended) {
+  if (!cur && gapOK() && queue.length && !s.overrun && !s.ended) {
     var busy = (C && ((C.isInteracting && C.isInteracting()) || C.get().following)) || blocked();
-    if (!busy) { var q = pickNext(s, gapT > 0 || shopping()); if (q) { heldT = 0; if (!start(s, meta, q)) { /* nothing alive to show */ } } }
+    if (!busy) { var q = pickNext(s, shopping() ? 'def' : gapT > 0 ? 'pri' : null); if (q) { heldT = 0; if (!start(s, meta, q)) { /* nothing alive to show */ } } }
   }
   hudSync();
 }
@@ -321,7 +330,7 @@ if (root.document && root.addEventListener) {
   root.addEventListener('keydown', function (ev) { if (active() && (ev.key === ' ' || ev.key === 'Enter')) { next(); ev.preventDefault(); ev.stopPropagation(); } }, true);
 }
 
-root.SDIntro = { handle: handle, next: next, play: play, yielding: yielding, view: view, active: active, timeScale: timeScale, seen: seen, reset: reset, KINDS: KINDS, DEFS: DEFS, T: T,
+root.SDIntro = { handle: handle, next: next, play: play, yielding: yielding, due: due, bossDue: bossDue, view: view, active: active, timeScale: timeScale, seen: seen, reset: reset, KINDS: KINDS, DEFS: DEFS, T: T,
   get queue() { return queue.map(function (q) { return q.key; }); }, get played() { return played; } };
 if (typeof module !== 'undefined' && module.exports) module.exports = root.SDIntro;
 })(typeof window !== 'undefined' ? window : this);
