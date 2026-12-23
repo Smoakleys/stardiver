@@ -487,6 +487,17 @@
     stepT = 0; shownT = 0; armedSeen = false; prefAt = null; autoT = 0; gunsOpenT = 0;
     save();
   }
+  // LATER means later: the first time an optional card is put off it steps away (not marked seen) and returns SNOOZE game
+  // seconds on; the second time it is done for good (blind review 2026-12-23: ignored cards vanished for the whole session)
+  var SNOOZE = 45, snoozeAt = {};
+  function putOff(t, s) {
+    if (!cur || cur.kind !== 'coach') return;
+    t.snz = t.snz || {};
+    if (t.snz[cur.key] || cur.key === 'run2' || cur.key === 'guns' || !s) { finishCoach(t); return; }
+    t.snz[cur.key] = 1; snoozeAt[cur.key] = (isFinite(s.t) ? s.t : 0) + SNOOZE;
+    cur = null; stepT = 0; shownT = 0; armedSeen = false; prefAt = null; autoT = 0; save();
+  }
+  function snoozed(k, s) { var at = snoozeAt[k]; if (at === undefined) return false; var now = s && isFinite(s.t) ? s.t : 0; if (now >= at || now < at - SNOOZE - 1) { delete snoozeAt[k]; return false; } return true; }
   function go(meta) {
     var t = T(meta), u = U(), s = u && u.state; if (!cur || !t) return;
     if (cur.kind === 'main') {
@@ -494,7 +505,8 @@
       if (id === 'upgrade') t.upLater = 1;   // put off (LATER or a battlefield tap): the next line doesn't praise an upgrade
       if (id === 'start' && s) { s.hold = false; if (s.wave === 0 && s.phase === 'break') s.phaseT = Math.min(s.phaseT, 0.4); }
       finishMain(t);
-    } else finishCoach(t);
+    } else if (OPT[(COACH[cur.key] || {}).act] && !tapOK(meta) && !t.skip) putOff(t, s);
+    else finishCoach(t);
   }
   function skip(meta) {
     var t = T(meta); if (!t) return;
@@ -557,7 +569,7 @@
       var e = ls[i]; if (e.lv > lv) break;
       var adds = (e.adds || []).slice(); if (adds.indexOf('tree') >= 0) adds.push('treeuse');
       for (var j = 0; j < adds.length; j++) {
-        var k = adds[j]; if (t.seen[k] || k === 'mortar') continue;
+        var k = adds[j]; if (t.seen[k] || k === 'mortar' || snoozed(k, lastS)) continue;
         if (where(k) !== screen) continue;
         // the reveal lists the level's things once (at its first card)
         var first = true; for (var q = 0; q < j; q++) if (t.seen[adds[q]]) first = false;
@@ -586,7 +598,7 @@
     }
     var k = cur.key, act = (COACH[k] || {}).act;
     if (t.skip) { autoT += dt; if (autoT > 7) finishCoach(t); return; }   // skipped: the reveal card alone, gone after 7 s
-    if ((OPT[act] || act === 'info') && shownT > OPT_T) { finishCoach(t); return; }   // never stuck for good on something the player puts off
+    if ((OPT[act] || act === 'info') && shownT > OPT_T) { if (OPT[act]) putOff(t, s); else finishCoach(t); return; }   // never stuck for good on something the player puts off
     if (act === 'build' && isBuilt(s, k)) finishCoach(t);
     else if (act === 'defense' && (s.defense || 0) > 0) finishCoach(t);
     else if (act === 'strike') { if (window.SDInRunUI && window.SDInRunUI.armed) armedSeen = true;
@@ -667,7 +679,7 @@
       if (act === 'perk' && !visible($('sdPerk')) && !visible($('sdPerkPill'))) { if (window.SDPerks && !window.SDPerks.offer(s)) finishCoach(t); hideCard(); return; }
       if (act === 'focus' && !bigBot(s)) { hideCard(); return; }
       // "Tap Defense" waits until the first level is affordable (playtester: it asked with 4 scrap against a price of 40)
-      if (act === 'defense' && shownT <= 0 && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { hideCard(); return; }
+      if (act === 'defense' && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { hideCard(); return; }
       // "You can Prestige now" waits until the button really pays (it came a wave early, pointing at Research)
       if (cur.key === 'tree' && !(Sim.prestigeValue && Sim.prestigeValue(s, false) > 0)) { hideCard(); return; }
       // the numbers and the forecast are for a quiet moment, not the middle of a fight
@@ -678,7 +690,8 @@
     }
     if (screen === 'tree' && cur && cur.kind === 'coach' && t.skip) { autoT += dt; if (autoT > 7) finishCoach(t); }
     if (!cur) { hideCard(); return; }
-    if (!card.classList.contains('hidden') && want.show) shownT += dt;   // time it has really been on screen
+    var rn = performance.now(), rdt = Math.max(0, Math.min(0.25, (rn - (handle._rn || rn)) / 1000)); handle._rn = rn;
+    if (!card.classList.contains('hidden') && want.show) shownT += rdt;   // real seconds on screen: reading time doesn't halve at 2x speed
     renderCard(meta, s);
     // the details bubble is open: the player is doing it. The card stands aside (it can't fit beside the bubble on a phone,
     // and it would sit on the bubble's buttons); the light stays on what to tap
