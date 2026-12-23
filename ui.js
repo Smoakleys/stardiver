@@ -186,12 +186,14 @@
 
   /* ---------- layout ---------- */
   var dockCollapsed = false;
+  // the boss bar and toasts hang under the top strip, whose height changes (notch size known late, "ARMORED" line, goal line)
+  function placeUnderTop(topH) { ui.stack.style.top = (topH + 4) + 'px'; ui.toasts.style.top = (topH + 44) + 'px'; }
+  if (window.ResizeObserver) new ResizeObserver(function () { placeUnderTop(ui.top.getBoundingClientRect().bottom); }).observe(ui.top, { box: 'border-box' });   // border-box: the notch is padding
   function doResize() {
     var w = window.innerWidth, h = window.innerHeight, dpr = window.devicePixelRatio || 1;
     var topH = ui.top.getBoundingClientRect().bottom;
     var botH = Math.max(0, h - ui.dock.getBoundingClientRect().top);
-    ui.stack.style.top = (topH + 4) + 'px';
-    ui.toasts.style.top = (topH + 44) + 'px';
+    placeUnderTop(topH);
     if (R) {
       try { R.resize(w, h, dpr, { top: Math.round(topH), bottom: Math.round(botH) }); } catch (e) { logRenderErr(e); }
     }
