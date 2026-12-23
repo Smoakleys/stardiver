@@ -59,7 +59,7 @@
     '#hudC{display:flex;flex-direction:column;align-items:center;min-width:112px}',
     '#waveLbl{flex-direction:column;align-items:center;gap:0;font-size:10px;letter-spacing:.32em;padding-left:.32em;line-height:1;color:var(--dim)}',
     '#waveNum{display:block;font-size:34px;font-weight:700;letter-spacing:-.01em;line-height:1;margin-top:2px;color:#fff;',
-    'text-shadow:0 0 14px rgba(143,216,255,.35),0 1px 2px rgba(0,0,0,.9);transition:color .3s,text-shadow .3s}',
+    'text-shadow:0 0 14px rgba(255,240,200,.25),0 1px 2px rgba(0,0,0,.9);transition:color .3s,text-shadow .3s}',
     '#waveNum.bump{animation:sdhBump .55s var(--ease)}@keyframes sdhBump{0%{transform:scale(1.35);color:var(--accent)}100%{transform:scale(1)}}',
     '#hudC.dread #waveNum{color:#ff6b80;text-shadow:0 0 16px rgba(226,52,79,.6),0 1px 2px rgba(0,0,0,.9)}#hudC.dread #waveLbl{color:#ff8a9b}',
     '#waveLbl #sdModTag{font-size:10px;line-height:1;margin-top:4px;letter-spacing:.2em;padding-left:.2em}',
@@ -72,7 +72,7 @@
     '#sdhHp.low{color:var(--crimson)}#sdhHp.hit{color:#ff8a9b}',
     '#sdhBars{display:flex;flex-direction:column;gap:3px;width:100%;max-width:112px}',
     '#sdhHpBar{height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}',
-    '#sdhHpBar i{display:block;height:100%;background:rgba(233,238,246,.85);transform-origin:left center;transition:transform .25s linear,background .3s}',
+    '#sdhHpBar i{display:block;height:100%;background:rgba(255,248,230,.85);transform-origin:left center;transition:transform .25s linear,background .3s}',
     '#sdhHpBar.low i{background:var(--crimson)}',
     '#hudL #shield{position:static;height:3px;display:block}#hudL #shield b{display:none}#hudL #shield .tr{height:3px;border-radius:2px}',
     // scrap over SP, right-aligned
@@ -89,7 +89,7 @@
     '#sdhRail button{pointer-events:auto;position:relative;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;border-color:var(--hair2);',
     'background:var(--glass);color:var(--dim);display:flex;align-items:center;justify-content:center;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}',
     '#sdhRail button::after{content:"";position:absolute;left:-4px;right:-4px;top:-4px;bottom:-4px}',
-    '#sdhRail button.on{color:var(--accent);border-color:rgba(143,216,255,.5)}#sdhRail svg{width:16px;height:16px}',
+    '#sdhRail button.on{color:var(--accent);border-color:rgba(255,198,90,.5)}#sdhRail svg{width:16px;height:16px}',
     // paused card
     '#sdhPaused{position:absolute;inset:0;z-index:13;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}',
     '#sdhPaused .pb{font-size:13px;font-weight:600;letter-spacing:.42em;padding-left:.42em;color:var(--text);text-shadow:0 0 12px rgba(0,0,0,.9)}',
@@ -97,14 +97,14 @@
     // upgrade buttons: target chip in place of the x2 hint, next-level gain on a third line
     '.up .hint{display:none}',
     '.up .sdh-chip{position:relative;flex:none;font-size:11px;font-weight:600;letter-spacing:.06em;line-height:1;padding:3px 5px;border-radius:6px;',
-    'border:1px solid rgba(143,216,255,.32);color:var(--accent);background:rgba(143,216,255,.06);touch-action:none}',
+    'border:1px solid rgba(255,198,90,.32);color:var(--accent);background:rgba(255,198,90,.06);touch-action:none}',
     '.up .sdh-chip::after{content:"";position:absolute;left:-6px;right:-6px;top:-7px;bottom:-7px}',
     '.up.poor .sdh-chip{opacity:.75}',
     '.up .sdh-gain{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;letter-spacing:.01em}',
     '.up .sdh-gain.x2{color:var(--gold);font-weight:600}',
     // settings rows
     '#settings .sdh-opt{min-height:36px;padding:0 10px;font-size:11px;font-weight:600;letter-spacing:.14em;border-color:var(--hair);background:transparent;color:var(--dim)}',
-    '#settings .sdh-opt.on{color:var(--accent);border-color:rgba(143,216,255,.4)}',
+    '#settings .sdh-opt.on{color:var(--accent);border-color:rgba(255,198,90,.4)}',
     // reduce flashes / motion: no shaking or scaling UI animations either
     '.sdh-calm .up.shake,.sdh-calm .pip.hit,.sdh-calm .up.pulse,.sdh-calm .side.pulse,.sdh-calm .seg.cur i{animation:none !important}',
     '.sdh-calm .banner{animation-name:sdhFade !important}@keyframes sdhFade{0%{opacity:0}20%{opacity:1}75%{opacity:1}100%{opacity:0}}'
