@@ -18,6 +18,9 @@ tap and cinematic in order, for working out the why. The command exits with code
 
 Needs Playwright. Cloud sessions have it; on a fresh machine: `npm i -D playwright && npx playwright install chromium`.
 
+`node tools/playtest/chaos.js` (about a minute) is the rough-handling check: random taps mixed with leaving the app, reloads,
+turning the phone and losing. It reports script errors, a frozen battle and dead screens. Run it after touching saves, screens or input.
+
 ## The players
 
 | Player | Plays like |
