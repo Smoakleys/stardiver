@@ -206,9 +206,11 @@
     // choice): if the spot above collides, try below, then the top and the bottom of the free area, and keep the clearest
     var obs = [], tgt = G && !G.incard && !G.moving ? { l: G.x - G.w / 2 - 6, t: G.y - G.h / 2 - 6, r: G.x + G.w / 2 + 6, b: G.y + G.h / 2 + 6 } : null;
     if (tgt) obs.push(tgt);
+    // a moving enemy counts too, for more than a button does: dodging the EMP button used to put the card back over the boss
+    if (G && G.moving) obs.push({ l: G.x - G.w / 2 - 6, t: G.y - G.h / 2 - 6, r: G.x + G.w / 2 + 6, b: G.y + G.h / 2 + 6, k: 5 });
     ['gbBub', 'sdStrike', 'sdPerk', 'sdPerkPill', 'sdInfo'].forEach(function (id) { var e = $(id); if (e && visible(e)) { var r = e.getBoundingClientRect(); if (r.width > 0) obs.push({ l: r.left - 4, t: r.top - 4, r: r.right + 4, b: r.bottom + 4 }); } });
     if (obs.length) {
-      var hit = function (yy) { var a = 0; obs.forEach(function (o) { var w = Math.min(x + cw, o.r) - Math.max(x, o.l), h = Math.min(yy + ch, o.b) - Math.max(yy, o.t); if (w > 0 && h > 0) a += w * h; });
+      var hit = function (yy) { var a = 0; obs.forEach(function (o) { var w = Math.min(x + cw, o.r) - Math.max(x, o.l), h = Math.min(yy + ch, o.b) - Math.max(yy, o.t); if (w > 0 && h > 0) a += w * h * (o.k || 1); });
         if (tgt && G.y > yy && G.y < yy + ch && G.x > x && G.x < x + cw) a += 1e7;   // never over the middle of a big target
         return a; };
       var gp = G && G.arrow ? 60 : 14, cands = [y];
