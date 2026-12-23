@@ -1187,6 +1187,9 @@
     show: showSec,
     // the tutorial: bring section k to the top once per opening (later scrolling is the player's)
     reveal: function (k) { if (tab !== 'up' || revealed === k) return; revealed = k; if (curK !== k) showSec(k); },
+    // is row k (its buy button's middle) inside the visible part of the list, and bring it back if not
+    inView: function (k) { var t = tiles[k]; if (!t || t.sec.parentNode !== listBox) return true; var r = t.btn.getBoundingClientRect(), v = listBox.getBoundingClientRect(), m = r.top + r.height / 2; return m > v.top + 4 && m < v.bottom - 4; },
+    bringBack: function (k) { if (tab === 'up') showSec(k); },
     get current() { return curK; },
     close: function () { closeBubble(); closeSheet(); }, closeBubble: closeBubble, get bubble() { return bub.on; }, bubbleEl: bubEl,
     sheetEl: sheet, listEl: listBox, layout: function () { return LY; }, visArea: visArea,

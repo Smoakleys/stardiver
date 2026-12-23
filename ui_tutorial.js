@@ -206,9 +206,11 @@
     // choice): if the spot above collides, try below, then the top and the bottom of the free area, and keep the clearest
     var obs = [], tgt = G && !G.incard && !G.moving ? { l: G.x - G.w / 2 - 6, t: G.y - G.h / 2 - 6, r: G.x + G.w / 2 + 6, b: G.y + G.h / 2 + 6 } : null;
     if (tgt) obs.push(tgt);
+    // a marked enemy that would sit under the parked card counts for more than the EMP button (the card used to dodge the button and land on the enemy)
+    else if (G && G.moving) { var mr = G.w / 2 + 10; obs.push({ l: G.x - mr, t: G.y - mr, r: G.x + mr, b: G.y + mr, heavy: 1 }); }
     ['gbBub', 'sdStrike', 'sdPerk', 'sdPerkPill', 'sdInfo'].forEach(function (id) { var e = $(id); if (e && visible(e)) { var r = e.getBoundingClientRect(); if (r.width > 0) obs.push({ l: r.left - 4, t: r.top - 4, r: r.right + 4, b: r.bottom + 4 }); } });
     if (obs.length) {
-      var hit = function (yy) { var a = 0; obs.forEach(function (o) { var w = Math.min(x + cw, o.r) - Math.max(x, o.l), h = Math.min(yy + ch, o.b) - Math.max(yy, o.t); if (w > 0 && h > 0) a += w * h; });
+      var hit = function (yy) { var a = 0; obs.forEach(function (o) { var w = Math.min(x + cw, o.r) - Math.max(x, o.l), h = Math.min(yy + ch, o.b) - Math.max(yy, o.t); if (w > 0 && h > 0) a += w * h * (o.heavy ? 1000 : 1); });
         if (tgt && G.y > yy && G.y < yy + ch && G.x > x && G.x < x + cw) a += 1e7;   // never over the middle of a big target
         return a; };
       var gp = G && G.arrow ? 60 : 14, cands = [y];
@@ -424,7 +426,12 @@
   function nearestBot(s) { var b = null, bd = Infinity; for (var i = 0; i < s.bots.length; i++) { var o = s.bots[i]; if (!(o.hp > 0) || o.boss) continue; var d = Math.hypot(o.x, o.y); if (d < bd) { bd = d; b = o; } } return b; }
   // the Upgrades panel (ui_tabs.js): while it is closed (or Research is open) the Upgrades tab that opens it; once open, the buy
   // button of that defense's section (brought to the top once, then the scrolling is the player's)
-  function railEl(k) { var A = window.SDRail; if (!A) return null; if (A.tab !== 'up') return A.tabUpEl; if (A.reveal) A.reveal(k); return A.btnEl(k); }
+  function railEl(k) { var A = window.SDRail; if (!A) return null; if (A.tab !== 'up') return A.tabUpEl; if (A.reveal) A.reveal(k);
+    // scrolled out of the panel: the light must not follow the row under the tab bar (it ended up on Research). It goes out,
+    // and once the player's finger has rested a moment the row comes back
+    if (A.inView && !A.inView(k)) { if (performance.now() - lastTapAt > 1500 && performance.now() - backAt > 1000) { backAt = performance.now(); A.bringBack(k); } return null; }
+    return A.btnEl(k); }
+  var backAt = -1e9;
 
   function placeRing(meta, s) {
     var t = T(meta);
