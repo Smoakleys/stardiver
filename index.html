@@ -202,7 +202,11 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
          align-items: center; justify-content: center; padding: calc(var(--sat) + 16px) calc(var(--sar) + 18px) calc(var(--sab) + 16px) calc(var(--sal) + 18px); }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .card { width: 100%; max-width: 340px; background: var(--glass-hi); border: 1px solid var(--hair2); border-radius: 16px;
+        max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y;
         padding: 18px 16px 14px; box-shadow: 0 20px 60px rgba(0,0,0,0.55); animation: cardIn 0.35s var(--ease); }
+#turn { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+        background: var(--bg); color: var(--text); font-size: 15px; font-weight: 600; }
+#turn svg { width: 44px; height: 44px; color: #ffc65a; }
 @keyframes cardIn { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
 .card h2 { margin: 0 0 10px; font-size: 11px; font-weight: 600; color: var(--dim); letter-spacing: 0.3em; text-transform: uppercase; }
 .card p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; color: var(--text); }
@@ -328,6 +332,8 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
   <div id="treeBody"></div>
   <div id="treeFoot"><button id="launchBtn" class="primary">Launch run</button></div>
 </div>
+
+<div id="turn" class="hidden" role="status"><svg class="ic" viewBox="0 0 16 16"><rect x="5" y="2" width="6" height="12" rx="1.2"/><path d="M2.2 9.5A6 6 0 0 0 4 13M2 13h2v-2M13.8 6.5A6 6 0 0 0 12 3M14 3h-2v2"/></svg>Turn your phone upright</div>
 
 <div id="modal" class="scrim hidden"><div class="card" id="modalCard"></div></div>
 

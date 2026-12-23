@@ -127,6 +127,7 @@
     tapAt(q.x0, q.y0);
   }
   ['pointerup', 'pointercancel'].forEach(function (n) { canvas.addEventListener(n, up); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { ptrs = {}; nPtr = 0; multi = false; } });   // as in camera.js
   function view() { var R = window.SDRender; return R && R.getView ? R.getView() : null; }
   function toWorld(sx, sy) { var R = window.SDRender; if (R && R.screenToWorld) return R.screenToWorld(sx, sy); var C2 = window.SDCamera; return C2 && C2.screenToWorld ? C2.screenToWorld(sx, sy) : { x: sx, y: sy }; }
   // what is under a world point: the nearest bot / gun / station inside its touch radius

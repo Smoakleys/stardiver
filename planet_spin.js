@@ -3,7 +3,8 @@
    night side round with it. tools/make_planet_spin.py splits it into the bare surface (planet_albedo.jpg) and the
    fixed light it sits under (planet_maps.png: gain | offset | cloud shade). A tiny WebGL pass turns the surface and
    the clouds under that fixed light and render.js copies the result into its own canvases a few times a second.
-   No WebGL, or a lost context: render() returns null and render.js draws the still planet as before. */
+   A lost context keeps the last picture until it is
+   restored. No WebGL: render() returns null and render.js draws the still planet as before. */
 (function (root) {
   'use strict';
   const VS = 'attribute vec2 p; varying vec2 v; void main(){ v = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p, 0.0, 1.0); }';
@@ -35,7 +36,7 @@
     '  }',
     '}'].join('\n');
 
-  let gl = null, cv = null, prog = null, tex = null, srcs = null, dead = false, U = null;
+  let gl = null, cv = null, prog = null, tex = null, srcs = null, dead = false, lost = false, U = null;
   const out = { surf: null, clouds: null };
 
   function compile(type, src) { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; }
@@ -52,7 +53,8 @@
     const opt = { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false, stencil: false };
     gl = cv.getContext('webgl', opt) || cv.getContext('experimental-webgl', opt);
     if (!gl) return false;
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = true; }, false);
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; }, false);
+    cv.addEventListener('webglcontextrestored', () => { gl = null; lost = false; }, false);   // phones drop it in the background: build it again
     prog = gl.createProgram();
     gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
     gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
@@ -79,6 +81,7 @@
   // clockwise on screen). Returns { surf, clouds } (S x S canvases, the disc filling them like planet_base.png) or null.
   function render(imgs, angG, angC, S) {
     if (dead) return null;
+    if (lost) return out.surf ? out : null;   // the last picture stands until the context is back
     try {
       if (!gl) { if (!init(S, imgs)) { dead = true; return null; } }
       if (srcs.alb !== imgs.alb) { dead = true; return null; }
