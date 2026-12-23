@@ -51,8 +51,16 @@
     return d;
   }
 
+  // the game open in two tabs (a link tapped again opens a second one): each save carries its tab's stamp, so a tab left in
+  // the background never writes its old progress over the newer one, and reloads when it comes back
+  var TAB = Date.now().toString(36) + Math.random().toString(36).slice(2, 7), asleep = false;
+  function foreign() {
+    var raw = storageGet(), m = raw && /"by":"(\w+)"/.exec(raw.slice(0, 60));
+    return !!(m && m[1] !== TAB);
+  }
+
   function save() {
-    if (!meta) return;
+    if (!meta || (asleep && foreign())) return;
     try {
       meta.lastSeen = Date.now();
       var run = null;
@@ -60,7 +68,7 @@
         run = Sim.saveState(s);   // between waves: the live state; mid-wave: the start-of-wave save point
         run.savedAt = Date.now();
       }
-      storageSet(JSON.stringify({ v: SAVE_V, meta: meta, run: run, hints: hints }));
+      storageSet(JSON.stringify({ v: SAVE_V, by: TAB, meta: meta, run: run, hints: hints }));
     } catch (e) { /* never let saving break the game */ }
   }
 
@@ -106,7 +114,8 @@
     if (data.hints && typeof data.hints === 'object') Object.keys(data.hints).forEach(function (k) { if (data.hints[k]) hints[k] = 1; });
     var run = data.run;
     if (!run || typeof run !== 'object') {
-      // saved between runs (skill tree / overrun screen): go back to the tree
+      // saved between runs (skill tree / overrun screen): go back to the tree, or into the next run while the tree is still locked
+      if (!Sim.cmdHas(meta, 'tree')) { s = Sim.newRun(meta); screen = 'run'; return { fresh: false }; }
       s = null;
       screen = 'tree';
       return { fresh: false };
@@ -293,7 +302,7 @@
           break;
         case 'clear':
           banner('+' + fmt(e.bonus), e.perfect ? 'PERFECT ×' + D.wave.perfectMult : 'WAVE ' + e.w + ' CLEAR', 'gain' + (e.perfect ? ' perfect' : ''));
-          if (e.w === 50 && !meta.w50) milestone50();
+          if (e.w >= 50 && !meta.w50) milestone50();   // >=: a wave 50 won while the app was closed pays on the next clear
           break;
         case 'upgrade':
           if (e.tier) flashUp(e.wp);
@@ -354,6 +363,7 @@
     if (!s || screen !== 'run' || !ui.modal.classList.contains('hidden') || tutBusy() || panelUp()) return;
     bootT += dt;
     if (!hints.zoom) {
+      if (s.wave < 2 && !(meta.runs > 0)) return;   // the first wave is Vega's lesson, not a second one on top
       if (bootT > 1.6) {
         if (cam()) { zoomAtTip = camZoom(); showTip('zoom', 'Pinch to zoom', null, 4.5); } else hints.zoom = 1;
       }
@@ -383,6 +393,7 @@
     setText(ui.wave, String(Math.max(1, showW)));
     var inf = window.SDDev && window.SDDev.money;
     setText(ui.scrap, inf ? '\u221e' : fmt(s.scrap));
+    ui.sp.parentNode.classList.toggle('hidden', !inf && !(meta.sp > 0) && !(Sim.cmdOn() && Sim.cmdHas(meta, 'tree')));   // SP means nothing until Research opens
     setText(ui.sp, inf ? '\u221e' : commas(meta.sp));
     // zones
     for (var z = 0; z < pipEls.length; z++) {
@@ -557,6 +568,7 @@
     if (window.SDStats) { try { window.SDStats.decorate(ui.modalCard, s, meta, 'prestige'); } catch (e) { logRenderErr(e); } }   // run summary (ui_stats.js)
   });
 
+  function dropIntro() { var I = window.SDIntro; if (I && I.abort) { try { I.abort(meta); } catch (e) { logRenderErr(e); } } }
   var FALL_MS = 1500;   // the planet's last moment plays out (render.js 'overrun') before the card comes up
   // what skill points are worth: every SP ever earned makes all guns hit harder, for good (sim.js prestigePower)
   function mult(v) { return '&times;' + (v >= 100 ? commas(Math.round(v)) : v.toFixed(1)); }
@@ -566,6 +578,7 @@
   function onOverrun(note) {
     if (s.ended) return;
     s.ended = true;
+    dropIntro();
     stopHold();
     var full = Sim.prestigeValue(s, false);
     var spWas = meta.sp || 0, lifeWas = meta.lifetimeSp || 0;
@@ -823,12 +836,14 @@
     if (!s || screen !== 'run' || s.overrun || s.ended || s.phase === 'break' || dialogPause) return null;
     var I = D.idle || {}, run = Math.min(secs, I.maxSim || 900);
     if (!(run > 0)) return null;
+    dropIntro();   // the enemy it holds takes no damage: left in place it would fight the whole wave unkillable
     var w = s.wave, kills = 0;
     var r = Sim.resolveWave(s, run, I.dt || 1 / 30, function (evs, st) {
       for (var i = 0; i < evs.length; i++) if (evs[i].k === 'kill') kills++;
       var H = window.SDAway; if (H && typeof H.events === 'function') { try { H.events(evs, st); } catch (e) { /* hooks never break the game */ } }
     });
     acc = 0;
+    var leaveAway = function () { closeModal(); if (w >= 50 && !meta.w50) milestone50(); };   // wave 50 won while away still pays
     if (r.overrun) onOverrun('Wave ' + w + ' broke through.');
     else if (r.cleared) {
       stopHold();
@@ -836,7 +851,7 @@
         '<p>Wave ' + w + ' cleared' + (kills ? ', ' + commas(kills) + (kills === 1 ? ' kill' : ' kills') : '') + '.</p>' +
         '<div class="bigsp">+' + commas(r.bonus) + ' scrap' + (r.perfect ? ' <span class="dim">perfect</span>' : '') + '</div>' +
         goalLine(),
-        [{ label: 'Continue', cls: 'primary', fn: closeModal }], { pause: true, out: closeModal, id: 'awayCard' });
+        [{ label: 'Continue', cls: 'primary', fn: leaveAway }], { pause: true, out: leaveAway, id: 'awayCard' });
     }
     return r;
   }
@@ -876,17 +891,20 @@
   }
   document.addEventListener('pointerdown', function () { wakeRetryT = 0; syncWake(); }, true);   // a tap is a user gesture
 
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) {
-      hiddenPause = true; hiddenAt = Date.now(); stopHold(); save(); syncWake();
-    } else {
-      hiddenPause = false; last = 0; acc = 0;
-      if (hiddenAt) { var gone = Math.max(0, (Date.now() - hiddenAt) / 1000); awayResolve(gone * speed); welcomeBack(gone); }
-      hiddenAt = 0;
-      if (meta) meta.lastSeen = Date.now();
-      save(); syncWake();
-    }
-  });
+  function goHidden() {
+    if (hiddenPause) return;
+    hiddenPause = true; hiddenAt = Date.now(); stopHold(); save(); asleep = true; syncWake();
+  }
+  function comeBack() {
+    if (!hiddenPause) return;
+    if (foreign()) { window.location.reload(); return; }   // played on in another tab meanwhile: pick up from there
+    hiddenPause = false; asleep = false; last = 0; acc = 0;
+    if (hiddenAt) { var gone = Math.max(0, (Date.now() - hiddenAt) / 1000); awayResolve(gone * speed); welcomeBack(gone); }
+    hiddenAt = 0;
+    if (meta) meta.lastSeen = Date.now();
+    save(); syncWake();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) goHidden(); else comeBack(); });
   window.addEventListener('pagehide', save);
 
   // block pinch-zoom and page rubber-banding, except inside the scrollable tree list
@@ -911,7 +929,8 @@
     last = now;
     if (dtReal < 0) dtReal = 0;
     if (dtReal > 0.25) dtReal = 0.25;   // cap catch-up
-    var running = s && screen === 'run' && !hiddenPause && !dialogPause && !s.overrun && !s.ended && !(window.SDHud && window.SDHud.paused);
+    if (hiddenPause && !document.hidden) comeBack();   // frames run, so we are on screen: some phones skip the event
+    var running = s && screen === 'run' && !hiddenPause && !dialogPause && !sideways && !s.overrun && !s.ended && !(window.SDHud && window.SDHud.paused);
     if (running) {
       acc += dtReal * speed * timeScale();
       var guard = 0;
@@ -930,17 +949,25 @@
     if (window.SDArmory && s && evs.length) { try { window.SDArmory.handle(evs); } catch (e) { logRenderErr(e); } }   // Armory panel (ui_armory.js)
     if (window.SDTutorial) { try { window.SDTutorial.handle(evs, s, meta); } catch (e) { logRenderErr(e); } }   // tutorial + Command Core reveals (ui_tutorial.js)
     if (window.SDEnemiesUI && s) { try { window.SDEnemiesUI.handle(evs, s, meta); } catch (e) { logRenderErr(e); } }   // enemies2 toasts (ui_enemies.js)
-    if (window.SDIntro && s && screen === 'run') { try { window.SDIntro.handle(evs, s, meta, hiddenPause ? 0 : dtReal); } catch (e) { logRenderErr(e); } }   // first-sighting enemy intros (intro.js)
+    if (window.SDIntro && s && screen === 'run') { try { window.SDIntro.handle(evs, s, meta, hiddenPause || sideways ? 0 : dtReal); } catch (e) { logRenderErr(e); } }   // first-sighting enemy intros (intro.js)
     if (R && s) {
       try { R.frame(s, evs, hiddenPause ? 0 : dtReal); } catch (e) { logRenderErr(e); }
     }
     if (s) s.events.length = 0;
     if (s && s.overrun && !s.ended) onOverrun();
     if (screen === 'run') updateHUD();
-    updateHints(dtReal);
+    try { updateHints(dtReal); } catch (e) { logRenderErr(e); }   // a hint must never stop the autosave below
     if (now - lastSaveT > 10000) { lastSaveT = now; save(); }
     if (!(now - wakeT < 1000)) { wakeT = now; syncWake(); }
   }
+
+  /* ---------- a phone held sideways: the game is portrait. The battle holds until it is turned back ---------- */
+  var sideways = false, SIDE_MQ = window.matchMedia ? window.matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)') : null;
+  function syncSide() {
+    var on = !!(SIDE_MQ && SIDE_MQ.matches); if (on === sideways) return;
+    sideways = on; stopHold(); $('turn').classList.toggle('hidden', !on);
+  }
+  if (SIDE_MQ) { if (SIDE_MQ.addEventListener) SIDE_MQ.addEventListener('change', syncSide); else if (SIDE_MQ.addListener) SIDE_MQ.addListener(syncSide); syncSide(); }
 
   /* ---------- boot ---------- */
   var info = load();
@@ -957,7 +984,7 @@
     fmt: fmt, save: save, load: load, launchRun: launchRun, openTree: openTree, resetSave: resetSave,
     setSpeed: function (v) { speed = v === 2 || (v === 3 && window.SDLong && meta && window.SDLong.speeds(meta).indexOf(3) >= 0) ? v : 1; ui.speed.innerHTML = speed + '&times;'; ui.speed.classList.toggle('fast', speed > 1); }, tick: tick,
     setDock: setDock, get dockCollapsed() { return dockCollapsed; }, get hints() { return hints; }, waveProgress: waveProgress,
-    openSettings: openSettings, closeModal: closeModal, doResize: doResize, toast: toast, get dialogPause() { return dialogPause; }, get speed() { return speed; }
+    get sideways() { return sideways; }, openSettings: openSettings, closeModal: closeModal, doResize: doResize, toast: toast, get dialogPause() { return dialogPause; }, get speed() { return speed; }
   };
   if (meta.speed > 1) { window.SDUI.setSpeed(meta.speed); }
   welcomeBack(info.away);

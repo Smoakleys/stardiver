@@ -11,9 +11,9 @@
      Beam Lance as they open, Defense), each about the panel's height with scroll snap: the defense's art, its name if it fits,
      level / cap, the one or two stats the next level changes (exact, "22 → 23"), the target choice once Target Orders is open,
      and one big buy button with the scrap cost (tap = one level, hold = keep buying; BUILD when not built yet). The next locked
-     unlock is one short last section: a lock and its Command Core level number. The section at the top is the current one: it
-     is lit, and the camera eases (0.5 s) so that defense sits centred in the visible part of the screen above the panel
-     (SDCamera.pinTo). A pinch or drag by the player takes over; closing the panel recenters unless the player moved the camera.
+     unlock is one short last section: a lock, its name and the wave that opens it. The section at the top is the current one: it
+     is lit. While the panel is open the camera eases (0.5 s) so the whole planet sits centred in the visible part of the
+     screen above it, with room for the fight (SDCamera.pinTo). A pinch or drag by the player takes over; closing the panel recenters unless the player moved the camera.
    - Research: the same panel, holding the permanent progression bought with SP (skill tree tiers, Mastery, Depot, Awards). SP is
      spent only between runs (sim rule: SP never raises the power of a run in progress, see longterm.js), so in a run every price
      shows with an "after this run" state, and the skill-tree screen (between runs) uses this same look and buys.
@@ -153,7 +153,7 @@
     '.ds .pop{position:absolute;right:' + Math.round(BUYW / 2) + 'px;top:8px;transform:translateX(50%);font-weight:800;font-size:15px;color:var(--ww);text-shadow:0 0 8px rgba(255,198,90,.9);pointer-events:none;animation:dsPop .7s ease-out forwards}',
     '@keyframes dsPop{0%{opacity:0;transform:translate(50%,8px) scale(.7)}20%{opacity:1;transform:translate(50%,0) scale(1.15)}100%{opacity:0;transform:translate(50%,-18px) scale(1)}}',
     '.ds.lock{justify-content:center;gap:10px;height:' + LOCK_H + 'px;border-style:dashed;border-color:rgba(255,240,200,.22);background:transparent;color:var(--wd)}',
-    '.ds.lock svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.ds.lock b{font-weight:700;color:var(--ww)}',
+    '.ds.lock svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.ds.lock b{font-weight:700;letter-spacing:.08em;color:var(--ww)}.ds.lock .lw{font-weight:700;letter-spacing:.1em}',
     '.ds-pad{height:4px}',
     // buy amount (×1 / ×10 / MAX), top left of the panel
     '#shMul{position:absolute;left:8px;top:4px;height:32px;min-height:32px;min-width:58px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,198,90,.5);',
@@ -211,6 +211,7 @@
     '#tabMid #prestigeBtn{width:72px;flex-direction:row;gap:4px}#tabMid #prestigeBtn .pv{font-size:12px;white-space:nowrap}',
     '@media (max-width:350px){#tabBar .tab{width:78px}#tabMid .side{width:44px}#tabMid #prestigeBtn{width:58px}}',
     '#tabMid #prestigeBtn.ready{color:var(--rg);border-color:rgba(255,198,90,.6);box-shadow:0 0 12px rgba(255,198,90,.2)}',
+    '@media (max-width:350px){#tabBar .tab{width:80px}#tabMid{gap:6px}#tabMid .side{width:42px}#tabMid #prestigeBtn{width:58px}}',
     // research sheet
     '#resPane{display:flex;flex-direction:column;gap:6px}',
     '#resPane .rs-grid{display:grid;grid-template-columns:repeat(4,minmax(' + BTN_W + 'px,1fr));gap:8px}#resPane .rs-grid .gb{min-width:0;width:100%}',
@@ -397,6 +398,17 @@
     }
     return out;
   }
+  // the one change a row has room for: a new gun or drone, else the stat that grows most (a Mortar's first levels are about fire
+  // rate, +30% a level, and the row used to say damage 10 → 11)
+  function biggest(ls) {
+    var best = null, bg = -1;
+    for (var i = 0; i < ls.length; i++) {
+      if (ls[i][0] === 'Guns' || ls[i][0] === 'Drones') return ls[i];
+      var a = parseFloat(String(ls[i][1]).replace(/,/g, '')), b = parseFloat(String(ls[i][2]).replace(/,/g, '')), g = a > 0 && b > 0 ? Math.max(a / b, b / a) : 0;
+      if (g > bg + 1e-6) { bg = g; best = ls[i]; }
+    }
+    return best;
+  }
   // the stats n levels from now (what a ×10 / MAX press gives), exact
   function statLinesAt(s, k, n) {
     if (n <= 1) return statLines(s, k);
@@ -446,9 +458,9 @@
     return t;
   }
   function makeLock() {
-    var sec = el('section', 'ds lock', '<svg viewBox="0 0 22 22">' + G.lock + '</svg><b></b>');
+    var sec = el('section', 'ds lock', '<svg viewBox="0 0 22 22">' + G.lock + '</svg><b></b><span class="lw"></span>');
     sec.setAttribute('data-sec', 'lock'); sec.setAttribute('role', 'listitem');
-    var t = { sec: sec, btn: sec, ct: sec.querySelector('b') };
+    var t = { sec: sec, btn: sec, ct: sec.querySelector('b'), lw: sec.querySelector('.lw') };
     sec.addEventListener('click', function () { if (lockTile && lockTile.tz) toggleBubble({ kind: 'lock', tz: lockTile.tz }, sec); });
     return t;
   }
@@ -583,7 +595,7 @@
         if (ns && ns.rows[0]) rows = oneRow(ns.rows[0][0], trimNum(ns.rows[0][1]), R.row, 13);
       } else {
         var ls = pl.n > 1 ? statLinesAt(s, k, pl.n) : statLines(s, k);
-        if (ls[0]) rows = rowHtml(ls[0][0], ls[0][1], ls[0][2], R.row, 13);
+        var bl = k === 'defense' ? ls[0] : biggest(ls); if (bl) rows = rowHtml(bl[0], bl[1], bl[2], R.row, 13);
       }
       setHtml(t.st, rows);
       if (t._tg !== '') { t._tg = ''; setHtml(t.tg, ''); }
@@ -600,7 +612,7 @@
       var lbl = title(k) + (b ? ', level ' + L : ', not built') + (mx ? ', at its cap' : ', ' + (b ? 'upgrade' + (pl.n > 1 ? ' ' + pl.n + ' levels' : '') : 'build') + ' for ' + Math.ceil(c) + ' scrap');
       if (t._lbl !== lbl) { t._lbl = lbl; t.btn.setAttribute('aria-label', lbl); }
     }
-    if (lockTile) fitText(lockTile.ct, String(lockTile.tz.wave || 1), 60, 16, 11, 0);
+    if (lockTile) { fitText(lockTile.ct, String(CMD.info(lockTile.tz.k).name || '').toUpperCase(), 170, 13, 10, 0.08); fitText(lockTile.lw, 'WAVE ' + (lockTile.tz.wave || 1), 80, 11, 10, 0.1); }
     pickCur();
   }
 
@@ -625,7 +637,7 @@
   window.addEventListener('resize', function () { layout(); if (tab === 'up') { camKey = ''; pickCur(true); } });
 
   /* ---------- the current section: the one at the top of the scroll view (worked out from the known section height) ---------- */
-  var curK = '', camKey = '', camMount = null, tookAt = -1, camOwn = false, revealed = '', revealAt = 0;
+  var curK = '', camKey = '', tookAt = -1, camOwn = false, revealed = '', revealAt = 0;
   function inView(k) { var i = upKeys().indexOf(k), top = i * stride(), y = listBox.scrollTop || 0; return i < 0 || (top >= y - 2 && top + RH <= y + (listBox.clientHeight || LY.view) + 2); }
   function stride() { return RH + RGAP; }
   function upKeys() { var u = U(), s = u && u.state; return s && s.levels ? items(s) : []; }
@@ -667,50 +679,38 @@
   // the list scrolls on a phone (the page blocks touchmove otherwise)
   listBox.addEventListener('touchmove', function (e) { if (!(e.touches && e.touches.length > 1)) e.stopPropagation(); }, { passive: true });
 
-  /* ---------- the camera follows the current defense: centred in the visible part of the screen above the panel ---------- */
+  /* ---------- the camera holds the planet centred in the visible part of the screen above the panel ---------- */
   function Cam() { var c = window.SDCamera; return c && c.pinTo && c.get ? c : null; }
   function visArea() {
     var tb = topEl && topEl.getBoundingClientRect ? topEl.getBoundingClientRect().bottom : 0, cl = cmdLine && cmdLine.getBoundingClientRect ? cmdLine.getBoundingClientRect().bottom : 0;
     var top = Math.max(tb || 0, cl || 0); if (!(top > 0)) top = 64;
     return { top: top, bottom: LY.top, x: LY.W / 2, y: Math.round((top + LY.top) / 2) };
   }
-  // the world point a defense is shown by: its mount nearest the view (the one already chosen stays chosen), the station, the planet
-  function secPoint(s, k) {
-    var P = D.world.planetR;
-    if (k === 'defense' || !isBuilt(s, k)) return { x: 0, y: 0, id: 'planet' };
-    if (k === 'station' && Sim.stationPos) { var sp = Sim.stationPos(s, 0); return { x: sp.x, y: sp.y, id: 'station' }; }
-    var ms = (s.mounts || []).filter(function (m) { return m.wp === k; }); if (!ms.length) return { x: 0, y: 0, id: 'planet' };
-    var m = null, i;
-    if (camMount !== null) for (i = 0; i < ms.length; i++) if (ms[i].id === camMount) m = ms[i];
-    if (!m) { var c = Cam(), va = visArea(), at = c && c.screenToWorld ? c.screenToWorld(va.x, va.y) : { x: 0, y: 0 }, bd = Infinity;
-      for (i = 0; i < ms.length; i++) { var d = Math.hypot(Math.cos(ms[i].ang) * P - at.x, Math.sin(ms[i].ang) * P - at.y); if (d < bd) { bd = d; m = ms[i]; } } }
-    return { x: Math.cos(m.ang) * P, y: Math.sin(m.ang) * P, id: m.id };
-  }
-  // a little zoom, never so much that the planet leaves the visible part
   function aimZoom(va) { var R = window.SDRender, v = R && R.getView ? R.getView() : null, base = v && v.K > 0 && v.zoom > 0 ? v.K / v.zoom : 0.88;
-    return Math.max(1, Math.min(1.25, (va.bottom - va.top) / (4.4 * D.world.planetR * base))); }
+    return Math.max(0.5, Math.min(1, (va.bottom - va.top) / (2 * ROOM_R * base))); }
   var PAN_T = 0.5;
+  // The panel keeps the whole planet, centred, with room around it for the fight (it used to centre the defense being bought:
+  // the view swung round with the orbiting station, or sat on the Railgun with the attack out of sight)
+  var ROOM_R = 118;   // world radius kept in view above the panel, as far as the screen allows
   function aim(k) {
     var c = Cam(), u = U(), s = u && u.state; if (!c || !s || !live() || !k) return;
-    if (k !== camKey) camMount = null;
-    var p = secPoint(s, k), va = visArea();
-    camMount = typeof p.id === 'number' ? p.id : null;
-    c.pinTo(p.x, p.y, va.x, va.y, aimZoom(va), PAN_T, k + ':' + p.id);
+    var va = visArea();
+    c.pinTo(0, 0, va.x, va.y, aimZoom(va), PAN_T, 'planet');
     camKey = k; tookAt = c.get().took; camOwn = true;
   }
-  // per tick: keep the held point on a moving target (the orbiting station, a mount that glides); stop once the player moved the camera
+  // per tick: keep the planet centred if the visible part changes (rotation, the unlock line going); stop once the player moved the camera
   function keepAim() {
     var c = Cam(); if (!c || tab !== 'up' || !camOwn || !camKey) return;
     if (window.SDIntro && window.SDIntro.active && window.SDIntro.active()) return;   // an enemy intro holds the camera; it pins back here when done
     var g = c.get(); if (!g.pinned || g.took !== tookAt) return;
     var u = U(), s = u && u.state; if (!s || !live()) return;
-    var p = secPoint(s, camKey), va = visArea();
-    c.pinTo(p.x, p.y, va.x, va.y, g.pin ? g.pin.z : aimZoom(va), PAN_T, camKey + ':' + p.id);
+    var va = visArea();
+    c.pinTo(0, 0, va.x, va.y, g.pin ? g.pin.z : aimZoom(va), PAN_T, 'planet');
   }
   // closing: back to the normal view, unless the player moved the camera since the last pan
   function releaseCam() {
     var c = Cam(); if (!c || !camOwn) { camOwn = false; return; }
-    camOwn = false; camKey = ''; camMount = null;
+    camOwn = false; camKey = '';
     if (c.get().took === tookAt) c.recenter(); else if (c.unpin) c.unpin();
   }
 
@@ -1177,6 +1177,7 @@
   }
   requestAnimationFrame(frame);
   window.addEventListener('blur', stopHold);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stopHold(); });
 
   var API = {
     ready: ready, bought: bought, refresh: refresh, handle: handle, buy: buy, items: function () { var u = U(); return items(u && u.state); },
@@ -1195,6 +1196,9 @@
       if (revealed === k && inView(k)) { revealAt = 0; return; }
       revealed = k; revealAt = n; showSec(k);
     },
+    // is row k (its buy button's middle) inside the visible part of the list, and bring it back if not
+    inView: function (k) { var t = tiles[k]; if (!t || t.sec.parentNode !== listBox) return true; var r = t.btn.getBoundingClientRect(), v = listBox.getBoundingClientRect(), m = r.top + r.height / 2; return m > v.top + 4 && m < v.bottom - 4; },
+    bringBack: function (k) { if (tab === 'up') showSec(k); },
     get current() { return curK; },
     close: function () { closeBubble(); closeSheet(); }, closeBubble: closeBubble, get bubble() { return bub.on; }, bubbleEl: bubEl,
     sheetEl: sheet, listEl: listBox, layout: function () { return LY; }, visArea: visArea,

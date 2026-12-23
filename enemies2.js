@@ -226,7 +226,7 @@ function step(s, dt) {
 }
 
 /* ---------- defense (#12) ---------- */
-function defOpen(s) { return on('defense') && (!H || !H.unlocked || H.unlocked(s, 'defense')) && ((s.defense || 0) > 0 || s.wave >= E().def.from); }   // Command Core opens it
+function defOpen(s) { return on('defense') && (!H || !H.unlocked || H.unlocked(s, 'defense')) && ((s.defense || 0) > 0 || Math.max(s.wave, (s.highestCleared || 0) + 1) >= E().def.from); }   // Command Core opens it
 function defMaxed(s) { return (s.defense || 0) >= (E().def.max || 1e9); }
 function defCost(s) { const F = E().def; return Math.ceil(F.costBase * Math.pow(F.costGrowth, s.defense || 0)); }
 function buyDefense(s) {

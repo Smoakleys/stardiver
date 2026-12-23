@@ -158,7 +158,7 @@ function noteStart() {
 // A boss is the exception (blind review 2026-12-23: the first Warden came and died unannounced, its intro played on the next
 // wave's): it goes ahead of other enemies and waits only BOSS_GAP s after the last intro. A held intro moves on by itself
 // after HOLD_MAX s without a tap, so an unattended phone never sits in slow motion while the planet is hit.
-var BREATHE = 6, DEF_GAP = 1, BOSS_GAP = 2, HOLD_MAX = 6;
+var BREATHE = 6, DEF_GAP = 1, BOSS_GAP = 2, HOLD_MAX = 6, STALE = 40, zFor = null, zMax = 0;
 function isBoss(q) { return !q.def && !!q.bot && (q.bot.boss || q.bot.type === 'super' || q.key === 'boss' || q.key === 'super'); }
 function rank(q) { return q.key === 'def:mortar' ? -1 : q.def ? 0 : isBoss(q) ? 0.5 : 1; }
 // mode: 'def' = only the player's own buys, 'pri' = buys and bosses, falsy = anything
@@ -211,8 +211,18 @@ function giveBack() {
 // the player took over (drag, pinch, wheel, double tap) or another pin replaced ours: end now, leave the camera alone
 function cut() { if (!cur || cur.ended) return; unspot(); cur.cutScale = scaleNow(); cur.ended = true; cur.returned = true; cur.endT = 0; }
 
+// the game left the battle under an intro (the app went to the background, the run ended): drop it at once, so nothing keeps
+// its no-damage mark and the next screen gets its taps. An enemy whose name was never up is introduced again next time.
+function abort(meta) {
+  queue.length = 0; if (!cur) return;
+  unspot(); giveBack();
+  if (meta && !cur.ended && cur.t < TAP_MIN && (cur.bot || cur.key === 'def:mortar')) delete seenMap(meta)[cur.key];
+  cur = null; gapT = BREATHE; sinceEnd = 0; hudSync();
+}
+
 function handle(evs, s, meta, dtReal) {
   if (!s || !s.bots) return;
+  beat = nowS();
   var dt = Math.min(0.1, Math.max(0, +dtReal || 0));
   sinceEnd += dt;
   if (s !== lastS) { lastS = s; mark = s.nextId || 0; queue.length = 0; gunN = {}; if (cur) { cut(); unspot(); cur = null; } }
@@ -223,8 +233,8 @@ function handle(evs, s, meta, dtReal) {
     for (var i = i0; i < s.bots.length; i++) {
       var b = s.bots[i];   // oldest first, so a kind's first spawned unit is the one shown
       if (SILENT[b.type]) { seenMap(meta)[b.type] = 1; continue; }
-      if (KINDS[b.type] && !seen(meta, b.type) && !queued(b.type)) queue.push({ key: b.type, bot: b });
-      if (b.elite && !seen(meta, 'elite') && !queued('elite')) queue.push({ key: 'elite', bot: b });
+      if (KINDS[b.type] && !seen(meta, b.type) && !queued(b.type)) queue.push({ key: b.type, bot: b, age: 0 });
+      if (b.elite && !seen(meta, 'elite') && !queued('elite')) queue.push({ key: 'elite', bot: b, age: 0 });
     }
   }
   for (var j = 0; j < (evs ? evs.length : 0); j++) {
@@ -263,6 +273,14 @@ function handle(evs, s, meta, dtReal) {
     } else { cur.endT += dt; if (cur.endT >= END_FAST) finish(); }
   } else if (gapT > 0) gapT -= dt;
   if (!cur && queue.length && tutUp()) heldT += dt; else if (!queue.length) heldT = 0;
+  // an enemy that has waited STALE s for its turn (the player lives in the Upgrades panel) is old news: it is marked seen without
+  // a scene, instead of taking the screen waves later (blind review: the Splitter's intro played 20 waves after it arrived).
+  // And no new-enemy scene starts while the planet is nearly lost (the Jammer's played as the planet fell).
+  var zs = 0; for (var zi = 0; zi < (s.zones || []).length; zi++) zs += Math.max(0, +s.zones[zi] || 0);
+  if (s !== zFor) { zFor = s; zMax = 0; } if (zs > zMax) zMax = zs;
+  var dire = zMax > 0 && zs < zMax * 0.2;
+  for (var qi = queue.length - 1; qi >= 0; qi--) { var qq = queue[qi]; if (qq.def) continue; qq.age = (qq.age || 0) + dt; if (qq.age > STALE) { seenMap(meta)[qq.key] = 1; queue.splice(qi, 1); } }
+  if (dire && !defWaiting()) { hudSync(); return; }
   if (!cur && gapOK() && queue.length && !s.overrun && !s.ended) {
     var busy = (C && ((C.isInteracting && C.isInteracting()) || C.get().following)) || blocked();
     if (!busy) { var q = pickNext(s, shopping() ? 'def' : gapT > 0 ? 'pri' : null); if (q) { heldT = 0; if (!start(s, meta, q)) { /* nothing alive to show */ } } }
@@ -294,8 +312,13 @@ function scaleNow() {
   return 1 - (1 - lo) * d * (1 - u);
 }
 function timeScale() { var v = scaleNow(); return isFinite(v) ? Math.max(0.05, Math.min(1, v)) : 1; }
-function active() { return !!cur && !cur.ended; }
-function reset() { unspot(); cur = null; queue.length = 0; gapT = 0; lastS = null; mark = 0; chain = 0; sinceEnd = 99; }
+// beat: when handle() last ran. ui.js only calls it on the run screen, so an intro caught by the planet's fall (or any screen
+// change) stopped ticking but kept eating every tap: "Spend skill points" on the loss card did nothing until a reload
+// (blind review 2026-12-23). An intro nobody is ticking is not active, and is put away.
+var beat = -1e9;
+function ticking() { return nowS() - beat < 0.7; }
+function active() { if (cur && !ticking()) { unspot(); cur = null; queue.length = 0; hudSync(); } return !!cur && !cur.ended; }
+function reset() { unspot(); cur = null; queue.length = 0; gapT = 0; lastS = null; mark = 0; chain = 0; sinceEnd = 99; hudSync(); }
 
 // the player's tap: moves off the intro once the name is up (earlier taps are swallowed and do nothing)
 function next() {
@@ -335,7 +358,7 @@ if (root.document && root.addEventListener) {
   root.addEventListener('keydown', function (ev) { if (active() && (ev.key === ' ' || ev.key === 'Enter')) { next(); ev.preventDefault(); ev.stopPropagation(); } }, true);
 }
 
-root.SDIntro = { handle: handle, next: next, play: play, yielding: yielding, due: due, bossDue: bossDue, view: view, active: active, timeScale: timeScale, seen: seen, reset: reset, KINDS: KINDS, DEFS: DEFS, T: T,
+root.SDIntro = { handle: handle, next: next, abort: abort, play: play, yielding: yielding, due: due, bossDue: bossDue, view: view, active: active, timeScale: timeScale, seen: seen, reset: reset, KINDS: KINDS, DEFS: DEFS, T: T,
   get queue() { return queue.map(function (q) { return q.key; }); }, get played() { return played; } };
 if (typeof module !== 'undefined' && module.exports) module.exports = root.SDIntro;
 })(typeof window !== 'undefined' ? window : this);

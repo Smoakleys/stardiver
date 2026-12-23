@@ -45,10 +45,10 @@ function hit(s, b, dmg, src, ignoreArmor, noKnock) {
   if (noKnock && b.hp > 0) { b.x = x; b.y = y; }
   return d;
 }
-function splash(s, x, y, r, dmg, src, noKnock, shots) {
+function splash(s, x, y, r, dmg, src, noKnock, shots, pierce) {
   let n = 0;
   for (const b of s.bots) { if (b.hp <= 0 || b.state === 'stage') continue; const rr = r + b.size * 0.4;
-    if ((b.x - x) ** 2 + (b.y - y) ** 2 <= rr * rr) { hit(s, b, dmg, src, false, noKnock); n++; } }
+    if ((b.x - x) ** 2 + (b.y - y) ** 2 <= rr * rr) { hit(s, b, dmg, src, !!pierce, noKnock); n++; } }
   if (shots && s.eshots && s.eshots.length) for (const e of s.eshots) if (e.hp > 0 && !e.done && (e.x - x) ** 2 + (e.y - y) ** 2 <= (r + 4) * (r + 4)) {
     e.hp -= dmg; if (e.hp <= 0) H.shootDown(s, e); }
   return n;
@@ -96,7 +96,7 @@ function fireTesla(s, m) {
   let cur = best, dmg = w.dmg * mult(s, 'tesla');
   for (let j = 0; cur && j <= jumps; j++) {
     used.add(cur.id); pts.push({ x: cur.x, y: cur.y });
-    const from = cur; hit(s, cur, dmg, 'tesla', false, true); dmg *= w.falloff;
+    const from = cur; hit(s, cur, dmg, 'tesla', !!w.pierce, true); dmg *= w.falloff;
     let nb = null, nd = cr2;
     for (const b of s.bots) if (b.hp > 0 && !used.has(b.id) && b.state !== 'stage') { const d2 = (b.x - from.x) ** 2 + (b.y - from.y) ** 2; if (d2 < nd && H.clearLine(from, b)) { nd = d2; nb = b; } }
     cur = nb;
@@ -111,7 +111,9 @@ function fireTesla(s, m) {
 function fireMissiles(s, m) {
   const w = W('missile'), cs = cands(s, m, w.range, true); if (!cs.length) return false;
   const mode = H.pref(s, 'missile'), L = lv(s, 'missile');
-  cs.sort((p, q) => H.prefScore(mode, q) - H.prefScore(mode, p));
+  // a missile is wasted on a Mite: anything bigger in sight goes first, then the player's target order (a focused enemy still wins)
+  const sc = b => H.prefScore(mode, b) + (b.type === 'mite' ? 0 : 1e12);
+  cs.sort((p, q) => sc(q) - sc(p));
   const n = Math.min(w.salvoMax, w.salvo + Math.floor(L / w.salvoPer)), o = mxy(m), dmg = w.dmg * mult(s, 'missile');
   for (let i = 0; i < n; i++) {
     const t = cs[i % cs.length], h = m.ang + (i - (n - 1) / 2) * 0.32;
@@ -143,7 +145,7 @@ function stepShots(s, dt) {
     const r2 = p.x * p.x + p.y * p.y, near = p.tgt && (p.tgt.x - p.x) ** 2 + (p.tgt.y - p.y) ** 2 <= (p.tgt.size * 0.5 + 2.5) ** 2;
     if (near || p.t >= p.life || r2 <= P * P || r2 > (D.world.spawnR + 30) ** 2) {
       p.done = true;
-      if (r2 > P * P) { splash(s, p.x, p.y, p.r, p.dmg, 'missile', false, true); s.events.push({ k: 'w2boom', wp: 'missile', x: p.x, y: p.y, r: p.r }); }
+      if (r2 > P * P) { splash(s, p.x, p.y, p.r, p.dmg, 'missile', false, true, wm.pierce); s.events.push({ k: 'w2boom', wp: 'missile', x: p.x, y: p.y, r: p.r }); }
     }
   }
   s.w2.shots = sh.filter(p => !p.done);
