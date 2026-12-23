@@ -784,7 +784,8 @@
       h += '<div class="tx" data-wrap="1">' + esc(CMD.info(tz.k).name || '') + '</div>';
     } else if (it.kind === 'cmd') {
       var n = CMD.next(meta, s);
-      if (!n) { h += headHtml('LEVEL ' + CMD.commander(meta, s), 'MAX'); }
+      var g = CMD.goal(meta, s);
+      if (!n) { h += headHtml('WAVE ' + (g ? g.wave : CMD.commander(meta, s)), g ? '+' + g.sp + ' SP' : ''); if (g) h += '<div class="tx" data-wrap="1">Clear it to earn the award.</div>'; }
       else {
         h += headHtml('WAVE ' + Math.max(1, n.wave), n.sp && n.have >= n.wave ? commas(n.sp) + ' SP' : '');
         h += '<div class="tx" data-wrap="1">' + n.adds.concat(n.foes).map(function (k2) { return esc(CMD.info(k2).name); }).join(' · ') + '</div>';
@@ -1106,19 +1107,22 @@
   var cLv = cmdLine.querySelector('.hex b'), cFill = cmdLine.querySelector('.cbar i'), cGoal = cmdLine.querySelector('.cgoal'), cRew = cmdLine.querySelector('.crew');
   cmdLine.addEventListener('click', function () { toggleBubble({ kind: 'cmd' }, cmdLine); });
   function renderCmd(s) {
-    var u = U(), on = cmdOn() && u && u.screen === 'run' && s && s.meta && !!CMD.next(s.meta, s);   // after the last unlock the line goes
+    var u = U(), on = cmdOn() && u && u.screen === 'run' && s && s.meta && !!CMD.goal(s.meta, s);   // unlocks first, then wave awards; gone when both are done
     setCls(cmdLine, 'hidden', !on);
     if (!on) return;
-    var meta = s.meta, lv = CMD.level(meta), n = CMD.next(meta, s), cur = CMD.entry(lv), base = cur ? cur.wave : 0, f = 1, goal = 'MAX';
+    var meta = s.meta, g = CMD.goal(meta, s), n = g.next, f = 1, goal = '';
     fitText(cLv, String(CMD.commander(meta, s)), 20, 12, 9, 0);
     if (n) {
       if (n.sp && n.have >= n.wave) { goal = commas(n.sp) + ' SP'; f = Math.max(0, Math.min(1, n.haveSp / n.sp)); }
-      else { var nk = n.adds[0] || n.foes[0]; goal = (nk ? String(CMD.info(nk).name).toUpperCase() + ' \u00b7 ' : '') + 'WAVE ' + Math.max(1, n.wave); f = Math.max(0, Math.min(1, (Math.min(n.have, n.wave) - base) / Math.max(1, n.wave - base))); }
+      else { var nk = n.adds[0] || n.foes[0]; goal = (nk ? String(CMD.info(nk).name).toUpperCase() + ' \u00b7 ' : '') + 'WAVE ' + g.wave; f = Math.max(0, Math.min(1, (Math.min(g.have, g.wave) - g.base) / Math.max(1, g.wave - g.base))); }
       var k = n.adds[0] || n.foes[0] || '', rk = k + '|' + n.lv;
       if (cRew._k !== rk) { cRew._k = rk; if (window.SDMotion) window.SDMotion.swap(cRew); cRew.innerHTML = SPR[k] ? sprite(k, 22) : '<svg viewBox="0 0 16 16">' + (I16[k] || I16.pref) + '</svg>'; }
       cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s) + ', next unlock at ' + goal.toLowerCase() + ': ' + n.adds.map(function (x) { return CMD.info(x).name; }).join(', '));
-    } else { cRew._k = ''; setHtml(cRew, ''); cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s)); }
-    setCls(cRew, 'hidden', !n);
+    } else {
+      goal = '+' + g.sp + ' SP \u00b7 WAVE ' + g.wave; f = Math.max(0, Math.min(1, (g.have - g.base) / Math.max(1, g.wave - g.base)));
+      if (cRew._k !== 'award') { cRew._k = 'award'; cRew.innerHTML = '<svg viewBox="0 0 20 20">' + I16.awards + '</svg>'; }
+      cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s) + ', clear wave ' + g.wave + ' for ' + g.sp + ' SP');
+    }
     fitText(cGoal, goal, 190, 11, 9, 0.1);
     var fs = f.toFixed(3); if (cFill._f !== fs) { cFill._f = fs; cFill.style.transform = 'scaleX(' + fs + ')'; }
   }
