@@ -565,6 +565,9 @@
     if (gain <= 0) body += '<p class="dim">Skill points start after clearing wave ' + Sim.nextPayWave(s) + (s.warp > 1 ? ' on a run that warps to wave ' + s.warp : '') + '.</p>';
     // the first losses say what carries over (blind review 2026-12-23: run 2 began with every gun back at level 0 and no word why)
     if ((meta.runs || 0) <= 3) body += '<p>Upgrades and scrap start over next run. Unlocks stay.</p>';
+    // the reason to go again: the next thing to unlock and its wave (same name and wave as the line under the wave bar)
+    var nx = Sim.CMD && Sim.CMD.next(meta, s), nk = nx && (nx.adds[0] || nx.foes[0]);
+    if (nk) body += '<p>Next: <b>' + esc(Sim.CMD.info(nk).name) + '</b> at wave ' + Math.max(1, nx.wave) + '.</p>';
     var treeOn = Sim.cmdHas(meta, 'tree');   // Command Core: before the skill tree opens, the next run starts straight away
     dialog(note ? 'While you were away' : 'Overrun', body, [treeOn ? { label: 'Spend skill points', cls: 'primary', fn: function () { closeModal(); openTree(); save(); } }
       : { label: 'Launch next run', cls: 'primary', fn: function () { closeModal(); launchRun(); } }], { id: 'overrunCard' });
