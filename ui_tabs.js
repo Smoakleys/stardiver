@@ -211,6 +211,7 @@
     '#tabMid #prestigeBtn{width:72px;flex-direction:row;gap:4px}#tabMid #prestigeBtn .pv{font-size:12px;white-space:nowrap}',
     '@media (max-width:350px){#tabBar .tab{width:78px}#tabMid .side{width:44px}#tabMid #prestigeBtn{width:58px}}',
     '#tabMid #prestigeBtn.ready{color:var(--rg);border-color:rgba(255,198,90,.6);box-shadow:0 0 12px rgba(255,198,90,.2)}',
+    '@media (max-width:350px){#tabBar .tab{width:80px}#tabMid{gap:6px}#tabMid .side{width:42px}#tabMid #prestigeBtn{width:58px}}',
     // research sheet
     '#resPane{display:flex;flex-direction:column;gap:6px}',
     '#resPane .rs-grid{display:grid;grid-template-columns:repeat(4,minmax(' + BTN_W + 'px,1fr));gap:8px}#resPane .rs-grid .gb{min-width:0;width:100%}',
@@ -1177,6 +1178,7 @@
   }
   requestAnimationFrame(frame);
   window.addEventListener('blur', stopHold);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stopHold(); });
 
   var API = {
     ready: ready, bought: bought, refresh: refresh, handle: handle, buy: buy, items: function () { var u = U(); return items(u && u.state); },

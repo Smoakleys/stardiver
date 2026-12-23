@@ -211,6 +211,15 @@ function giveBack() {
 // the player took over (drag, pinch, wheel, double tap) or another pin replaced ours: end now, leave the camera alone
 function cut() { if (!cur || cur.ended) return; unspot(); cur.cutScale = scaleNow(); cur.ended = true; cur.returned = true; cur.endT = 0; }
 
+// the game left the battle under an intro (the app went to the background, the run ended): drop it at once, so nothing keeps
+// its no-damage mark and the next screen gets its taps. An enemy whose name was never up is introduced again next time.
+function abort(meta) {
+  queue.length = 0; if (!cur) return;
+  unspot(); giveBack();
+  if (meta && !cur.ended && cur.t < TAP_MIN && (cur.bot || cur.key === 'def:mortar')) delete seenMap(meta)[cur.key];
+  cur = null; gapT = BREATHE; sinceEnd = 0; hudSync();
+}
+
 function handle(evs, s, meta, dtReal) {
   if (!s || !s.bots) return;
   var dt = Math.min(0.1, Math.max(0, +dtReal || 0));
@@ -335,7 +344,7 @@ if (root.document && root.addEventListener) {
   root.addEventListener('keydown', function (ev) { if (active() && (ev.key === ' ' || ev.key === 'Enter')) { next(); ev.preventDefault(); ev.stopPropagation(); } }, true);
 }
 
-root.SDIntro = { handle: handle, next: next, play: play, yielding: yielding, due: due, bossDue: bossDue, view: view, active: active, timeScale: timeScale, seen: seen, reset: reset, KINDS: KINDS, DEFS: DEFS, T: T,
+root.SDIntro = { handle: handle, next: next, abort: abort, play: play, yielding: yielding, due: due, bossDue: bossDue, view: view, active: active, timeScale: timeScale, seen: seen, reset: reset, KINDS: KINDS, DEFS: DEFS, T: T,
   get queue() { return queue.map(function (q) { return q.key; }); }, get played() { return played; } };
 if (typeof module !== 'undefined' && module.exports) module.exports = root.SDIntro;
 })(typeof window !== 'undefined' ? window : this);

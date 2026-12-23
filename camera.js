@@ -204,6 +204,8 @@ function attach(canvas) {
   canvas.addEventListener('pointermove', onMove, opt);
   canvas.addEventListener('pointerup', onUp, opt);
   canvas.addEventListener('pointercancel', onUp, opt);
+  // a finger that was down when the app went to the background may never report lifting
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { ptrs.clear(); pinch = null; } });
   canvas.addEventListener('lostpointercapture', onUp, opt);
   canvas.addEventListener('wheel', onWheel, opt);
   canvas.addEventListener('contextmenu', e => e.preventDefault && e.preventDefault());

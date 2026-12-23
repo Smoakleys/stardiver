@@ -943,7 +943,9 @@ function nextPayWave(s) { const c = warpCredit(s); let w = Math.max(D.prestige.m
 
 /* ---------- save points and the away rule ----------
    runSnapshot: the state at the start of a wave (or live, during a break). Never holds mid-wave scrap, shield or field.
-   restoreRun: rebuild a run from one. A snapshot taken mid-wave restarts that wave from its first second, same seed.
+   saveState: mid-wave, the snapshot plus `live` (scrap, levels, planet, shield as they are now).
+   restoreRun: rebuild a run from one. A snapshot taken mid-wave restarts that wave from its first second, same seed, with
+   what `live` holds; s.replay then keeps that untouched while resolveWave replays up to the moment of the save.
    resolveWave: the owner's idle rule. The wave in progress plays out on its own (no buying), until it is won or lost
    or maxT sim seconds pass, then stops. Never starts another wave. */
 function runSnapshot(s) {
@@ -954,9 +956,15 @@ function saveState(s) {   // what a save should hold right now
   // perks and the strike charge are kept live (a reload never re-rolls an offer or refills the strike)
   const xs = { perks: PRK ? PRK.save(s) : null, strike: STK ? STK.save(s) : null };
   if (s.phase === 'break' || !s.snap) return Object.assign(runSnapshot(s), { mid: false }, xs);
-  return Object.assign({}, s.snap, { mid: true, into: s.t - s.snap.t }, xs);
+  // live: what the player holds right now. A phone closes a backgrounded game at any moment, and upgrades bought mid-wave
+  // must survive it (they used to roll back to the start of the wave)
+  const r = s.replay, live = { scrap: r ? r.scrap : s.scrap, earned: r ? r.earned : s.earned, levels: Object.assign({}, s.levels), built: Object.assign({}, s.built || {}),
+    def: s.defense || 0, zones: (r ? r.zones : s.zones).slice(), shield: r ? r.shield : s.shield ? s.shield.hp : null, leaked: !!(r ? r.leaked : s.leakedThisWave) };
+  return Object.assign({}, s.snap, { mid: true, into: Math.max(r ? r.to - s.snap.t : 0, s.t - s.snap.t), live }, xs);
 }
-function restoreRun(meta, p) {
+function restoreRun(meta, p0) {
+  const lv = p0.mid && p0.live && typeof p0.live === 'object' ? p0.live : null;
+  const p = lv ? Object.assign({}, p0, { scrap: lv.scrap, earned: lv.earned, levels: lv.levels, built: lv.built, def: lv.def, zones: lv.zones }) : p0;
   const s = newRun(meta), n = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
   s.wave = Math.max(0, n(p.wave, 0) | 0); s.highestCleared = Math.max(0, Math.min(s.wave, n(p.hc, s.wave) | 0));
   s.scrap = Math.max(0, n(p.scrap, 0)); s.earned = Math.max(s.scrap, n(p.earned, 0)); s.t = Math.max(0, n(p.t, 0));
@@ -970,9 +978,21 @@ function restoreRun(meta, p) {
   if (n(p.seed, 0) > 0) s.seed = p.seed >>> 0 || 1;
   s.drones = []; syncDrones(s); s.mounts = []; layoutMounts(s); s.shield = newShield(s);
   if (PRK && p.perks) PRK.restore(s, p.perks); if (STK && p.strike) STK.restore(s, p.strike);   // in-run decisions (#3)
-  if (p.mid) startWave(s); else s.phaseT = Math.max(0.5, Math.min(D.wave.breakTime, n(p.phaseT, 1.5)));
+  if (p.mid) { startWave(s);
+    // the part of the wave already played is fought again only to put the enemies back: it pays nothing and costs nothing
+    if (lv && n(p.into, 0) > 0) s.replay = { to: s.t + p.into, scrap: s.scrap, earned: s.earned, zones: s.zones.slice(), leaked: !!lv.leaked,
+      shield: s.shield ? Math.max(0, Math.min(s.shield.max, n(lv.shield, s.shield.max))) : 0, strike: p.strike || null };
+  } else s.phaseT = Math.max(0.5, Math.min(D.wave.breakTime, n(p.phaseT, 1.5)));
   s.events.length = 0;
   return s;
+}
+// during a replay (restoreRun) the player's scrap, planet, shield and EMP charge stay as they were when the game closed; only a clear pays
+function holdReplay(s) {
+  const r = s.replay, c = s.events.find(e => e.k === 'clear'), bonus = c ? c.bonus : 0;
+  s.scrap = r.scrap + bonus; s.earned = r.earned + bonus; s.overrun = false;
+  if (!c) { s.zones = r.zones.slice(); s.leakedThisWave = r.leaked; if (s.shield) s.shield.hp = r.shield; }
+  if (STK && r.strike) STK.restore(s, r.strike);
+  if (c || s.t >= r.to - 1e-6) s.replay = null;
 }
 function resolveWave(s, maxT, dt, onEvents) {
   const out = { ran: 0, cleared: false, overrun: false, w: s.wave, bonus: 0, perfect: false };
@@ -980,12 +1000,14 @@ function resolveWave(s, maxT, dt, onEvents) {
   dt = dt || 1 / 30;
   while (out.ran < maxT) {
     step(s, dt); out.ran += dt;
+    if (s.replay) holdReplay(s);
     for (const e of s.events) if (e.k === 'clear') { out.cleared = true; out.bonus = e.bonus; out.perfect = e.perfect; }
     if (onEvents) onEvents(s.events, s);
     s.events.length = 0;
     if (s.overrun) { out.overrun = true; break; }
     if (out.cleared) break;
   }
+  s.replay = null;
   return out;
 }
 
