@@ -87,7 +87,8 @@ function wpMult(s, wp) {
 // start small: the first levels cost less (x costEarly.f0 at level 0, back to full price by costEarly.until), so the opening buys come fast
 function costEarly(L) { const E = D.power.costEarly; return E && L < E.until ? E.f0 + (1 - E.f0) * (L / E.until) : 1; }
 function upgradeCost(s, wp) { if (wp === 'mortar' && !built(s, wp)) return 0;   // the first Mortar is free
-  const L = s.levels[wp] || 0; return Math.ceil((D.weapons[wp] || D.weapons2[wp]).costBase * Math.pow(D.power.costGrowth, L) * costEarly(L)); }
+  const L = s.levels[wp] || 0, W = D.weapons[wp]; if (L === 0 && W && W.cost0) return W.cost0;   // the very first upgrade comes within seconds of the first kills
+  return Math.ceil((D.weapons[wp] || D.weapons2[wp]).costBase * Math.pow(D.power.costGrowth, L) * costEarly(L)); }
 function buy(s, wp) { if (W2 && W2.isW2(wp)) { if (!W2.unlocked(s.meta, wp)) return false; W2.ensure(s); }   // weapons 4-7: only once unlocked
   if (!unlocked(s, wp)) return false;   // Command Core: not open yet
   if (!built(s, wp)) { const b = upgradeCost(s, wp); if (s.scrap < b) return false;   // the first purchase builds it (costs what level 1 would)

@@ -419,6 +419,8 @@
   }
   // "Got a big one?": the biggest thing out there, a boss first (it used to point at the nearest Mite with a Warden beside it)
   function bigBot(s) { var b = null, bz = 0; for (var i = 0; i < s.bots.length; i++) { var o = s.bots[i]; if (!(o.hp > 0)) continue; var z = (o.size || 0) + (o.boss || o.type === 'super' ? 100 : 0); if ((o.size || 0) >= 10 && z > bz) { bz = z; b = o; } } return b; }
+  // enough enemies close in for the first EMP to land on a crowd (a first pulse into empty space teaches nothing)
+  function swarmNear(s) { var n = 0; for (var i = 0; i < s.bots.length; i++) { var o = s.bots[i]; if (o.hp > 0 && Math.hypot(o.x, o.y) < 165) n += (o.size || 0) >= 10 ? 6 : 1; } return n >= 6; }
   function nearestBot(s) { var b = null, bd = Infinity; for (var i = 0; i < s.bots.length; i++) { var o = s.bots[i]; if (!(o.hp > 0) || o.boss) continue; var d = Math.hypot(o.x, o.y); if (d < bd) { bd = d; b = o; } } return b; }
   // the Upgrades panel (ui_tabs.js): while it is closed (or Research is open) the Upgrades tab that opens it; once open, the buy
   // button of that defense's section (brought to the top once, then the scrolling is the player's)
@@ -489,7 +491,7 @@
   }
   // LATER means later: the first time an optional card is put off it steps away (not marked seen) and returns SNOOZE game
   // seconds on; the second time it is done for good (blind review 2026-12-23: ignored cards vanished for the whole session)
-  var SNOOZE = 45, snoozeAt = {};
+  var SNOOZE = 45, POOR_T = 12, snoozeAt = {};
   function putOff(t, s) {
     if (!cur || cur.kind !== 'coach') return;
     t.snz = t.snz || {};
@@ -628,6 +630,8 @@
     // Command Core level-ups: a toast for every level (its card may wait for its screen)
     for (var i = 0; i < evs.length; i++) if (evs[i].k === 'cmdup') {
       var e = evs[i], names = (e.adds || []).map(function (k) { return CMD.info(k).name; });
+      // Vega announces a new defense herself, right now: no toast saying it twice. An enemy gets its own intro
+      if (!names.length || (!t.skip && (COACH[e.adds[0]] || {}).act === 'build')) continue;
       if (u.toast) u.toast('Level ' + CMD.wave(e.lv) + (names.length ? ': ' + names.join(' + ') : ''));
     }
     // the break before wave 1 waits for BEGIN while the tutorial is on its first steps
@@ -679,14 +683,17 @@
       if (act === 'perk' && !visible($('sdPerk')) && !visible($('sdPerkPill'))) { if (window.SDPerks && !window.SDPerks.offer(s)) finishCoach(t); hideCard(); return; }
       if (act === 'focus' && !bigBot(s)) { hideCard(); return; }
       // "Tap Defense" waits until the first level is affordable (playtester: it asked with 4 scrap against a price of 40)
-      if (act === 'defense' && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { hideCard(); return; }
+      // spent on something else while it was up: it steps away for POOR_T game seconds instead of blinking in and out as scrap comes and goes
+      if (act === 'defense' && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) {
+        if (shownT > 0) { snoozeAt[cur.key] = s.t + POOR_T; cur = null; stepT = 0; shownT = 0; }
+        hideCard(); return; }
       // "You can Prestige now" waits until the button really pays (it came a wave early, pointing at Research)
       if (cur.key === 'tree' && !(Sim.prestigeValue && Sim.prestigeValue(s, false) > 0)) { hideCard(); return; }
       // the numbers and the forecast are for a quiet moment, not the middle of a fight
       if ((act === 'stats' || cur.key === 'readout') && s.phase !== 'break' && shownT <= 0) { hideCard(); return; }
       // a new enemy (a boss above all) is on screen and its intro is due: an optional card the player isn't acting on steps aside and comes back after
       if (shownT <= 0 && bossComing(meta, s)) { hideCard(); return; }
-      if (act === 'strike' && window.SDStrike && !window.SDStrike.ready(s)) { hideCard(); return; }
+      if (act === 'strike' && window.SDStrike && (!window.SDStrike.ready(s) || (shownT <= 0 && !swarmNear(s)))) { hideCard(); return; }
     }
     if (screen === 'tree' && cur && cur.kind === 'coach' && t.skip) { autoT += dt; if (autoT > 7) finishCoach(t); }
     if (!cur) { hideCard(); return; }
