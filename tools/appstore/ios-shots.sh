@@ -26,14 +26,16 @@ check "game in the app" "$(run '
   if (!window.SDUI) return JSON.stringify({ ok: false, errors: __errors, scripts: performance.getEntriesByType("resource").map(e => e.name.split("/").pop() + " " + Math.round(e.responseEnd)) });
   await new Promise(r => setTimeout(r, 3000));
   SDUI.openSettings();
-  const card = document.querySelector("#modal .card").innerText, css = getComputedStyle(document.documentElement);
+  const card = document.querySelector("#modal .card").innerText;
   const art = await fetch("assets/planet_base.png").then(r => r.status);
-  const r = { up, errors: __errors, origin: location.origin, wave: SDUI.state.wave, dev: /DEV/.test(card), privacy: /Privacy/.test(card), spin: !!(window.SDSpin && SDSpin.ok()), art,
+  const inset = parseFloat(getComputedStyle(document.getElementById("top")).paddingTop), hud = Math.round(document.getElementById("hudL").getBoundingClientRect().top);
+  const r = { up, inset, hud, errors: __errors, origin: location.origin, wave: SDUI.state.wave, dev: /DEV/.test(card), privacy: /Privacy/.test(card), spin: !!(window.SDSpin && SDSpin.ok()), art,
     vibrate: navigator.vibrate(10), backup: Object.keys(localStorage).length, w: innerWidth, h: innerHeight };
-  r.ok = !r.dev && r.privacy && r.spin && art === 200 && r.vibrate && r.backup > 0 && !__errors.length;
+  r.ok = !r.dev && r.privacy && r.spin && art === 200 && r.vibrate && r.backup > 0 && inset > 40 && hud >= inset && !__errors.length;
   localStorage.setItem("stardiver_backup_probe", "kept");
   await new Promise(r => setTimeout(r, 4000));
   return JSON.stringify(r);')"
+sleep 15   # the simulator draws in software: the screen runs seconds behind the script
 xcrun simctl io "$SIM" screenshot "$OUT/check-settings.png"
 
 # 2. web storage wiped by the system: the save comes back from the app copy
@@ -51,6 +53,6 @@ for scene in battle emp boss upgrades research; do
   run "const SCENE = '$scene';
 $(cat "$HERE/scene.js")"
   echo
-  sleep 1
+  sleep 15
   xcrun simctl io "$SIM" screenshot "$OUT/$scene.png"
 done

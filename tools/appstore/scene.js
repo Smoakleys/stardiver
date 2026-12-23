@@ -44,14 +44,14 @@ for (; t < 240 && !s.overrun;) { step(6);
 for (const b of s.bots) { b.spot = 0; }
 UI.hints.zoom = UI.hints.prestige = 1;
 if (c.boss) { const b = s.bots.find(big); if (b) window.SDCamera.focus(b.x / 2, b.y / 2, 1.35); }
-if (c.tab) await wait(600);
+if (c.tab) for (let i = 0; i < 20; i++) await new Promise(ok => requestAnimationFrame(ok));
 if (c.tab) document.getElementById(c.tab).click();
 const frame = () => new Promise(ok => requestAnimationFrame(ok));
 if (c.emp) {
-  const k = window.SDStrike.ensure(s); k.ch = 1; await wait(400);
+  const k = window.SDStrike.ensure(s); k.ch = 1; for (let i = 0; i < 20; i++) await frame();
   window.SDStrike.fire(s);
   while (k.p && k.p.t < k.p.T * 0.3) await frame();
-} else await wait(900);
+} else for (let i = 0; i < 45; i++) await frame();                          // frames, not time: the simulator is slow
 document.getElementById('toasts').textContent = '';
 window.requestAnimationFrame = () => 0;                                     // hold this frame for the camera
 return JSON.stringify({ scene: SCENE, wave: s.wave, t: Math.round(t), bots: s.bots.length, near: close().length, overrun: s.overrun, levels: s.levels, health: Math.round(s.zones.reduce((a, z) => a + z, 0)) });

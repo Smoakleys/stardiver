@@ -45,7 +45,12 @@ final class GameViewController: UIViewController {
         cover.autoresizingMask = web.autoresizingMask
         cover.backgroundColor = Self.space
         view.addSubview(cover)
-        load()
+    }
+
+    // The game lays its HUD out around the notch and home bar as it starts, so it starts only once those are known.
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if web.url == nil { load() }
     }
 
     private func load() {
