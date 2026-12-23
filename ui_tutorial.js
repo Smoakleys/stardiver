@@ -517,18 +517,20 @@
     if (!cur) return;
     t.seen[cur.key] = 1;
     cur = null;   // the next one (this level's next thing, on its own screen) is picked by pendingCoach
-    stepT = 0; shownT = 0; armedSeen = false; prefAt = null; autoT = 0; gunsOpenT = 0;
+    stepT = 0; shownT = 0; armedSeen = false; prefAt = null; prefIn = prefTap = false; autoT = 0; gunsOpenT = 0;
     save();
   }
   // LATER means later: the first time an optional card is put off it steps away (not marked seen) and returns SNOOZE game
   // seconds on; the second time it is done for good (blind review 2026-12-23: ignored cards vanished for the whole session)
+  var prefIn = false, prefTap = false;   // the targeting step: the player has been in Upgrades; a target was tapped
+  document.addEventListener('click', function (ev) { if (cur && cur.key === 'pref' && ev.target.closest && ev.target.closest('[data-tgt]')) prefTap = true; }, true);
   var SNOOZE = 45, snoozeAt = {};
   function putOff(t, s) {
     if (!cur || cur.kind !== 'coach') return;
     t.snz = t.snz || {};
     if (t.snz[cur.key] || cur.key === 'run2' || cur.key === 'guns' || !s) { finishCoach(t); return; }
     t.snz[cur.key] = 1; snoozeAt[cur.key] = (isFinite(s.t) ? s.t : 0) + SNOOZE;
-    cur = null; stepT = 0; shownT = 0; armedSeen = false; prefAt = null; autoT = 0; save();
+    cur = null; stepT = 0; shownT = 0; armedSeen = false; prefAt = null; prefIn = prefTap = false; autoT = 0; save();
   }
   function snoozed(k, s) { var at = snoozeAt[k]; if (at === undefined) return false; var now = s && isFinite(s.t) ? s.t : 0; if (now >= at || now < at - SNOOZE - 1) { delete snoozeAt[k]; return false; } return true; }
   function go(meta) {
@@ -637,7 +639,12 @@
     else if (act === 'defense' && (s.defense || 0) > 0) finishCoach(t);
     else if (act === 'strike') { if (window.SDInRunUI && window.SDInRunUI.armed) armedSeen = true;
       for (var a = 0; a < evs.length; a++) if (evs[a].k === 'emp') { finishCoach(t); return; } }
-    else if (act === 'pref') { var p = JSON.stringify(meta.pref || {}); if (prefAt === null) prefAt = p; else if (p !== prefAt) finishCoach(t); }
+    else if (act === 'pref') { var p = JSON.stringify(meta.pref || {}), inUp = !!(window.SDRail && window.SDRail.tab === 'up'); if (prefAt === null) prefAt = p;
+      // any target tapped counts, the lit one too (keeping it is a choice). Opened Upgrades and left again without choosing: put
+      // off like LATER, or the card starts over from "Tap Upgrades" every time a tap on the battle closes the panel
+      if (p !== prefAt || prefTap) finishCoach(t);
+      else if (inUp) prefIn = true;
+      else if (prefIn) putOff(t, s); }
     else if (act === 'focus') { if (s.focus) finishCoach(t); }
     else if (act === 'perk') { for (var b = 0; b < evs.length; b++) if (evs[b].k === 'perk') { finishCoach(t); return; }
       if (window.SDPerks && !window.SDPerks.offer(s) && stepT > 1) finishCoach(t); }   // no offer waiting (picked elsewhere)
