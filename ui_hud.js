@@ -47,7 +47,7 @@
     '#stack{margin-top:6px}',
     // tap targets: 44 pt hit areas without growing what is drawn (invisible ::after pads)
     '#sndBtn,#gearBtn{width:30px;height:30px;min-height:30px;position:relative}#sndBtn{margin-right:4px}',
-    '#sndBtn::after,#gearBtn::after{content:"";position:absolute;left:-7px;right:-7px;top:-7px;bottom:-7px}',
+    '#sndBtn::after,#gearBtn::after{content:"";position:absolute;left:-9px;right:-9px;top:-9px;bottom:-9px}',
     '#recenter{position:relative}#recenter::after{content:"";position:absolute;left:-4px;right:-4px;top:-6px;bottom:-10px}',
     '#dockRow .up{min-height:64px}.side{position:relative}',
     '#speedBtn::after{content:"";position:absolute;left:-3px;right:-6px;top:-16px;bottom:-3px}',
@@ -88,7 +88,7 @@
     '#sdhRail{position:absolute;right:calc(var(--sar) + 8px);top:100%;margin-top:10px;display:flex;flex-direction:column;gap:8px;pointer-events:none}',
     '#sdhRail button{pointer-events:auto;position:relative;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;border-color:var(--hair2);',
     'background:var(--glass);color:var(--dim);display:flex;align-items:center;justify-content:center;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}',
-    '#sdhRail button::after{content:"";position:absolute;left:-4px;right:-4px;top:-4px;bottom:-4px}',
+    '#sdhRail button::after{content:"";position:absolute;left:-6px;right:-6px;top:-6px;bottom:-6px}',
     '#sdhRail button.on{color:var(--accent);border-color:rgba(143,216,255,.5)}#sdhRail svg{width:16px;height:16px}',
     // paused card
     '#sdhPaused{position:absolute;inset:0;z-index:13;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}',
@@ -103,7 +103,8 @@
     '.up .sdh-gain{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;letter-spacing:.01em}',
     '.up .sdh-gain.x2{color:var(--gold);font-weight:600}',
     // settings rows
-    '#settings .sdh-opt{min-height:36px;padding:0 10px;font-size:11px;font-weight:600;letter-spacing:.14em;border-color:var(--hair);background:transparent;color:var(--dim)}',
+    '#settings .sdh-opt{min-height:36px;min-width:64px;padding:0 10px;position:relative;white-space:nowrap;font-size:11px;font-weight:600;letter-spacing:.14em;border-color:var(--hair);background:transparent;color:var(--dim)}',
+    '#settings .sdh-opt::after{content:"";position:absolute;inset:-6px}#settings .sdh-opt.danger{color:#ff8a9b;border-color:rgba(226,52,79,.45)}',
     '#settings .sdh-opt.on{color:var(--accent);border-color:rgba(143,216,255,.4)}',
     // reduce flashes / motion: no shaking or scaling UI animations either
     '.sdh-calm .up.shake,.sdh-calm .pip.hit,.sdh-calm .up.pulse,.sdh-calm .side.pulse,.sdh-calm .seg.cur i{animation:none !important}',

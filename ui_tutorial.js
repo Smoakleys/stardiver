@@ -471,7 +471,7 @@
     else if (act === 'perk') { ringEl($('sdPerk'), 3) || ringEl($('sdPerkPill'), 3); }
     else if (act === 'stats') ringEl($('statsBtn'), 3);
     else if (k === 'tree') { if (!ringEl($('prestigeBtn'), 3)) ringEl(window.SDRail && window.SDRail.tabResEl, 3); }
-    else if (k === 'treeuse') { var tb = document.querySelector('#rsTree .gb.can'); if (!ringEl(tb, 4)) ringEl($('launchBtn'), 3); }
+    else if (k === 'treeuse') { var bb = document.querySelector('#gbBub .rsbuy.can'), tb = bb && visible(bb) ? bb : document.querySelector('#rsTree .gb.can'); if (!ringEl(tb, 4)) ringEl($('launchBtn'), 3); }
     else if (k === 'depot' || k === 'awards') ringEl(window.SDRail && window.SDRail.secEl(k, true), 4);
     else if (k === 'warp') ringEl($('warpRow'), 4);
     else noRing();
@@ -701,7 +701,7 @@
   // the tree screen's own coach: buying a tier or launching ends it
   document.addEventListener('click', function (ev) {
     if (!cur || cur.kind !== 'coach' || cur.key !== 'treeuse') return;
-    var b = ev.target.closest ? ev.target.closest('#rsTree .gb.can,.buyTier,#launchBtn') : null; if (!b) return;
+    var b = ev.target.closest ? ev.target.closest('#gbBub .rsbuy.can,.buyTier,#launchBtn') : null; if (!b) return;
     treeUsed = true;   // finished on the next frame (handle), after the tree's own click handler has run
   }, true);
 
