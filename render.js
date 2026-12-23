@@ -43,7 +43,7 @@ let time = 0, trauma = 0, shX = 0, shY = 0, shR = 0;
 let camX = 0, camY = 0, zoom = 1, K = 1, px1 = 1;     // K: css px per world unit, px1: one css px in world units
 let vL = -1e9, vR = 1e9, vT = -1e9, vB = 1e9;         // visible world bounds (with margin)
 let railAng = -Math.PI / 2, railRecoil = 0, dangerT = 0, screenFlash = 0, screenFlashCol = '#ffffff';
-let slowT = 0, numEma = 0, waveT = 0;
+let slowT = 0, slowLen = 0.8, slowTo = 0.3, shakeT = 0, numEma = 0, waveT = 0;
 let gBody = null, gTerm = null, gAtmo = null, gRim = null, gVignette = null, gDanger = null, gHalo = null;
 let bgCan = null, bgW = 0, bgH = 0, surfCan = null;
 let city = [];
@@ -837,7 +837,10 @@ function resize(w, h, ratio, insets) {
 }
 
 /* ---------- helpers ---------- */
-function addTrauma(v) { trauma = Math.min(1, trauma + v); }
+// shake: adds up to 1; cap keeps small repeated hits (a barrage, heavy kills) from piling up into a constant rattle
+function addTrauma(v, cap) { trauma = Math.max(trauma, Math.min(cap || 1, trauma + v)); }
+// a beat of slow motion: the game drops to `to` speed and eases back over T real seconds (a deeper one under way wins)
+function slowBeat(T, to) { if (slowT > 0 && slowTo < to) return; slowT = slowLen = T; slowTo = to; }
 function zoneCenter(z) { const a = (z + 0.5) * TAU / NZ; return { x: Math.cos(a) * P, y: Math.sin(a) * P, a }; }
 function getFx(b) { let f = fx.get(b); if (!f) { f = { pulse: 0, landed: false, age: 0, warp: -1 }; fx.set(b, f); } return f; }
 function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, nn(r), 0, TAU); }
@@ -891,12 +894,12 @@ function onEvent(e, s) {
         flash(e.x, e.y, R * 2, 0.6, big ? ACC.super : GOLD, big ? 70 : 40, 0.9);
         ring(e.x, e.y, 6, big ? 190 : 110, big ? 1.3 : 0.9, '#ffe6d8', 3, false, 0, big ? 120 : 75, true);
         ring(e.x, e.y, 6, big ? 120 : 70, 1.0, big ? ACC.super : GOLD, 1.5, false, 0.1, big ? 80 : 48);
-        if (big) { addTrauma(1.0); screenFlash = 0.45; screenFlashCol = '#ffe8dc'; slowT = 0.8; }
-        else { addTrauma(0.55); screenFlash = 0.22; screenFlashCol = '#fff3d6'; }
+        if (big) { addTrauma(1.0); screenFlash = 0.45; screenFlashCol = '#ffe8dc'; slowBeat(0.8, 0.3); }
+        else { addTrauma(0.62); screenFlash = 0.22; screenFlashCol = '#fff3d6'; slowBeat(0.4, 0.3); }
       } else if (IMG.fireball) {
         explode(e.x, e.y, sz * 0.75, 6 + sz * 0.6, { spk: col });
         flash(e.x, e.y, sz * 1.2, 0.22, col, 3 + sz * 0.2, 0.5);
-        if (sz >= 11) addTrauma(0.05);
+        if (sz >= 11) addTrauma(0.2, 0.35);
       } else if (e.type === 'super') {
         flash(e.x, e.y, 150, 1.4, '#ffd9c8', 150, 1);
         flash(e.x, e.y, 70, 0.9, ACC.super, 70, 1);
@@ -908,7 +911,7 @@ function onEvent(e, s) {
         burst(e.x, e.y, 30, 180, 1.3, 1.4, GOLD, 0, 1.4);
         burst(e.x, e.y, 30, 120, 1.8, 2.4, TRIM, 2, 1.1);
         addTrauma(1.0); screenFlash = 0.45; screenFlashCol = '#ffe8dc';
-        slowT = 0.8;
+        slowBeat(0.8, 0.3);
       } else if (e.type === 'boss') {
         flash(e.x, e.y, 80, 1.0, '#fff1cf', 80, 1);
         flash(e.x, e.y, 36, 0.6, GOLD, 40, 1);
@@ -918,7 +921,7 @@ function onEvent(e, s) {
         burst(e.x, e.y, 36, 190, 1.1, 1.4, GOLD, 1, 1.6);
         burst(e.x, e.y, 16, 130, 1.0, 1.2, '#ffffff', 0, 1.6);
         burst(e.x, e.y, 16, 100, 1.4, 1.8, TRIM, 2, 1.3);
-        addTrauma(0.55); screenFlash = 0.22; screenFlashCol = '#fff3d6';
+        addTrauma(0.62); screenFlash = 0.22; screenFlashCol = '#fff3d6'; slowBeat(0.4, 0.3);
       } else {
         flash(e.x, e.y, sz * 1.8, 0.34 + sz * 0.012, col, 5 + sz * 0.35, 0.95);
         flash(e.x, e.y, sz * 0.7, 0.16, '#ffffff', 2.2 + sz * 0.1, 0.9);
@@ -927,13 +930,24 @@ function onEvent(e, s) {
         burst(e.x, e.y, n, 40 + sz * 6, 0.5, 0.7 + sz * 0.05, col, 1, 3);
         if (dd >= 0.7) burst(e.x, e.y, Math.max(1, Math.round(n / 3)), 30 + sz * 4, 0.9, 0.6 + sz * 0.08, TRIM, 2, 2);
         if (sz >= 10 && dd >= 0.7) burst(e.x, e.y, 3, 10, 1.2, sz * 0.25, '#262a31', 3, 1);
-        if (sz >= 11) addTrauma(0.05);
+        if (sz >= 11) addTrauma(0.2, 0.35);
       }
       break;
     }
     case 'w2boom': w2Boom(e); break;
     // EMP (strike.js): the pulse itself is drawn by ui_inrun.js; here a jolt as it leaves and a cyan spark on each enemy it fries
-    case 'emp': addTrauma(0.42); break;
+    case 'emp': addTrauma(0.62); slowBeat(0.22, 0.25); flash(0, 0, P * 1.9, 0.4, '#9fe8ff', 0, 0.6); break;
+    case 'overrun': {   // the planet falls: one blow, then every zone goes up in turn while the clock crawls (ui.js holds the card back)
+      addTrauma(1); slowBeat(1.2, 0.35); screenFlash = 0.4; screenFlashCol = '#ffd9b8';
+      const a0 = rnd() * TAU, big = !!IMG.fireball;
+      if (big) explode(0, 0, 26, 90, { big: true, n: 3, sparks: 40, debris: 26 });
+      for (let i = 0; i < NZ; i++) { const a = a0 + i * TAU / NZ, r = P * (0.45 + 0.5 * rnd());
+        if (big) fireball(Math.cos(a) * r, Math.sin(a) * r, 26 + rnd() * 16, 0.9, 40, 0.05 + i * 0.06, 1); }
+      flash(0, 0, P * 2.6, 1, '#ffb27a', 0, 0.45);
+      ring(0, 0, P * 0.6, P * 3.4, 1, '#ffd9b8', 3, false, 0.05, 0, true);
+      burst(0, 0, 40, 150, 1.2, 1.4, '#ff9a5a', 1, 1.2);
+      break;
+    }
     case 'empzap': { const sz = e.size || 6; flash(e.x, e.y, sz * 1.4, 0.22, '#9fe8ff', 3 + sz * 0.25, 0.75);
       if (dd >= 0.7) burst(e.x, e.y, 3, 30 + sz * 3, 0.3, 0.5, '#bff2ff', 1, 3); break; }
     case 'blast': {
@@ -941,18 +955,18 @@ function onEvent(e, s) {
       if (IMG.fireball && (e.src === 'mortar' || e.src === 'chain' || e.big || !e.src)) {
         explode(e.x, e.y, nn(e.r) * 0.55, e.big ? 18 : 8, { big: !!e.big && e.r > 30, sparks: e.big ? 14 : 3, debris: 0 });
         if (col !== '#ffb45a') flash(e.x, e.y, e.r * 0.6, 0.2, col, 4, 0.35);
-        if (e.big) addTrauma(0.12);
+        if (e.big) addTrauma(0.12, 0.3);
         break;
       }
       flash(e.x, e.y, e.r * 0.9, e.big ? 0.4 : 0.26, col, e.big ? 10 : 4, e.big ? 0.9 : 0.55);
       ring(e.x, e.y, e.r * 0.25, e.r, e.big ? 0.45 : 0.3, col, e.big ? 1.6 : 1, false, 0, e.big ? 12 : 5);
       burst(e.x, e.y, Math.round((e.big ? 14 : 4) * dd), e.r * 4, 0.35, 0.8, col, 1, 4);
-      if (e.big) addTrauma(0.12);
+      if (e.big) addTrauma(0.12, 0.3);
       break;
     }
     case 'zone': {
       if (e.z >= 0 && e.z < 16) zoneFlash[e.z] = Math.min(1, zoneFlash[e.z] + Math.max(0.05, Math.min(1, e.amt / 15)));
-      if (e.amt >= 4) addTrauma(0.18 * Math.min(1, 0.25 + e.amt / 25));
+      if (e.amt >= 4) addTrauma(0.3 * Math.min(1, 0.25 + e.amt / 25), 0.5);
       if (e.dead) {
         const c = zoneCenter(e.z);
         if (IMG.fireball) { explode(c.x, c.y, 16, 50, { big: true, n: 3 }); planetDirty = true; }
@@ -960,7 +974,7 @@ function onEvent(e, s) {
         burst(c.x, c.y, 24, 110, 0.9, 1.2, '#ff8a3a', 1, 2);
         burst(c.x, c.y, 10, 30, 1.8, 3, '#22252b', 3, 1);
         ring(c.x, c.y, 4, 46, 0.7, '#ff6a3a', 2, false, 0, 30);
-        addTrauma(0.2);
+        addTrauma(0.6);
       }
       break;
     }
@@ -1088,7 +1102,6 @@ function updateFx(dt) {
     }
   }
   for (let i = 0; i < NZ; i++) zoneFlash[i] = Math.max(0, zoneFlash[i] - dt * 3);
-  trauma = Math.max(0, trauma - 1.4 * dt);
   railRecoil = Math.max(0, railRecoil - dt * 6);
   dangerT = Math.max(0, dangerT - dt);
   waveT = Math.max(0, waveT - dt / 1.6);
@@ -2597,7 +2610,7 @@ function onBattleEvent(e, s) {
       for (let i = 0; i < n; i++) { const sd = rnd() < 0.5 ? -1 : 1, v = 25 + rnd() * 50, o = (rnd() - 0.3) * 18;
         spawnP(e.x, e.y, tx * v * sd + Math.cos(a) * o, ty * v * sd + Math.sin(a) * o, 0.25 + rnd() * 0.2, 0.55, rnd() < 0.5 ? SHC_HI : T.col, 1, 4); }
       flash(e.x, e.y, 2 + 3 * str, 0.16, SHC, 3 + 4 * str, 0.8, str > 0.6);
-      if (e.type === 'torpedo' || e.type === 'bomb') addTrauma(0.08);
+      if (e.type === 'torpedo' || e.type === 'bomb') addTrauma(0.1, 0.35);
       break;
     }
     case 'ehit': {
@@ -2606,7 +2619,7 @@ function onBattleEvent(e, s) {
       else { flash(e.x, e.y, R * 2, 0.3, col, 3 + R, 0.9); burst(e.x, e.y, Math.round((4 + R * 2) * dd), 40 + R * 10, 0.4, 0.7, col, 1, 3); }
       flash(e.x, e.y, R * 1.4, 0.18, '#ffd9a8', 2 + R, 0.7);
       if (e.mount) { const st = MST.get(e.mount); if (st) { st.hit = 1; burst(st.px, st.py, Math.round(6 * Math.max(0.5, dd)), 60, 0.4, 0.6, '#ffd27a', 1, 3); } }
-      if (e.type === 'torpedo' || e.type === 'bomb') addTrauma(0.12);
+      if (e.type === 'torpedo' || e.type === 'bomb') addTrauma(0.15, 0.45);
       break;
     }
     case 'eshotdown': {
@@ -2634,7 +2647,7 @@ function drawShield(s, dt) {
       spawnP(c * R, sn * R, c * v - sn * tg, sn * v + c * tg, 0.45 + rnd() * 0.35, 0.7, rnd() < 0.5 ? SHC_HI : SHC, 1, 2.4); }
     flash(0, 0, R * 1.2, 0.45, SHC, 0, 0.35);
     ring(0, 0, R, R + 20, 0.6, SHC_HI, 2, false, 0, 0);
-    addTrauma(0.3);
+    addTrauma(0.5);
   } else if (!shPrevUp && up) {
     // re-form: a sweep runs round the shell both ways from the top and closes at the bottom
     shUp = 0; shCol = 1; shUpA = -Math.PI / 2;
@@ -3087,20 +3100,22 @@ function frame(s, events, dtReal) {
   }
   K = scale * zoom; px1 = 1 / K;
   if (events) for (let i = 0; i < events.length; i++) onEvent(events[i], s);
-  // slow-motion hint for ui.js after a Dreadnought kill (0.3 easing back to 1 over 0.8 s)
-  if (slowT > 0) { const u = 1 - slowT / 0.8; API.timeScaleHint = 0.3 + 0.7 * u * u; slowT = Math.max(0, slowT - dtR); }
+  // slow-motion hint for ui.js after a boss kill, an EMP or the planet's fall (slowBeat)
+  if (slowT > 0) { const u = 1 - slowT / slowLen; API.timeScaleHint = slowTo + (1 - slowTo) * u * u; slowT = Math.max(0, slowT - dtR); }
   else API.timeScaleHint = 1;
   // an intro's near-pause (intro.js: eases to 0.1, holds, eases back); the lower of the two wins
   { const I = root.SDIntro, its = I && I.timeScale ? +I.timeScale() : 1; if (isFinite(its) && its < API.timeScaleHint) API.timeScaleHint = Math.max(0.05, its);
     const iv = introView(); introBot = iv && iv.fx && iv.bot ? iv.bot : null; }
-  dtRealNow = dtR;
+  dtRealNow = dtR; trauma = Math.max(0, trauma - 1.4 * dtR);   // real time: a slow beat never stretches the shake
   const dt = dtR * API.timeScaleHint;
   time += dt;
   updateFx(dt);
   updateVfx(dt);
   // trauma shake, gentler when zoomed out
-  const t2 = trauma * trauma, shk = 0.35 + 0.65 * clamp01((zoom - 1) / 2);
-  shX = 7 * t2 * shk * (rnd() * 2 - 1); shY = 7 * t2 * shk * (rnd() * 2 - 1); shR = (1.5 * Math.PI / 180) * t2 * shk * (rnd() * 2 - 1);
+  // in screen px at any zoom (the old one shrank to under 3 px for a Dreadnought at battle zoom), and a smooth wobble in real time
+  // rather than a new random spot every frame, so it reads as a jolt and not as jitter, at 60 and 120 Hz alike
+  const t2 = trauma * trauma, W = (a, b, p) => 0.65 * Math.sin(shakeT * a + p) + 0.35 * Math.sin(shakeT * b + p * 2.3); shakeT = trauma > 0 ? shakeT + dtR : rnd() * 10;
+  shX = 13 * t2 * W(61, 97, 0); shY = 13 * t2 * W(53, 109, 1.7); shR = (1.1 * Math.PI / 180) * t2 * W(47, 83, 3.1);
   if (API.calm) { shX = shY = shR = 0; screenFlash = 0; }   // reduce flashes / motion setting (ui_hud.js): no shake, no full-screen flash
   // visible world bounds (+margin for shake/rotation)
   const m = 24 * px1;

@@ -97,9 +97,10 @@
   /* ---------- EMP ---------- */
   var armed = false;   // kept for the tutorial and old callers: the EMP has no aim step, so it is never armed
   function setArmed() { armed = false; }
+  function cue(k) { if (window.SDAudio) window.SDAudio.cue(k); if (window.SDHaptics) window.SDHaptics.play(k); }
   function pulse() {
     var s = cur(); if (!live() || !strikeOn()) return false;
-    if (!K.ready(s)) { toast('EMP in ' + dec(K.cdLeft(s), 0) + ' s'); return false; }
+    if (!K.ready(s)) { toast('EMP in ' + dec(K.cdLeft(s), 0) + ' s'); cue('deny'); return false; }
     var ok = K.fire(s);
     if (ok) { closeCard(); btn.classList.remove('fired'); void btn.offsetWidth; btn.classList.add('fired'); }
     return ok;
@@ -295,6 +296,7 @@
     var a = t.getAttribute('data-pk'), s = cur(); if (!s || !live()) return;
     if (a === 'hide') { hiddenOffer = PK.offer(s); updatePerk(); return; }
     var p = PK.pick(s, +a);
+    if (p) { if (window.SDAudio) window.SDAudio.cue('perk'); if (window.SDHaptics) window.SDHaptics.play('good'); }
     if (p) { toast('Perk: ' + p.name + ' · ' + p.desc); shownOffer = null; var u = U(); if (u && u.save) u.save(); }
     updatePerk();
   });
@@ -305,7 +307,7 @@
   function frame(now) {
     requestAnimationFrame(frame);
     var s = cur(), on = live();
-    if (s !== lastS) { lastS = s; closeCard(); hiddenOffer = null; shownOffer = null; lastOffer = null; waves.length = 0; }
+    if (s !== lastS) { lastS = s; closeCard(); hiddenOffer = null; shownOffer = null; lastOffer = null; waves.length = 0; haul = null; }
     if (!on) { setCls(btn, 'hidden', true); if (sel) closeCard(); updatePerk(); return; }
     if (now < nextT) return;
     nextT = now + 100;
@@ -331,6 +333,7 @@
   requestAnimationFrame(frame);
 
   /* ---------- drawing on the field (called by render.js frame, screen space) ---------- */
+  var haul = null;  // the last pulse's kill count, shown over the button
   var waves = [];   // EMP pulses being drawn: { n, r0, R, T, t0 } (sim time), kept a moment after the sim is done with them
   // a ring whose edge crackles: n points, each nudged in or out by up to j px (fresh every frame, so it buzzes)
   function jagRing(ctx, x, y, r, j, n) {
@@ -349,6 +352,7 @@
     // EMP: pick up a new pulse from the sim
     var p = s.stk && s.stk.p;
     if (p && (!waves.length || waves[waves.length - 1].n !== p.n)) waves.push({ n: p.n, r0: p.r0, R: p.R, T: p.T, t0: s.t - p.t });
+    if (p && (!haul || haul.p !== p)) { var hb = btn.getBoundingClientRect(); haul = { p: p, x: hb.left + hb.width / 2, y: hb.top - 14, t0: 0, n: 0, pop: 0 }; }
     if (waves.length) {
       var c0 = v.w2s(0, 0);
       ctx.globalCompositeOperation = 'lighter';
@@ -373,6 +377,19 @@
         jagRing(ctx, c0.x, c0.y, R, calm ? 0 : 1.6 + 2 * f, 140);
       }
       ctx.globalCompositeOperation = 'source-over';
+    }
+    // what the pulse caught, counting up over the button as the front sweeps through them, then drifting off
+    if (haul) {
+      if (haul.p.kills !== haul.n) { haul.n = haul.p.kills; haul.pop = t; }
+      if (haul.p !== p && !haul.t0) haul.t0 = t;
+      var ha = haul.t0 ? t - haul.t0 : 0, hs = 1 + (calm ? 0 : 0.35 * Math.max(0, 1 - (t - haul.pop) / 0.14));
+      if (ha > 1.3) haul = null;
+      else if (haul.n > 1) {
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, (1.3 - ha) / 0.4);
+        ctx.font = '800 ' + (24 * hs).toFixed(1) + 'px Inter, -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(3,10,18,0.8)'; ctx.fillStyle = '#c9f3ff';
+        var hy = haul.y - ha * 10; ctx.strokeText('\u00d7' + haul.n, haul.x, hy); ctx.fillText('\u00d7' + haul.n, haul.x, hy); ctx.globalAlpha = 1;
+      }
     }
     // EMP stun: a few short arcs that flicker around each frozen enemy (thin, so the unit stays readable)
     ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 1;
