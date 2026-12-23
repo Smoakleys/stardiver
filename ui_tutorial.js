@@ -36,14 +36,14 @@
   // tap: a tap on the card (or anywhere on the battlefield) moves on; btn: a real button; neither: the action itself moves on
   var WHO = 'LT. VEGA';
   var MAIN = [
-    { id: 'hello', pre: true, line: 'Commander! Good timing. We\'re about to be attacked!', tap: true },
-    { id: 'planet', pre: true, line: 'This is home. We can\'t let them break it.', tap: true },
-    { id: 'shield', pre: true, line: 'See that green ring? That\'s our shield. It takes the hits for us.', tap: true },
-    { id: 'mortar', pre: true, line: 'Quick! Build our first Mortar. Tap Upgrades.', open: 'Tap Build!' },
-    { id: 'start', pre: true, line: 'They\'re almost here. Hit it when you\'re ready.', btn: 'START WAVE 1' },
-    { id: 'scrap', line: 'Nice shot! Every kill drops scrap.', tap: true },
-    { id: 'upgrade', opt: true, line: 'Let\'s spend it! Tap Upgrades.', open: 'Tap the gold button. Every level hits harder.' },
-    { id: 'goal', line: 'Stronger! Win waves to level up. Every level unlocks something new.', alt: 'Win waves to level up. Every level unlocks something new.', tap: true }
+    { id: 'hello', pre: true, line: 'Commander! Good timing. We\'ve got incoming!', tap: true },
+    { id: 'planet', pre: true, line: 'That\'s home. Nobody breaks it.', tap: true },
+    { id: 'shield', pre: true, line: 'Green ring\'s our shield. It takes the hits.', tap: true },
+    { id: 'mortar', pre: true, line: 'Quick! We need a Mortar. Tap Upgrades.', open: 'Tap Build!' },
+    { id: 'start', pre: true, line: 'Here they come. Ready when you are.', btn: 'START WAVE 1' },
+    { id: 'scrap', line: 'Nice shot! Kills drop scrap.', tap: true },
+    { id: 'upgrade', opt: true, line: 'Let\'s spend it! Tap Upgrades.', open: 'Tap the gold button. More boom.' },
+    { id: 'goal', line: 'That\'s more like it! Clear waves to unlock new gear.', alt: 'Clear waves to unlock new gear.', tap: true }
   ];
   var START_I = 0, FIRST_LIVE = 0;
   MAIN.forEach(function (m, i) { if (m.id === 'start') START_I = i; if (m.pre) FIRST_LIVE = i + 1; });
@@ -55,8 +55,8 @@
     pref: { act: 'pref' },
     focus: { act: 'focus' },
     perks: { act: 'perk' },
-    tree: { act: 'info', line: 'You can Prestige now! End the run for skill points. Or fight till you fall and keep 60%.' },
-    treeuse: { act: 'treeuse', where: 'tree', line: 'Spend those skill points, then launch the next run!', poor: 'Skill points add up. Launch the next run to earn more!' },
+    tree: { act: 'info', line: 'Prestige is open! Cash out for skill points now, or fall and keep 60%.' },
+    treeuse: { act: 'treeuse', where: 'tree', line: 'Spend those skill points, then launch!', poor: 'Not enough yet. Go earn some more!' },
     stats: { act: 'stats' },
     readout: { act: 'info' },
     depot: { act: 'info', where: 'tree' }, awards: { act: 'info', where: 'tree' }, warp: { act: 'info', where: 'tree' },
@@ -70,32 +70,32 @@
   var OPT = { build: 1, defense: 1, strike: 1, pref: 1, focus: 1, perk: 1, stats: 1, guns: 1, treeuse: 1 }, OPT_T = 30;
   // where the action itself is a tap on the battlefield, a tap there never puts the card away
   var FIELD_ACT = { focus: 1 };
-  var PREF_OPEN = 'Tap the Mortar, then pick who it shoots first.';
+  var PREF_OPEN = 'Tap the Mortar, then pick its target.';
   var GUNS_FROM = 5, GUNS_AT = (D.mounts && D.mounts.mortar && D.mounts.mortar[1]) || 10;
   function gunsLine() {
-    var A = window.SDRail, open = A && A.tab === 'up', b = Math.round(100 * (D.gunBonus || 0));
-    return open ? 'Fill the gold bar for another Mortar' + (b ? ' and +' + b + '% fire rate' : '') + '. Every defense works like this!'
-      : 'Want a second Mortar? Get it to level ' + GUNS_AT + '! Tap Upgrades.';
+    var A = window.SDRail, open = A && A.tab === 'up';
+    return open ? 'Fill the gold bar for another Mortar. Works for every gun!'
+      : 'Want a second Mortar? Get this one to level ' + GUNS_AT + '.';
   }
   // what Vega says for each unlock (the Command data keeps the plain descriptions for the panels)
   var SAY = {
-    station: 'Drone Station unlocked! Tap Build. Drones dig out Droppers.',
-    railgun: 'Railgun unlocked! Tap Build. It punches through armor.',
-    flak: 'Flak Battery unlocked! Tap Build. It shreds swarms.',
-    tesla: 'Tesla Coil unlocked! Tap Build. Zap, zap, zap.',
-    missile: 'Missile Pods unlocked! Tap Build. They hunt far targets.',
-    lance: 'Beam Lance unlocked! Tap Build. It melts armor.',
-    defense: 'Let\'s toughen up the shield. Tap Defense.',
-    strike: 'EMP is ready! It stuns and shoves back anything close. Tap it!',
-    pref: 'Tell your guns who to shoot first. Tap Upgrades.',
-    focus: 'Got a big one? Tap it and every gun hits it first.',
+    station: 'Droppers dig in. Drones dig them out.',
+    railgun: 'Armor? What armor?',
+    flak: 'This one shreds swarms.',
+    tesla: 'Zap, zap, zap.',
+    missile: 'They can run. Missiles chase.',
+    lance: 'The big one. It melts armor.',
+    defense: 'Let\'s toughen up that shield.',
+    strike: 'EMP\'s ready! Fries anything close. Tap it!',
+    pref: 'You pick who the guns shoot first. Tap Upgrades.',
+    focus: 'Got a big one? Tap it. Every gun piles on.',
     perks: 'Bonus time! Pick one. The fight keeps going.',
-    stats: 'Want the numbers? Tap the chart.',
-    readout: 'Between waves I\'ll show you what\'s coming next.',
-    depot: 'The Depot\'s open! Spend skill points on upgrades that stick.',
-    awards: 'Awards are up! Hit goals, earn bonus skill points.',
-    warp: 'Warp Start unlocked! Jump in at half your best wave.',
-    run2: 'New run! Upgrades start over. Push past your best wave.'
+    stats: 'Like numbers? Tap the chart.',
+    readout: 'I\'ll call out the next wave between fights.',
+    depot: 'Depot\'s open! What you buy here is yours for good.',
+    awards: 'Awards are up! Hit goals, get skill points.',
+    warp: 'Bored of the early waves? Warp past them.',
+    run2: 'Fresh run! Guns start over. Let\'s beat that last wave.'
   };
 
   /* ---------- styles + elements ----------
@@ -245,7 +245,9 @@
   function typeSync(now, still) {
     var tx = card.querySelector('.tx'); if (!tx) { setCls(card, 'typing', false); setCls(card, 'talk', false); return; }
     var full = tx.getAttribute('data-full') || '';
-    if (full !== TY.full) { TY.full = full; TY.at = now; TY.done = false; }
+    if (full !== TY.full) {   // a line that only changes its ending (Tap Upgrades -> Tap Build) types just the new part
+      var same = 0; while (same < full.length && full[same] === TY.full[same]) same++;
+      TY.full = full; TY.at = now - (same > 8 ? same * 1000 / CPS : 0); TY.done = false; }
     var n = still || TY.done ? full.length : Math.max(0, Math.floor((now - TY.at) * CPS / 1000));
     if (n >= full.length) { n = full.length; TY.done = true; }
     if (tx._n !== n) { tx._n = n; var a = tx.firstChild, b = tx.lastChild; if (a && b && a !== b) { a.textContent = full.slice(0, n); b.textContent = full.slice(n); } }
@@ -356,7 +358,12 @@
   /* ---------- the current card ---------- */
   // cur = { kind: 'main', i } | { kind: 'coach', key, lv, adds, foes, j } ; null = nothing on screen
   var cur = null, curMeta = null, lastS = null, stepT = 0, shownT = 0, kills = 0, prefAt = null, armedSeen = false, autoT = 0, gunsOpenT = 0;
-  function line(k) { var c = COACH[k]; return (c && c.line) || SAY[k] || CMD.info(k).do || ''; }
+  function line(k) {
+    var c = COACH[k], l = (c && c.line) || SAY[k] || CMD.info(k).do || '';
+    if (!c || (c.act !== 'build' && c.act !== 'defense')) return l;
+    // the ask names what the arrow points at: the Upgrades button first, then the button in the open panel
+    return l + (window.SDRail && window.SDRail.tab === 'up' ? (c.act === 'build' ? ' Tap Build.' : ' Tap Defense.') : ' Tap Upgrades.');
+  }
   function where(k) { var c = COACH[k]; return (c && c.where) || 'run'; }
 
   // does a tap (on the card or the battlefield) move this card on?
@@ -377,7 +384,7 @@
     } else {
       var k = cur.key;
       if (cur.j === 0 && cur.lv) {
-        who += ' <i>\u00b7 LEVEL ' + CMD.wave(cur.lv) + '</i>';
+        who += ' <i>\u00b7 WAVE ' + CMD.wave(cur.lv) + '</i>';
         // a new Command level: the things it opened, as gold chips (new enemy types get their own intro when they first spawn)
         (cur.adds || []).forEach(function (a) { if (a === 'treeuse') return; chips += '<span>' + esc(String(CMD.info(a).name || a).toUpperCase()) + '</span>'; });
       }
@@ -652,12 +659,17 @@
     if (s !== lastS) { lastS = s; kills = 0; if (cur && cur.kind === 'main') stepT = 0; }
     for (var ki = 0; ki < evs.length; ki++) if (evs[ki].k === 'kill') kills++;
     if (s) { if (s.wave !== waveN) { waveN = s.wave; waveT = 0; } waveT += dt; }
-    // Command Core level-ups: a toast for every level (its card may wait for its screen)
+    // Command Core level-ups: a toast only for what waits on the Research screen; Vega's card names the rest
     for (var i = 0; i < evs.length; i++) if (evs[i].k === 'cmdup') {
+<<<<<<< HEAD
       var e = evs[i], names = (e.adds || []).map(function (k) { return CMD.info(k).name; });
       // Vega announces a new defense herself, right now: no toast saying it twice. An enemy gets its own intro
       if (!names.length || (!t.skip && (COACH[e.adds[0]] || {}).act === 'build')) continue;
       if (u.toast) u.toast('Level ' + CMD.wave(e.lv) + (names.length ? ': ' + names.join(' + ') : ''));
+=======
+      var e = evs[i], names = (e.adds || []).filter(function (k) { return where(k) === 'tree'; }).map(function (k) { return CMD.info(k).name; });
+      if (u.toast && names.length) u.toast(names.join(' + ') + ' unlocked');
+>>>>>>> origin/main
     }
     // the break before wave 1 waits for BEGIN while the tutorial is on its first steps
     if (s && s.wave === 0) s.hold = !mainDone(t) && t.main <= START_I && screen === 'run';
@@ -708,8 +720,9 @@
       if (act === 'perk' && !visible($('sdPerk')) && !visible($('sdPerkPill'))) { if (window.SDPerks && !window.SDPerks.offer(s)) finishCoach(t); hideCard(); return; }
       if (act === 'focus' && !bigBot(s)) { hideCard(); return; }
       // "Tap Defense" waits until the first level is affordable (playtester: it asked with 4 scrap against a price of 40)
-      // (once up it stays up: hiding whenever the scrap was spent made it flash on and off for three waves)
-      if (act === 'defense' && shownT <= 0 && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { hideCard(); return; }
+      // spent on something else while it was up: put off like LATER (back once, then done), so it neither blinks with the scrap
+      // nor keeps pointing at a button the player can't pay for
+      if (act === 'defense' && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { if (shownT > 0) putOff(t, s); hideCard(); return; }
       // "You can Prestige now" waits until the button really pays (it came a wave early, pointing at Research)
       if (cur.key === 'tree' && !(Sim.prestigeValue && Sim.prestigeValue(s, false) > 0)) { hideCard(); return; }
       // the numbers and the forecast are for a quiet moment, not the middle of a fight

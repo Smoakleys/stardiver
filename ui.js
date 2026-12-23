@@ -10,7 +10,7 @@
   var SAVE_KEY = (window.SDReset && window.SDReset.NEW_SAVE) || 'stardiver_pd_v4';   // reset.js wiped the old keys
   var STEP = 1 / 60;
   var WPS = ['mortar', 'station', 'railgun'];
-  var WNAME = { mortar: 'Mortar', station: 'Station', railgun: 'Railgun' };
+  var WNAME = { mortar: 'Mortar', station: 'Drone Station', railgun: 'Railgun' };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
@@ -299,7 +299,7 @@
           if (e.tier) flashUp(e.wp);
           break;
         case 'warp':
-          toast('Warped to wave ' + e.w + ' · ' + fmt(e.scrap) + ' scrap of upgrades');
+          toast('Warped to wave ' + e.w);
           break;
         case 'zone':
           hitPip(e.z);
@@ -541,9 +541,9 @@
     if (Sim.prestigeValue(s, false) <= 0) { toast('Clear wave ' + Sim.nextPayWave(s) + ' to prestige'); return; }
     var gain = Sim.prestigeValue(s, false);
     dialog('Prestige?',
-      '<p>End this run after wave ' + s.highestCleared + '.</p><div class="bigsp">+' + commas(gain) + ' SP</div>' +
-      (s.warp > 1 ? '<p class="dim">This run warped to wave ' + s.warp + ': SP counts the waves fought from there.</p>' : '') +
-      '<p class="dim">Scrap, upgrades and zone damage reset. Spend skill points in the tree before the next run.</p>',
+      '<div class="bigsp">+' + commas(gain) + ' SP</div>' +
+      (s.warp > 1 ? '<p class="dim">SP counts from wave ' + s.warp + ', where you warped in.</p>' : '') +
+      '<p class="dim">Ends this run. Guns and scrap reset, unlocks stay.</p>',
       [{ label: 'Keep playing', fn: closeModal },
        { label: 'Prestige', cls: 'primary', fn: function () {
           closeModal();
@@ -568,14 +568,14 @@
     var gain = Sim.doPrestige(s, true), extra = Math.max(0, Math.round((meta.sp || 0) - spWas - gain));   // award SP is paid with the run
     updateHUD();   // the HUD stops updating off the run screen: show the last zone falling first
     screen = 'overrun';
-    var body = (note ? '<p>' + esc(note) + '</p>' : '') + '<p>Planet overrun at wave ' + s.wave + '.</p>' +
+    var body = '<p>' + esc(note || 'You reached wave ' + s.wave + '.') + '</p>' +
       '<div class="bigsp">+' + commas(gain + extra) + ' SP' + (full > gain ? ' <span class="dim">' + Math.round(D.prestige.overrunShare * 100) + '%</span>' : '') + '</div>';
     // one number: the headline is everything paid now (it read +4 beside "SP earned +5" when an award paid 1 with the run)
-    if (extra > 0) body += '<p class="dim">' + commas(gain) + ' from the run, ' + commas(extra) + ' from awards.</p>';
-    if (full > gain) body += '<p class="dim">Prestiging before the fall would have paid ' + commas(full) + ' SP.</p>';
-    if (gain <= 0) body += '<p class="dim">Skill points start after clearing wave ' + Sim.nextPayWave(s) + (s.warp > 1 ? ' on a run that warps to wave ' + s.warp : '') + '.</p>';
+    if (extra > 0) body += '<p class="dim">' + commas(gain) + ' run + ' + commas(extra) + ' awards</p>';
+    if (full > gain) body += '<p class="dim">Prestige before you fall for the full ' + commas(full) + '.</p>';
+    if (gain <= 0) body += '<p class="dim">Clear wave ' + Sim.nextPayWave(s) + ' to earn skill points.</p>';
     // the first losses say what carries over (blind review 2026-12-23: run 2 began with every gun back at level 0 and no word why)
-    if ((meta.runs || 0) <= 3) body += '<p>Upgrades and scrap start over next run. Unlocks stay.</p>';
+    if ((meta.runs || 0) <= 3) body += '<p>Guns and scrap reset. Unlocks stay.</p>';
     // the reason to go again: the next thing to unlock and its wave (same name and wave as the line under the wave bar)
     var nx = Sim.CMD && Sim.CMD.next(meta, s), nk = nx && (nx.adds[0] || nx.foes[0]);
     if (nk) body += '<p>Next: <b>' + esc(Sim.CMD.info(nk).name) + '</b> at wave ' + Math.max(1, nx.wave) + '.</p>';
@@ -583,7 +583,7 @@
     // the run is already settled and saved below; only the card waits
     var run = s, show = function () {
     if (s !== run || screen !== 'overrun') return;
-    dialog(note ? 'While you were away' : 'Overrun', body, [treeOn ? { label: 'Spend skill points', cls: 'primary', fn: function () { closeModal(); openTree(); save(); } }
+    dialog(note ? 'While you were away' : 'Planet lost', body, [treeOn ? { label: 'Spend skill points', cls: 'primary', fn: function () { closeModal(); openTree(); save(); } }
       : { label: 'Launch next run', cls: 'primary', fn: function () { closeModal(); launchRun(); } }], { id: 'overrunCard' });
     if (window.SDStats) { try { window.SDStats.decorate(ui.modalCard, s, meta, 'overrun'); } catch (e) { logRenderErr(e); } }   // run summary (ui_stats.js)
     };
@@ -602,8 +602,7 @@
 
   function renderTree() {
     ui.treeStats.innerHTML =
-      '<span>Available <b>' + (window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp)) + '</b> SP</span>' +
-      '<span class="dim">Lifetime ' + commas(meta.lifetimeSp) + ' SP</span>' +
+      '<span><b>' + (window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp)) + '</b> SP</span>' +
       '<span class="dim">Best wave ' + meta.bestWave + '</span>';
     var tabBtns = ui.tabs.querySelectorAll('button');
     for (var i = 0; i < tabBtns.length; i++) {
@@ -698,8 +697,7 @@
     if (w > 1) {
       warpRow.children[0].textContent = 'Start at wave 1'; warpRow.children[0].classList.toggle('on', !on);
       warpRow.children[1].textContent = 'Warp to wave ' + w; warpRow.children[1].classList.toggle('on', on);
-      note.textContent = on ? 'Starts at wave ' + w + ' (' + Math.round(D.warp.share * 100) + '% of your best, ' + meta.bestWave + ') with ' + fmt(Sim.warpScrap(w)) +
-        ' scrap of upgrades already bought. SP counts the waves you fight from there.' : 'A full run from wave 1.';
+      note.textContent = on ? 'Guns pre-built (' + fmt(Sim.warpScrap(w)) + ' scrap). SP counts from wave ' + w + '.' : 'SP counts from wave 1.';
     }
     ui.launch.textContent = on ? 'Launch at wave ' + w : 'Launch run';
   }
@@ -769,15 +767,15 @@
       sndT: function () { if (A) { A.toggle(); if (!A.isMuted()) A.preview(); } updateSnd(); },
       close: closeModal,
       reset: function () {
-        dialog('Reset progress?', '<p>This wipes everything: the current run, your level, skill points, Research, run history, and the enemy and defense intros. You start again at wave 1 with the tutorial. Sound settings stay. It cannot be undone.</p>',
+        dialog('Reset progress?', '<p>Wipes your runs, unlocks, skill points and Research. No undo.</p>',
           [{ label: 'Cancel', fn: openSettings }, { label: 'Reset', cls: 'danger', fn: resetSave }], { pause: true, out: closeModal });
       }
     };
     SND_LV.forEach(function (v, i) { modalActions['sndV' + i] = function () { if (A) { if (A.isMuted()) A.setMuted(false); A.setVolume(v); A.preview(); } updateSnd(); }; });
     var row = function (k, v) { return '<div class="stat"><span class="dim">' + k + '</span><span>' + v + '</span></div>'; };
     openModal('<h2>Stardiver</h2>' +
-      '<ul class="dim tips"><li>Guns fire on their own.</li><li>Tap the gold button to upgrade, hold to keep buying.</li><li>Level 10, 20, 30: another gun.</li><li>Every 25 levels: double damage.</li><li>Pinch to zoom, drag to pan.</li><li>Leave mid-wave: it plays out, then waits.</li></ul>' +
-      row('Skill points', window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp)) + row('Lifetime SP', commas(meta.lifetimeSp)) +
+      '<ul class="dim tips"><li>Hold a gold button to keep buying.</li><li>Fill a gold bar for another gun.</li><li>Every 25 levels: ×2 damage.</li><li>Pinch to zoom, drag to look around.</li></ul>' +
+      row('Skill points', window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp)) +
       row('Commander level', Sim.CMD.commander(meta, s && !s.ended ? s : null)) + row('Runs', meta.runs) + sndRow() + (window.SDHud ? window.SDHud.settingsRows() : '') +
       (window.SDTutorial ? window.SDTutorial.settingsRow() : '') + (window.SDDev ? window.SDDev.settingsRow() : '') +
       '<div class="stat"><span class="dim">Progress</span><span><button data-act="reset" class="sdh-opt danger" aria-label="Reset progress">RESET</button></span></div>' +
@@ -825,13 +823,13 @@
       var H = window.SDAway; if (H && typeof H.events === 'function') { try { H.events(evs, st); } catch (e) { /* hooks never break the game */ } }
     });
     acc = 0;
-    if (r.overrun) onOverrun('While you were away, wave ' + w + ' broke through.');
+    if (r.overrun) onOverrun('Wave ' + w + ' broke through.');
     else if (r.cleared) {
       stopHold();
       dialog('While you were away',
-        '<p>Wave ' + w + ' cleared on its own' + (kills ? ', ' + commas(kills) + ' enemies destroyed' : '') + '.</p>' +
+        '<p>Wave ' + w + ' cleared' + (kills ? ', ' + commas(kills) + (kills === 1 ? ' kill' : ' kills') : '') + '.</p>' +
         '<div class="bigsp">+' + commas(r.bonus) + ' scrap' + (r.perfect ? ' <span class="dim">perfect</span>' : '') + '</div>' +
-        '<p class="dim">Play stopped after the wave. Nothing was bought while you were gone.</p>',
+        '<p class="dim">The next wave waited for you.</p>',
         [{ label: 'Continue', cls: 'primary', fn: closeModal }], { pause: true, id: 'awayCard' });
     }
     return r;
