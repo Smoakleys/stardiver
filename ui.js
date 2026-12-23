@@ -446,11 +446,11 @@
     var pv = Sim.prestigeValue(s, false);   // exactly what the button pays now
     if (pv > 0) {
       setText(ui.prestigePv, '+' + commas(pv));
-      if (ui.prestige.disabled) ui.prestige.disabled = false;
+      setCls(ui.prestige, 'off', false);
       setCls(ui.prestige, 'ready', true);
     } else {
       setText(ui.prestigePv, 'W' + Sim.nextPayWave(s));   // the first wave whose clear pays
-      if (!ui.prestige.disabled) ui.prestige.disabled = true;
+      setCls(ui.prestige, 'off', true);
       setCls(ui.prestige, 'ready', false);
     }
   }
@@ -497,7 +497,8 @@
 
   /* ---------- modal ---------- */
   function openModal(html, id) {
-    ui.modalCard.id = id || 'modalCard';
+    modalOut = null;
+    ui.modalCard.id = id || 'modalCard'; ui.modalCard.scrollTop = 0;
     ui.modalCard.innerHTML = html;
     ui.modal.classList.remove('hidden');
   }
@@ -507,10 +508,10 @@
     ui.modalCard.id = 'modalCard';
     dialogPause = false;
   }
-  var modalActions = {};
+  var modalActions = {}, modalOut = null;   // modalOut: what a tap outside the card does (null: the card needs an answer)
   ui.modal.addEventListener('click', function (ev) {
     var t = ev.target.closest ? ev.target.closest('[data-act]') : null;
-    if (!t) return;
+    if (!t) { if (ev.target === ui.modal && modalOut) modalOut(); return; }
     var fn = modalActions[t.getAttribute('data-act')];
     if (fn) fn();
   });
@@ -522,6 +523,7 @@
       return '<button data-act="' + key + '" class="' + (b.cls || '') + '">' + esc(b.label) + '</button>';
     }).join('');
     openModal('<h2>' + esc(title) + '</h2>' + bodyHtml + '<div class="btns">' + bh + '</div>', opts && opts.id);
+    if (opts && opts.out) modalOut = opts.out;
     // no pause, ever: only the away card (shown after the wave already ended) holds the clock
     dialogPause = !!(opts && opts.pause && opts.id === 'awayCard');
   }
@@ -529,7 +531,8 @@
   /* ---------- prestige / overrun ---------- */
   ui.prestige.addEventListener('click', function () {
     hideTip('prestige');
-    if (!s || screen !== 'run' || s.overrun || s.ended || !Sim.unlocked(s, 'tree') || Sim.prestigeValue(s, false) <= 0) return;
+    if (!s || screen !== 'run' || s.overrun || s.ended || !Sim.unlocked(s, 'tree')) return;
+    if (Sim.prestigeValue(s, false) <= 0) { toast('Clear wave ' + Sim.nextPayWave(s) + ' to prestige'); return; }
     var gain = Sim.prestigeValue(s, false);
     dialog('Prestige?',
       '<p>End this run after wave ' + s.highestCleared + '.</p><div class="bigsp">+' + commas(gain) + ' SP</div>' +
@@ -545,7 +548,7 @@
           openTree();
           save();
         } }],
-      { pause: true });
+      { pause: true, out: closeModal });
     if (window.SDStats) { try { window.SDStats.decorate(ui.modalCard, s, meta, 'prestige'); } catch (e) { logRenderErr(e); } }   // run summary (ui_stats.js)
   });
 
@@ -761,7 +764,7 @@
       close: closeModal,
       reset: function () {
         dialog('Reset progress?', '<p>This wipes everything: the current run, your level, skill points, Research, run history, and the enemy and defense intros. You start again at wave 1 with the tutorial. Sound settings stay. It cannot be undone.</p>',
-          [{ label: 'Cancel', fn: openSettings }, { label: 'Reset', cls: 'danger', fn: resetSave }], { pause: true });
+          [{ label: 'Cancel', fn: openSettings }, { label: 'Reset', cls: 'danger', fn: resetSave }], { pause: true, out: closeModal });
       }
     };
     SND_LV.forEach(function (v, i) { modalActions['sndV' + i] = function () { if (A) { if (A.isMuted()) A.setMuted(false); A.setVolume(v); A.preview(); } updateSnd(); }; });
@@ -771,7 +774,9 @@
       row('Skill points', window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp)) + row('Lifetime SP', commas(meta.lifetimeSp)) +
       row('Commander level', Sim.CMD.commander(meta, s && !s.ended ? s : null)) + row('Runs', meta.runs) + sndRow() + (window.SDHud ? window.SDHud.settingsRows() : '') +
       (window.SDTutorial ? window.SDTutorial.settingsRow() : '') + (window.SDDev ? window.SDDev.settingsRow() : '') +
-      '<div class="stack"><button data-act="close" class="primary">Close</button><button data-act="reset" class="danger">Reset progress</button></div>', 'settings');
+      '<div class="stat"><span class="dim">Progress</span><span><button data-act="reset" class="sdh-opt danger" aria-label="Reset progress">RESET</button></span></div>' +
+      '<div class="btns"><button data-act="close" class="primary">Close</button></div>', 'settings');
+    modalOut = closeModal;
     updateSnd();
     dialogPause = false;   // settings never stops the battle (no pause, ever)
   }
@@ -863,7 +868,7 @@
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
   document.addEventListener('touchmove', function (e) {
     if (e.touches && e.touches.length > 1) { e.preventDefault(); return; }
-    if (!(e.target.closest && e.target.closest('#treeBody'))) e.preventDefault();
+    if (!(e.target.closest && e.target.closest('#treeBody,.card'))) e.preventDefault();
   }, { passive: false });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 

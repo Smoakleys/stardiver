@@ -110,6 +110,7 @@
     '#shHead .grab{width:46px;height:5px;border-radius:3px;background:rgba(255,240,200,.34);pointer-events:none}',
     '#shX{position:absolute;right:6px;top:3px;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:1px solid rgba(255,240,200,.16);background:rgba(22,19,16,.6);',
     'color:var(--wd);display:flex;align-items:center;justify-content:center}#shX::after{content:"";position:absolute;inset:-6px}',
+    '#shX::after{inset:-3px -6px -8px}#cmdLine{position:relative}#cmdLine::after{content:"";position:absolute;left:0;right:0;top:-15px;bottom:-11px}',
     '#shX svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}',
     '#shBody{flex:1;min-height:0;position:relative}',
     '#upList,#resPane{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none;padding:0 ' + LPAD + 'px}',
@@ -182,9 +183,6 @@
     '.gb .ct svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
     '.gb .sv{position:absolute;left:8px;right:8px;bottom:3px;height:3px;border-radius:2px;background:rgba(255,198,90,.16);overflow:hidden;display:none}',
     '.gb .sv i{display:block;height:100%;background:rgba(255,198,90,.7);transform-origin:left center}',
-    '.gb .inf{position:absolute;right:5px;top:28px;width:16px;height:16px;border-radius:50%;border:1px solid rgba(255,240,200,.34);color:var(--wd);display:flex;align-items:center;justify-content:center;background:rgba(22,19,16,.6)}',
-    '.gb .inf::after{content:"";position:absolute;inset:-8px -6px -6px -8px}',
-    '.gb .inf svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}',
     '.gb.can{border-color:rgba(255,198,90,.75);box-shadow:0 0 14px rgba(255,198,90,.22),inset 0 0 14px rgba(255,198,90,.08)}',
     '.gb.poor .ct{color:rgba(255,198,90,.5)}.gb.poor .ct .mk{background:rgba(255,198,90,.5)}.gb.poor .art{opacity:.6}.gb.poor .lv{color:var(--wd)}.gb.poor .sv{display:block}',
     '.gb.max .ct{color:var(--wd);letter-spacing:.12em}.gb.max .ct .mk{display:none}',
@@ -217,6 +215,7 @@
     '#tabMid .side::after{left:-4px;right:-4px;top:-4px;bottom:-4px}',
     '#tabMid #speedBtn{font-size:14px}#tabMid #speedBtn.fast{color:#1a1612;background:var(--rg);border-color:var(--rg)}',
     '#tabMid #prestigeBtn{width:72px;flex-direction:row;gap:4px}#tabMid #prestigeBtn .pv{font-size:12px;white-space:nowrap}',
+    '@media (max-width:350px){#tabBar .tab{width:78px}#tabMid .side{width:44px}#tabMid #prestigeBtn{width:58px}}',
     '#tabMid #prestigeBtn.ready{color:var(--rg);border-color:rgba(255,198,90,.6);box-shadow:0 0 12px rgba(255,198,90,.2)}',
     // research sheet
     '#resPane{display:flex;flex-direction:column;gap:6px}',
@@ -258,6 +257,10 @@
     '#gbBub .tsel button.on{border-color:var(--rg);background:rgba(255,198,90,.14);color:var(--rg)}',
     '#gbBub .tsel.opt button{height:auto;min-height:46px;padding:6px 6px}#gbBub .tsel.opt button em{font-size:12px;letter-spacing:.02em;line-height:1.25;text-align:center;white-space:normal}',
     '#gbBub .tsel button.off{opacity:.55}',
+    '#gbBub .tsel.opt{border:0;background:none;padding:0;min-height:0}@media (max-width:350px){#rsTree .rs-grid,#resPane .rs-grid{grid-template-columns:repeat(4,1fr) !important}}',
+    '#gbBub .rsbuy{width:100%;height:48px;min-height:48px;margin-top:12px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:16px;font-weight:700;letter-spacing:.06em;',
+    'border:1px solid rgba(255,198,90,.35);background:rgba(255,198,90,.06);color:rgba(255,198,90,.55)}#gbBub .rsbuy .mk{width:9px;height:10px;background:currentColor;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}',
+    '#gbBub .rsbuy.can{border-color:var(--rg);background:linear-gradient(180deg,#ffc65a,#e0a23e);color:#1d1710}',
     '#gbBub .when{margin-top:10px;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;letter-spacing:.14em;color:rgba(255,198,90,.85);white-space:nowrap}',
     '#gbBub .when svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
     '#gbBub .notch{position:absolute;bottom:-7px;width:12px;height:12px;transform:rotate(45deg);background:rgba(22,19,16,.95);border-right:1px solid rgba(255,198,90,.5);border-bottom:1px solid rgba(255,198,90,.5)}',
@@ -457,7 +460,7 @@
   }
 
   /* ---------- buying: tap = one level, press and hold = keep buying (driven by the frame clock) ---------- */
-  var HOLD_MS = 320, REPEAT_MS = 120, TAP_MOVE = 10;
+  var HOLD_MS = 320, REPEAT_MS = 120, TAP_MOVE = 10, HOLD_MOVE = 36;
   var press = null, lastNow = 0;
   function bindHold(t) {
     var b = t.btn;
@@ -467,7 +470,9 @@
       press = { t: t, x: ev.clientX, y: ev.clientY, n: 0, next: lastNow + HOLD_MS };
       setCls(b, 'held', true);
     });
-    b.addEventListener('pointermove', function (ev) { if (press && press.t === t && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > TAP_MOVE) stopHold(); });
+    b.addEventListener('pointermove', function (ev) { if (press && press.t === t && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > (press.n ? HOLD_MOVE : TAP_MOVE)) stopHold(); });
+    // a thumb rolls while it holds: once a hold is buying, the list must not scroll away under it
+    b.addEventListener('touchmove', function (ev) { if (press && press.t === t && press.n && ev.cancelable) ev.preventDefault(); }, { passive: false });
     b.addEventListener('pointerup', function (ev) {
       if (!press || press.t !== t) return;
       var p = press; stopHold();
@@ -800,12 +805,14 @@
       if (Sim.setPref(meta, wp, m)) { if (u.toast) u.toast(title(wp) + ' targets: ' + m + ' first'); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
       renderBubble(); return;
     }
-    // the node's own button in its details: tapping the option already chosen (or the only one) buys the node; it used to do
-    // nothing (blind review 2026-12-23: "a big gold button that does nothing")
-    var ob = ev.target.closest ? ev.target.closest('.tsel.opt button') : null;
-    if (ob && bub.on.kind === 'tier' && treeMode() && (!ob.hasAttribute('data-pick') || ob.classList.contains('on')) && !bub.on.own) {
-      if (rsCan(meta, bub.on)) { if (rsBuy(meta, bub.on)) { closeBubble(); refreshTree(); } }
-      else if (u.toast) u.toast(bub.on.next === false ? 'Buy the tier before it first' : 'Need ' + commas(bub.on.cost) + ' SP');
+    // BUY in a research node's details (SP is permanent, so the player reads what it does before paying)
+    if (ev.target.closest && ev.target.closest('.rsbuy')) {
+      var it0 = bub.on;
+      if (!rsCan(meta, it0)) { if (u.toast) u.toast('Need ' + commas(it0.cost) + ' SP'); return; }
+      if (!rsBuy(meta, it0)) return;
+      renderView(treeView);
+      var nb = treeView.btns[it0.id]; if (nb) anim(nb, 'flash');
+      if (it0.kind === 'tier' || !nb) closeBubble(); else { bub.on = nb._it; bub.anchor = nb; renderBubble(); }   // levels: stay open for the next one
       return;
     }
     var pk = ev.target.closest ? ev.target.closest('[data-pick]') : null;
@@ -871,26 +878,32 @@
     if (k === 'briefing') { var c = (D.perks && D.perks.choices) || 3; return ['PERK CHOICES', String(c + (a || 0)), String(c + b)]; }
     return ['LEVEL', String(lv), String(lv + 1)];
   }
+  // the one button that spends SP (tree screen only)
+  function rsBuyHtml(it, meta) {
+    return '<button type="button" class="rsbuy ' + (rsCan(meta, it) ? 'can' : 'poor') + '">BUY<i class="mk"></i>' + commas(it.cost) + '</button>';
+  }
   function researchBubble(it, meta) {
     var h = '', tm = treeMode();
     if (it.kind === 'tier') {
       var br = meta.tree[it.wp], opts = D.tree.branches[it.wp][it.t], own = it.t < br.tiers, pick = opts.length > 1 ? (br.pick[it.t] || 0) : 0;
-      h += headHtml('TIER ' + (it.t + 1), own ? '<g style="color:var(--em)">✓</g>' : commas(it.cost) + ' SP');
-      h += '<div class="tsel opt">' + opts.map(function (o, i) { return '<button type="button"' + (opts.length > 1 ? ' data-pick="' + i + '"' : '') + ' class="' + (i === pick ? 'on' : '') +
+      var buyable = tm && !own && it.t === br.tiers;
+      h += headHtml(opts.length > 1 ? 'TIER ' + (it.t + 1) : opts[0].name.toUpperCase(), own ? '<g style="color:var(--em)">✓</g>' : buyable ? '' : commas(it.cost) + ' SP');
+      if (opts.length > 1) h += '<div class="tsel opt">' + opts.map(function (o, i) { return '<button type="button"' + (opts.length > 1 ? ' data-pick="' + i + '"' : '') + ' class="' + (i === pick ? 'on' : '') +
         (opts.length > 1 && !tm ? ' off' : '') + '"><em data-wrap="1">' + esc(o.name) + '</em></button>'; }).join('') + '</div>';
       h += '<div class="tx" data-wrap="1">' + esc(opts[pick].desc) + '</div>';
-      if (!own && it.t > br.tiers) h += '<div class="when">' + svg16('lock') + 'TIER ' + it.t + ' FIRST</div>';
+      if (buyable) h += rsBuyHtml(it, meta);
+      else if (!own && it.t > br.tiers) h += '<div class="when">' + svg16('lock') + 'TIER ' + it.t + ' FIRST</div>';
       else if (!tm && !own) h += whenHtml();
     } else if (it.kind === 'mast') {
       var md = Math.round(D.tree.masteryDmg * 100), ml = meta.tree[it.wp].mastery;
-      h += headHtml('MASTERY ' + ml, commas(it.cost) + ' SP');
+      h += headHtml('MASTERY ' + ml, tm ? '' : commas(it.cost) + ' SP');
       h += rowHtml('DAMAGE', '+' + md * ml + '%', '+' + md * (ml + 1) + '%');
-      if (!tm) h += whenHtml();
+      h += tm ? rsBuyHtml(it, meta) : whenHtml();
     } else if (it.kind === 'perm') {
       var P = D.perm[it.k], lv = LT.permLv(meta, it.k), mx = lv >= P.cost.length;
-      h += headHtml(P.name.toUpperCase(), mx ? 'MAX' : commas(LT.permCost(meta, it.k)) + ' SP');
+      h += headHtml(P.name.toUpperCase(), mx ? 'MAX' : tm ? '' : commas(LT.permCost(meta, it.k)) + ' SP');
       if (!mx) { var pp = permPair(it.k, lv); h += rowHtml(pp[0], pp[1], pp[2]); } else h += '<div class="tx" data-wrap="1">' + esc(LT.permText(it.k, lv)) + '</div>';
-      if (!tm && !mx) h += whenHtml();
+      if (!mx) h += tm ? rsBuyHtml(it, meta) : whenHtml();
     } else if (it.kind === 'award') {
       var a = it.a, got = LT.has(meta, a.id);
       h += headHtml(a.name.toUpperCase(), (got ? '<g style="color:var(--em)">✓</g> ' : '') + (a.sp ? '+' + a.sp + ' SP' : ''));
@@ -919,16 +932,13 @@
       var b = ev.target.closest ? ev.target.closest('[data-rs]') : null; if (!b) return;
       var u = U(), meta = u && u.meta; if (!meta) return;
       var it = b._it; if (!it) return;
-      var info = ev.target.closest('.inf');
-      if (!info && rsCan(meta, it)) { if (rsBuy(meta, it)) { anim(b, 'flash'); closeBubble(); renderView(v); } return; }
       toggleBubble(it, b);
     });
     return v;
   }
   function rsBtnHtml(it) {
     var glyph = it.kind === 'tier' ? (it.fork ? (it.pick ? 'node2b' : 'node2a') : (it.own ? 'node1f' : 'node1')) : it.kind === 'mast' ? 'star' : it.kind === 'perm' ? it.k : 'trophy';
-    return artHtml('_', glyph) + '<b class="lv"></b><span class="ct"><i class="mk sp"></i><em></em></span>' +
-      (treeMode() ? '<span class="inf" role="button" aria-label="Details"><svg viewBox="0 0 10 10">' + I16.info + '</svg></span>' : '');
+    return artHtml('_', glyph) + '<b class="lv"></b><span class="ct"><i class="mk sp"></i><em></em></span>';
   }
   function renderView(v) {
     var u = U(), meta = u && u.meta; if (!meta) return;
@@ -1005,6 +1015,7 @@
     var u = U(), was = tab;
     if (was === 'up') { upScroll = listBox.scrollTop || 0; releaseCam(); }
     tab = t; closeBubble(); stopHold(); endDrag();
+    if (window.SDStats && window.SDStats.isOpen) window.SDStats.close();   // one panel at a time
     if (u && u.dockCollapsed && u.setDock) u.setDock(false);
     layout(); applyTab();
     if (t === 'up') {
@@ -1029,17 +1040,17 @@
     // closing: the panel slides down for 0.2 s, then hides (frame() finishes it); opening cancels a close in progress
     if (!tab && !sheet.classList.contains('hidden') && !calmOn()) { if (!shutAt) { shutAt = nowMs() + 200; setCls(sheet, 'shOut', true); } }
     else { shutAt = 0; setCls(sheet, 'shOut', false); setCls(sheet, 'hidden', !tab); }
-    if (tab) { setCls(upPane, 'hidden', tab !== 'up'); setCls(resPane, 'hidden', tab !== 'res'); }
+    if (tab) { setCls(upPane, 'hidden', tab !== 'up'); setCls(resPane, 'hidden', tab !== 'res'); setCls(mulBtn, 'hidden', tab === 'res'); }   // the buy amount is for scrap upgrades only
     sheet.setAttribute('aria-label', tab === 'res' ? 'Research' : 'Upgrades');
     setCls(dock, 'tab-res', tab === 'res');
   }
   // the same tab again closes the panel
+  var mulBtn = el('button'); mulBtn.type = 'button'; mulBtn.id = 'shMul'; shHead.appendChild(mulBtn);
   tabUp.addEventListener('click', function () { if (tab === 'up') closeSheet(); else setTab('up'); });
   tabRes.addEventListener('click', function () { if (tab === 'res') closeSheet(); else setTab('res'); });
   // the X
   shX.innerHTML = '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
   // buy amount, top left of the panel: tap to cycle ×1 → ×10 → MAX
-  var mulBtn = el('button'); mulBtn.type = 'button'; mulBtn.id = 'shMul'; shHead.appendChild(mulBtn);
   function paintMul() { var m = MULT[multI]; setHtml(mulBtn, '<small>BUY</small>' + (m === 'max' ? 'MAX' : '×' + m)); mulBtn.setAttribute('aria-label', 'Buy amount ' + (m === 'max' ? 'max' : m)); }
   paintMul();
   mulBtn.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
@@ -1079,6 +1090,7 @@
   document.addEventListener('pointerup', function (ev) {
     var o = outTap; if (!o || o.id !== ev.pointerId) return; outTap = null;
     if (!tab || o.multi || o.moved || nowMs() - o.t > TAP_MS) return;
+    var ir = IR(); if (ir && ir.gunAt && ir.gunAt(ev.clientX, ev.clientY)) return;   // a tap on a gun shows that gun in the panel instead
     closeSheet();
   }, true);
   document.addEventListener('pointercancel', function (ev) { if (outTap && outTap.id === ev.pointerId) outTap = null; }, true);
