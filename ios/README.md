@@ -10,7 +10,7 @@ Without one: the "iOS app" workflow builds it, runs it in a simulator, checks it
 
 ## Send it to TestFlight without a Mac
 Once, after joining the Apple Developer Program:
-1. App Store Connect, Apps, +, New App: iOS, name "Stardiver: Planet Defense", bundle ID `com.smoakleys.stardiver` (register it first at developer.apple.com, Identifiers), any SKU.
+1. App Store Connect, Apps, +, New App: iOS, the name in `store/listing.md`, bundle ID `com.smoakleys.stardiver` (register it first at developer.apple.com, Identifiers), any SKU.
 2. App Store Connect, Users and Access, Integrations, App Store Connect API: make a team key with the Admin role and download the `.p8` (Apple lets you download it once).
 3. GitHub repo, Settings, Secrets and variables, Actions. Secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (the whole file's text). Variable: `APPLE_TEAM_ID`.
 

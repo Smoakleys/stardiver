@@ -3,10 +3,10 @@
 Paste into App Store Connect. Limits are Apple's; counts are checked by `python3 ios/store/check.py`.
 
 ## Name (30)
-Stardiver: Planet Defense
+Stardiver: Last Orbit
 
 ## Subtitle (30)
-Hold orbit. Wave after wave.
+Defend one planet to the end
 
 ## Promotional text (170)
 Your planet, your guns, one more wave. Build the ring, time the EMP and see how far you can hold.

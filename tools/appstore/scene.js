@@ -52,5 +52,6 @@ if (c.emp) {
   window.SDStrike.fire(s);
   while (k.p && k.p.t < k.p.T * 0.3) await frame();
 } else await wait(900);
+document.getElementById('toasts').textContent = '';
 window.requestAnimationFrame = () => 0;                                     // hold this frame for the camera
 return JSON.stringify({ scene: SCENE, wave: s.wave, t: Math.round(t), bots: s.bots.length, near: close().length, overrun: s.overrun, levels: s.levels, health: Math.round(s.zones.reduce((a, z) => a + z, 0)) });
