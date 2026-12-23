@@ -622,7 +622,8 @@
   window.addEventListener('resize', function () { layout(); if (tab === 'up') { camKey = ''; pickCur(true); } });
 
   /* ---------- the current section: the one at the top of the scroll view (worked out from the known section height) ---------- */
-  var curK = '', camKey = '', camMount = null, tookAt = -1, camOwn = false, revealed = '';
+  var curK = '', camKey = '', camMount = null, tookAt = -1, camOwn = false, revealed = '', revealAt = 0;
+  function inView(k) { var i = upKeys().indexOf(k), top = i * stride(), y = listBox.scrollTop || 0; return i < 0 || (top >= y - 2 && top + RH <= y + (listBox.clientHeight || LY.view) + 2); }
   function stride() { return RH + RGAP; }
   function upKeys() { var u = U(), s = u && u.state; return s && s.levels ? items(s) : []; }
   // the current row: the one you tapped; while you scroll, the list's scroll position walks it from the first row (top) to the last (bottom)
@@ -659,6 +660,7 @@
     if (tapK && nowMs() > progUntil && Math.abs((listBox.scrollTop || 0) - scrollFrom) > RH * 0.6) tapK = '';
     pickCur();
   }, { passive: true });
+  listBox.addEventListener('pointerdown', function () { revealAt = 0; }, { passive: true });
   // the list scrolls on a phone (the page blocks touchmove otherwise)
   listBox.addEventListener('touchmove', function (e) { if (!(e.touches && e.touches.length > 1)) e.stopPropagation(); }, { passive: true });
 
@@ -1177,7 +1179,15 @@
     open: function (k) { setTab('up'); refresh(); if (!tiles[k] || tiles[k].sec.parentNode !== listBox) return false; showSec(k); return true; },
     show: showSec,
     // the tutorial: bring section k to the top once per opening (later scrolling is the player's)
-    reveal: function (k) { if (tab !== 'up' || revealed === k) return; revealed = k; if (curK !== k) showSec(k); },
+    // bring a row fully into view, once; after that the scrolling is the player's. (It used to skip the row already counted as
+    // current even when it was half under the edge, and a scroll cut short by a redraw was never finished: the tutorial's light
+    // then sat over the tab bar and a tap on it hit the wrong thing.)
+    reveal: function (k) {
+      if (tab !== 'up') return;
+      var n = nowMs(); if (revealed === k && (!revealAt || n - revealAt < 600)) return;
+      if (revealed === k && inView(k)) { revealAt = 0; return; }
+      revealed = k; revealAt = n; showSec(k);
+    },
     get current() { return curK; },
     close: function () { closeBubble(); closeSheet(); }, closeBubble: closeBubble, get bubble() { return bub.on; }, bubbleEl: bubEl,
     sheetEl: sheet, listEl: listBox, layout: function () { return LY; }, visArea: visArea,

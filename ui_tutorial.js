@@ -410,6 +410,9 @@
     if (!e || !visible(e)) { noRing(); return false; }
     var r = e.getBoundingClientRect(); pad = pad || 5;
     if (!(r.width > 0)) { noRing(); return false; }
+    // scrolled out of its list: no light floating over whatever is there instead
+    var box = e.closest ? e.closest('#upList,#resPane,#treeBody') : null, bb = box && box !== e ? box.getBoundingClientRect() : null, my = r.top + r.height / 2;
+    if (bb && bb.height > 0 && (my < bb.top || my > bb.bottom)) { noRing(); return true; }
     ringAt(r.left + r.width / 2, r.top + r.height / 2, 0, true, r.width + 2 * pad, r.height + 2 * pad, radiusOf(e) + pad, card.contains(e));
     if (G) G.tid = 'e' + (e._sdTid || (e._sdTid = ++tidN));
     return true;

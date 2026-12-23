@@ -341,16 +341,17 @@
     if (window.SDMotion) window.SDMotion.leave(t); else t.remove();
   }
   // the tutorial's coach marks and an enemy / defense intro come first: one thing at a time, so a hint is never burned unseen
+  function panelUp() { return ['sheet', 'sdPerk', 'sdInfo', 'gbBub', 'sdStats'].some(function (id) { var e = $(id); return e && !e.classList.contains('hidden'); }); }   // a hint would sit on top of it
   function tutBusy() { var T = window.SDTutorial, I = window.SDIntro; return !!((T && T.busy && T.busy()) || (I && I.active && I.active())); }
   function updateHints(dt) {
-    if (tip && tutBusy()) hideTip();   // the tutorial's coach marks come first, one thing at a time
+    if (tip && (tutBusy() || panelUp())) hideTip();   // the tutorial's coach marks come first, one thing at a time
     if (tip) {
       tipT -= dt;
       if (tipFor === 'zoom' && Math.abs(camZoom() - zoomAtTip) > 0.08) tipT = Math.min(tipT, 0.6);
       if (tipT <= 0 || screen !== 'run' || !ui.modal.classList.contains('hidden')) hideTip();
       return;
     }
-    if (!s || screen !== 'run' || !ui.modal.classList.contains('hidden') || tutBusy()) return;
+    if (!s || screen !== 'run' || !ui.modal.classList.contains('hidden') || tutBusy() || panelUp()) return;
     bootT += dt;
     if (!hints.zoom) {
       if (bootT > 1.6) {
