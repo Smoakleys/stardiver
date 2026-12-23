@@ -52,7 +52,7 @@ No encryption. Already answered in Info.plist, so App Store Connect does not ask
 
 ## Notes for review
 Stardiver is a complete single-player game. It needs no account and no internet connection. All game code and art is inside the app; nothing is downloaded.
-A short tutorial starts on first launch (Skip tutorial is on the card). The EMP opens at wave 5, about three minutes in. Haptics play during battle. The privacy policy is in the menu at the top right.
+A short tutorial starts on first launch (Skip tutorial is on the card). The EMP opens at wave 4, the first boss comes at wave 5, about three minutes in. Haptics play during battle. The privacy policy is in the menu at the top right.
 
 ## Screenshots, in order
 emp, boss, battle, upgrades, research. 1206 x 2622, from the "iOS app" workflow (artifact `iphone-screenshots`).
