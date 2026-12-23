@@ -32,7 +32,7 @@ class Tour {
   js(f, a) { return this.p.evaluate(f, a); }
   async at(x, y) { await this.p.touchscreen.tap(x, y); await this.step(1); }
   async tap(sel) {
-    const c = await this.p.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }, sel);
+    const c = await this.p.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(), on = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); if (e.closest('.card') && !(on && e.contains(on))) e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }, sel);
     if (!c) { console.log('  (tour: nothing to tap at ' + sel + ')'); return false; }
     await this.at(c.x, c.y); return true;
   }
@@ -88,8 +88,8 @@ class Tour {
     await T('gun card open', async () => { await this.js(() => SDInRunUI.openGun && SDInRunUI.openGun('mortar')); await this.step(40); });
     await T('gun card to another gun', async () => { await this.js(() => SDInRunUI.openGun && SDInRunUI.openGun('station')); await this.step(40); });
     await T('gun card close', async () => { await this.js(() => SDInRunUI.closeCard()); await this.step(40); });
-    await T('perk offered', async () => { await this.js(() => { const s = SDUI.state; SDPerks.ensure(s); s.pk.offers.push({ w: 3, ids: SDPerks.list().slice(0, 3).map(p => p.id || p) }); s.pk.offers.push({ w: 6, ids: SDPerks.list().slice(3, 6).map(p => p.id || p) }); }); await this.step(60); });
-    await T('perk card with upgrades opening under it', async () => { await this.tap('#tabUp'); await this.step(50); await this.tap('#tabUp'); await this.step(50); });
+    await T('perk offered', async () => { await this.js(() => SDRail.closeSheet()); await this.js(() => { const s = SDUI.state; SDPerks.ensure(s); s.pk.offers.push({ w: 3, ids: SDPerks.list().slice(0, 3).map(p => p.id || p) }); s.pk.offers.push({ w: 6, ids: SDPerks.list().slice(3, 6).map(p => p.id || p) }); }); await this.step(60); });
+    await T('perk card with upgrades opening under it', async () => { await this.tap('#tabUp'); await this.step(50); await this.tap('#tabUp'); await this.step(80); });
     await T('perk hidden to a pill and back', async () => { await this.tap('#sdPerk .hide'); await this.step(40); await this.tap('#sdPerkPill'); await this.step(40); });
     await T('perk picked, next one waiting', async () => { await this.tap('#sdPerk .op'); await this.step(60); });
     await T('last perk picked', async () => { await this.tap('#sdPerk .op'); await this.step(60); });

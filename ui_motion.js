@@ -13,13 +13,13 @@
   'use strict';
   var W = window, doc = document;
   if (!W.MutationObserver || !doc.body.animate) return;   // too old: everything still works, without the easing
-  var EASE = 'cubic-bezier(.2,.9,.25,1)', EASE_OUT = 'cubic-bezier(.4,0,1,1)';
+  var EASE = 'cubic-bezier(.25,.75,.3,1)', EASE_OUT = 'cubic-bezier(.4,0,1,1)';
   // y, s: where it comes from and goes to (px, scale), relative to its place; in, out: ms. y null: fade only
   var POP = {
     modal: { y: null, in: 240, out: 190 },
     tree: { y: null, in: 280, out: 220 },
     sheet: { y: 56, in: 320, out: 200 },
-    gbBub: { y: 4, s: 0.94, in: 200, out: 130 },
+    gbBub: { y: 4, s: 0.94, in: 220, out: 130 },
     sdInfo: { y: -8, in: 220, out: 150 },
     sdStats: { y: -8, in: 240, out: 160 },
     sdPerk: { y: 14, in: 280, out: 170 },
@@ -28,6 +28,7 @@
     sdhRail: { y: null, in: 240, out: 180 },
     boss: { y: -6, in: 400, out: 260 },
     recenter: { y: -6, in: 260, out: 180 },
+    shMul: { y: null, in: 180, out: 120 },
     sdModTag: { y: -4, in: 220, out: 140 },
     upPane: { y: 6, in: 220, out: 110 }, resPane: { y: 6, in: 220, out: 110 }
   };

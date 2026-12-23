@@ -538,11 +538,14 @@
       return '<button type="button" data-tgt="' + m + '" class="' + (m === p ? 'on' : '') + '" aria-label="Target ' + m + ' first"><svg viewBox="0 0 24 16">' + tt[1] + '</svg>' +
         (fp ? '<em style="font-size:' + fp + 'px" data-room="' + room + '" data-ls="0.08">' + tt[0] + '</em>' : '') + '</button>'; }).join('') + '</div>';
   }
+  var lastRows = null;
   function renderSections(s) {
     var list = items(s), tz = teaser(s), key = list.join(',') + '|' + (tz ? tz.k + tz.lv : '') + '|' + LY.secIn;
     if (key !== order) {
+      var had = lastRows; lastRows = list.slice();
       order = key; listBox.innerHTML = '';
-      for (var i = 0; i < list.length; i++) { var t0 = tiles[list[i]] || makeTile(list[i]); t0._k = null; listBox.appendChild(t0.sec); }
+      for (var i = 0; i < list.length; i++) { var t0 = tiles[list[i]] || makeTile(list[i]); t0._k = null; listBox.appendChild(t0.sec);
+        if (had && had.indexOf(list[i]) < 0 && t0.sec.animate) t0.sec.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' }); }   // unlocked while the panel is open: it comes in, not pops in
       if (tz) { lockTile = lockTile || makeLock(); lockTile.tz = tz; lockTile.sec.setAttribute('aria-label', 'Opens at level ' + (tz.wave || 1)); listBox.appendChild(lockTile.sec); }
       else lockTile = null;
       listBox.appendChild(padEl);
