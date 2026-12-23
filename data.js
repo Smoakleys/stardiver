@@ -7,7 +7,11 @@ const D = {
   version: 1,
   world: { planetR: 56, orbitR: 90, arenaR: 196, spawnR: 210, zones: 8, zoneHP: 100,
            warnTime: 0.75, landR: 62 },
-  wave: { spawnWindow: 27, breakTime: 6, hpGrowth: 1.10, scrapGrowth: 1.075,
+  wave: { spawnWindow: 27,
+          // the spawn window tightens from wave 11 to 20, so the middle of a run keeps pushing instead of coasting (balance/pacing.js)
+          tighten: { from: 10, to: 20, window: 16 },
+          // enemy HP climbs hpGrowth a wave, x hpLate.mult more a wave past hpLate.from
+          breakTime: 6, hpGrowth: 1.10, hpLate: { from: 12, mult: 1.035 }, scrapGrowth: 1.075,
           clearBonus: 0.25, perfectMult: 2, superEvery: 10,
           first50: 10,   // SP the first time wave 50 is ever cleared (ui.js milestone50)
           bossAt: 0.75,  // boss warps in at 75% of the spawn window
@@ -18,6 +22,8 @@ const D = {
           // 6-14 s and uses the EMP: about 95, 73, 77, 70, 69, 53, 49 and 50% for waves 1-8. It tightens a little
           // almost every wave (waves 4-6 used to ease off to 85 / 72 / 78%). Pressure, never a loss (owner's ask)
           opening: { count: [2, 3.5, 3.3, 3.4, 2.2, 1.7, 1.4, 1.2], spacing: [2, 3.4, 3.4, 3.4, 2, 1.6], speed: [1.2, 1.5, 1.45, 1.4, 1.2, 1.1], skirm: [0.5, 0.3, 0.3, 0.3, 0.5, 0.6] },
+          // waves at least margin below the best wave of an earlier run, while the planet takes no hits: spawn window x window, break s
+          rush: { margin: 3, window: 0.5, break: 3 },
           ramp: { until: 9, count0: 0.15, speed0: 0.6, bossHp0: 0.25, scrap0: 2.4 } },  // bossHp0: Warden HP; scrap0: scrap per Mite/Dropper (fewer but richer)
   bots: {
     // Mites are a swarm: 3x the count of the old Mite at 1/3 HP, scrap and leak each
@@ -29,17 +35,17 @@ const D = {
     // 2x the count of the old Dropper at 1/2 HP, scrap and drill each
     dropper: { hp: 11,  armor: 0, scrap: 2.5, speed: 15, size: 7, drill: 2.5, knock: 1.5, first: 3,  count: w => 2 * (1 + Math.floor((soft(w) - 3) / 3)),
                gun: { type: 'flak', range: 100, every: 2.6, dmg: 2, speed: 115 } },
-    bulwark: { hp: 140, armor: 4, scrap: 22, speed: 8.8, size: 12, leak: 40,  knock: 0.5, first: 6,  count: w => 1 + Math.floor((soft(w) - 6) / 6),
+    bulwark: { hp: 140, armor: 4, scrap: 22, speed: 8.8, size: 12, leak: 40,  knock: 0.5, first: 6,  count: w => w < 12 ? 1 : 2 + Math.floor((soft(w) - 12) / 4),
                gun: { type: 'slug', range: 140, every: 3.5, dmg: 8, speed: 48, hp: 8 } },
     hive:    { hp: 90,  armor: 0, scrap: 18, speed: 14, size: 11, holdR: 160, orbitDeg: 6, launchEvery: 3, launchCount: 3, knock: 1, first: 10,
                count: w => 1 + Math.floor((soft(w) - 10) / 10),
                gun: { type: 'spore', range: 130, every: 3.5, dmg: 6, speed: 40, hp: 6 } },
     // Every wave from wave.bossFrom ends with a boss. Every 10th wave it is a super boss instead.
-    boss:    { name: 'Warden', hp: 160, armor: 2, scrap: 12, speed: 11.5, size: 18, leak: 100, knock: 0.5,
+    boss:    { name: 'Warden', hp: 260, armor: 2, scrap: 12, speed: 11.5, size: 18, leak: 100, knock: 0.5,
                gun: { type: 'lance', range: 140, every: 3, dmg: 10, speed: 0, T: 0.12 } },  // speed 0: instant beam, lands after T s
     super:   { name: 'Dreadnought', hp: 1000, armor: 5, scrap: 120, speed: 8, size: 28, holdR: 150, orbitDeg: 4, knock: 0,
                launchEvery: 3, launchCount: 6, bombEvery: 5, bombDmg: 20,
-               tierStep: 1.25, tierExp: 0.85,  // Dreadnought n (wave 10n) has x(1 + 1.25(n-1)^0.85) HP on top of wave scaling (wave 20 x2.25 as before; wave 100 x9.1, was x12.25)
+               tierStep: 1, tierExp: 0.85,  // Dreadnought n (wave 10n) has x(1 + (n-1)^0.85) HP on top of wave scaling (wave 20 x2, wave 100 x7.5)
                gun: { type: 'torpedo', range: 120, every: 5, dmg: 30, speed: 34, hp: 30 } }  // bombs (bombDmg) also hit the shield first
   },
   // planetary shield (the blue rim). Enemy fire hits it first; at 0 hp shots hit the zone under the impact and can knock nearby mounts offline.
@@ -71,7 +77,7 @@ const D = {
     // fire rates start low at level 0 and reach full by level rateFullAt (on top of the normal damage growth)
     mortar:  { dmg: 10, rate: 1.2, rate0: 0.4, rateCurve: 2, rateFullAt: 12, rateGrowth: 0.02, blast: 22, range: 140, rangeAt15: 160, flight: 0.6, costBase: 8, cost0: 2 },
     // drones only engage bots within patrol pt of their station that the station can see (not behind the planet)
-    station: { dmg: 5, rate: 2, drones: 2, droneAt: [5, 14], dronePerLevels: 25, respawn: 4, droneSpeed: 48, lap: 30, patrol: 85, cannonRange: 90, costBase: 10 },
+    station: { dmg: 10, rate: 2, drones: 2, droneAt: [5, 14], dronePerLevels: 25, respawn: 4, droneSpeed: 48, lap: 30, patrol: 85, cannonRange: 90, costBase: 10 },
     railgun: { dmg: 100, every: 3, every0: 4.5, rateFullAt: 12, range: 200, charge: 0.6, width: 8, nearBias: 3, landedBias: 8, unguardedBias: 3, costBase: 12 }
   },
   // gun emplacements on the planet: a new one is built at each listed weapon level; all of them spread evenly around the planet
@@ -82,22 +88,22 @@ const D = {
   // pref: default target preference (closest | furthest | largest). ranges are from each emplacement, above its horizon.
   weapons2: {
     standIn: false,
-    // Balance (measured A/B against the old stand-in, see the report): Mites leaking through is what ends a run, and the mortar
-    // one-shots Mites at any power, so a new gun's worth is how many Mites it removes per second, not its damage. Rates are
-    // therefore low and grow slowly with level; damage only has to keep one-shotting Mites (it scales with level x prestige).
+    // Balance (2026-12-23, tools/balance/pacing.js --ban <gun>): each gun must carry a casual first run further than spending the same
+    // scrap on the others. Before, all of them together did under 4% of a run's damage. Flak clears Mites and rounds, Tesla and
+    // Missiles ignore armor (Tesla at the rim, Missiles on anything bigger than a Mite), the Lance burns heavies.
     // Flak Battery: fast 3-shell airbursts at mid range; picks the target with the most Mites packed around it. Can burst enemy rounds.
-    flak:    { unlock: 0, name: 'Flak', title: 'Flak Battery', job: 'Fast airbursts that shred Mite packs at mid range', pref: 'closest', dmg: 4.5, burst: 3, blast: 9, rate: 0.36, rate0: 0.22, rateFullAt: 10, rateGrowth: 0.006,
+    flak:    { unlock: 0, name: 'Flak', title: 'Flak Battery', job: 'Fast airbursts that shred Mite packs at mid range', pref: 'closest', dmg: 20, burst: 3, blast: 13, rate: 1, rate0: 0.65, rateFullAt: 10, rateGrowth: 0.006,
                range: 125, shellSpeed: 300, scatter: 5, clusterR: 16, clusterBonus: 14, hitsShots: true, costBase: 14 },
     // Tesla Coil: short range; an arc hits the target, then jumps to the nearest bots (chainR pt apart), losing falloff per jump.
     // Arcs reach landed Droppers. jumps grow by 1 every jumpsPer levels up to jumpsMax.
-    tesla:   { unlock: 1, name: 'Tesla', title: 'Tesla Coil', job: 'Short-range arcs that jump through swarms at the rim', pref: 'closest', dmg: 11, rate: 0.28, rate0: 0.18, rateFullAt: 10, rateGrowth: 0.006,
+    tesla:   { unlock: 1, name: 'Tesla', title: 'Tesla Coil', job: 'Short-range arcs that jump through swarms at the rim', pref: 'closest', dmg: 55, rate: 0.9, rate0: 0.6, rateFullAt: 10, rateGrowth: 0.006, pierce: true,
                range: 80, jumps: 3, jumpsPer: 25, jumpsMax: 10, chainR: 30, falloff: 0.85, costBase: 16 },
     // Missile Pod: slow salvos of homing missiles at far targets (out to the arena edge); each explodes in a small blast.
-    missile: { unlock: 2, name: 'Missile', title: 'Missile Pod', job: 'Slow salvos of homing missiles that hunt far targets', pref: 'furthest', dmg: 30, salvo: 2, salvoPer: 50, salvoMax: 6, every: 10, every0: 12, rateFullAt: 12,
+    missile: { unlock: 2, name: 'Missile', title: 'Missile Pod', job: 'Slow salvos of homing missiles that hunt far targets', pref: 'furthest', dmg: 230, salvo: 2, salvoPer: 50, salvoMax: 6, every: 6, every0: 8, rateFullAt: 12, pierce: true,
                blast: 6, range: 260, v0: 45, vmax: 150, accel: 170, turn: 5, life: 4.5, costBase: 18 },
     // Beam Lance: a continuous beam out to range that turns at most turn rad/s, so it sweeps across the lane between targets
     // and burns everything along it (ignores armor). dps is shared by the emplacements that have a target.
-    lance:   { unlock: 3, name: 'Lance', title: 'Beam Lance', job: 'A steady beam that sweeps a lane and burns through armor', pref: 'largest', dps: 0.25, range: 175, width: 5, turn: 0.8, tick: 0.2, costBase: 20 }
+    lance:   { unlock: 3, name: 'Lance', title: 'Beam Lance', job: 'A steady beam that sweeps a lane and burns through armor', pref: 'largest', dps: 40, range: 175, width: 5, turn: 0.8, tick: 0.2, costBase: 20 }
   },
   gunBonus: 0.08,   // each extra gun of a weapon: +8% to its total fire rate (keeps the first run near wave 25, as before) (sim.js gunBonus, weapons2.js)
   mounts2: { flak: [1, 10, 25, 50, 100, 200], tesla: [1, 10, 25, 50, 100, 200], missile: [1, 10, 25, 50, 100, 200], lance: [1, 10, 25, 50, 100, 200] },   // six of each, like the first two
@@ -263,7 +269,7 @@ const D = {
       super: [{ at: 0.6, name: 'launching more Mites', launch: 1.3 }, { at: 0.3, name: 'heavy bombing', salvo: 2 }] },
     // Defense (#12), bought with scrap in the run from wave `from`: each level +shield of the shield's max, and at every wave clear each
     // zone still standing is repaired by repair x level HP. No top level. cost = costBase x costGrowth^level
-    def: { from: 6, costBase: 25, costGrowth: 1.45, shield: 0.05, repair: 1 },   // no level cap (owner, 2026-12-15); the price curve is the limit
+    def: { from: 6, costBase: 25, costGrowth: 1.45, shield: 0.05, repair: 2 },   // no level cap (owner, 2026-12-15); the price curve is the limit
     // shield down: heavy rounds knock the guns they hit offline for `down` s (other rounds keep D.shield.down)
     knockout: { heavy: ['slug', 'torpedo', 'bomb', 'bolt'], down: [2, 3.2] }
   },
