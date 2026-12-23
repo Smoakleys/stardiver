@@ -36,6 +36,28 @@ const PAD = 1.45;                        // sprite half-extent / bot radius
 let canvas = null, ctx = null, D = null, Sim = null;
 let cssW = 390, cssH = 844, dpr = 1, cx = 195, cy = 422, scale = 1, sized = false;
 let insetTop = 0, insetBot = 0;
+/* canvas resolution: the battle paints at up to RES[resI] pixels per css px. A 3x phone gets 2.5x (the HUD is DOM and stays
+   at full 3x), a third fewer pixels to fill on every layer, every frame. If a phone still can't hold its frame rate it steps
+   down one notch at a time (govern) and stays there until the next launch, so sharpness never pumps back and forth. */
+const RES = [2.5, 2, 1.5];
+let resI = 0, reqDpr = 1, lastInsets = null;
+const gov = { warm: 3, t: 0, n: 0, slow: 0, cap30: 0, held: !!(root.navigator && root.navigator.webdriver) };   // automated browsers paint in software: keep their screenshots sharp
+function govern(dt) {
+  if (gov.held || resI >= RES.length - 1 || !(dt > 0) || !canvas) return;
+  if (dt >= 0.1) { gov.warm = 1; gov.t = gov.n = gov.slow = gov.cap30 = 0; return; }   // back from the background or a one-off stall: start over
+  if (gov.warm > 0) { gov.warm -= dt; return; }          // loading and first paints don't count
+  gov.t += dt; gov.n++;
+  if (dt > 0.021) gov.slow++;                            // missed a 60 Hz frame
+  if (dt > 0.031 && dt < 0.036) gov.cap30++;
+  if (gov.t < 3) return;
+  const slow = gov.slow / gov.n > 0.35, locked = gov.cap30 / gov.n > 0.9;
+  gov.t = gov.n = gov.slow = gov.cap30 = 0;
+  if (!slow) return;
+  const before = dpr;
+  while (resI < RES.length - 1 && dpr === before) { resI++; resize(cssW, cssH, reqDpr, lastInsets); }
+  if (locked) gov.held = true;                           // Low Power Mode holds Safari at an even 30: one notch saves battery, more only costs looks
+  gov.warm = 1;
+}
 let P = 56, ORB = 90, SPAWN = 210, ZHP = 100, NZ = 8;
 let introBot = null, dtRealNow = 0;   // the unit an intro is showing; this frame's real dt (intro warp-in timing)
 function calmFx() { return !!API.calm; }
@@ -43,7 +65,7 @@ let time = 0, trauma = 0, shX = 0, shY = 0, shR = 0;
 let camX = 0, camY = 0, zoom = 1, K = 1, px1 = 1;     // K: css px per world unit, px1: one css px in world units
 let vL = -1e9, vR = 1e9, vT = -1e9, vB = 1e9;         // visible world bounds (with margin)
 let railAng = -Math.PI / 2, railRecoil = 0, dangerT = 0, screenFlash = 0, screenFlashCol = '#ffffff';
-let slowT = 0, numEma = 0, waveT = 0;
+let slowT = 0, slowLen = 0.8, slowTo = 0.3, shakeT = 0, numEma = 0, waveT = 0;
 let gBody = null, gTerm = null, gAtmo = null, gRim = null, gVignette = null, gDanger = null, gHalo = null;
 let bgCan = null, bgW = 0, bgH = 0, surfCan = null;
 let city = [];
@@ -348,6 +370,8 @@ function finishAsset(key, img) {
   if (d.v2 && d.frame > 0 && !d.mgrid && Math.abs(w / cols - h / rows) > 0.5) { cols = Math.max(1, Math.round(w / d.frame)); rows = Math.max(1, Math.round(h / d.frame)); }
   IMG[key] = { img, w, h, cols, rows, fw: w / cols, fh: h / rows, lv: [{ c: img, s: 1 }], white: null, d };
   if (key === 'planet' || key === 'lights') planetDirty = true;
+  if (key === 'bg' && bgCan) { bgCan.width = bgCan.height = 0; bgCan = null; }   // ~9 MB back
+  bgKey = '';
 }
 function loadAssets() {
   const keys = Object.keys(ASSET_DEFS);
@@ -416,11 +440,22 @@ function applyManifest(m) {
     if (A && cols > 0 && rows > 0) { A.cols = cols; A.rows = rows; A.fw = A.w / cols; A.fh = A.h / rows; A.lv.length = 1; }
   }
 }
+// a canvas that is repainted in place, with its downscaled copies kept from one repaint to the next. New ones each time (it
+// repaints ~3 times a second) left megabytes a second of dead canvases, which Safari is slow to free and caps hard.
+function liveAsset(A, c) {
+  if (!A || A.lv[0].c !== c || A.w !== c.width) return { w: c.width, h: c.height, fw: c.width, fh: c.height, cols: 1, rows: 1, lv: [{ c, s: 1 }] };
+  for (let i = 1; i < A.lv.length; i++) A.lv[i].old = true;
+  return A;
+}
 // pick a pre-downscaled copy whose frame is at least `devPx` device pixels wide (halving chain, built lazily)
 function level(A, devPx) {
   const lv = A.lv;
   let i = 0;
   while (A.fw * lv[i].s * 0.5 >= devPx && A.fw * lv[i].s * 0.5 >= 8) {
+    if (i + 1 < lv.length && lv[i + 1].old) {      // the source was repainted (the spinning planet): refill this copy, don't make a new one
+      const src = lv[i], L = lv[i + 1], g = L.c.getContext('2d');
+      g.globalCompositeOperation = 'copy'; g.imageSmoothingQuality = 'high'; g.drawImage(src.c, 0, 0, L.c.width, L.c.height); L.old = false;
+    }
     if (i + 1 >= lv.length) {
       const src = lv[i], W = Math.max(1, Math.round(A.w * src.s * 0.5)), H = Math.max(1, Math.round(A.h * src.s * 0.5));
       const c = makeCanvas(W, H); if (!c) break;
@@ -817,9 +852,11 @@ function makeBackground() {
   g.globalAlpha = 1;
 }
 function resize(w, h, ratio, insets) {
-  cssW = Math.max(1, +w || 1); cssH = Math.max(1, +h || 1); dpr = Math.max(0.5, +ratio || 1);
+  cssW = Math.max(1, +w || 1); cssH = Math.max(1, +h || 1); reqDpr = Math.max(0.5, +ratio || 1); dpr = Math.min(reqDpr, RES[resI]);
+  lastInsets = insets || null; bgKey = '';
   insetTop = (insets && insets.top) || 0; insetBot = (insets && insets.bottom) || 0;
-  if (canvas) { canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr); }
+  if (canvas) { const w2 = Math.round(cssW * dpr), h2 = Math.round(cssH * dpr);   // setting a size wipes the canvas and reallocates it, even to the same size
+    if (canvas.width !== w2) canvas.width = w2; if (canvas.height !== h2) canvas.height = h2; }
   const availH = Math.max(50, cssH - insetTop - insetBot);
   cx = cssW / 2; cy = insetTop + availH / 2;
   scale = Math.min(cssW, availH) / 2 / FIT;
@@ -829,7 +866,7 @@ function resize(w, h, ratio, insets) {
     gVignette.addColorStop(0, 'rgba(0,0,0,0)'); gVignette.addColorStop(1, 'rgba(0,0,0,0.55)');
     gDanger = ctx.createRadialGradient(cssW / 2, cy, Math.min(cssW, cssH) * 0.38, cssW / 2, cy, R);
     gDanger.addColorStop(0, 'rgba(255,30,60,0)'); gDanger.addColorStop(1, 'rgba(255,30,60,0.45)');
-    makeBackground();
+    if (!IMG.bg) makeBackground();   // only the stand-in until bg_space.jpg is in
     makeGrade();
   }
   if (root.SDCamera && root.SDCamera.setViewport) root.SDCamera.setViewport(cx, cy, scale, cssW, cssH);
@@ -837,7 +874,10 @@ function resize(w, h, ratio, insets) {
 }
 
 /* ---------- helpers ---------- */
-function addTrauma(v) { trauma = Math.min(1, trauma + v); }
+// shake: adds up to 1; cap keeps small repeated hits (a barrage, heavy kills) from piling up into a constant rattle
+function addTrauma(v, cap) { trauma = Math.max(trauma, Math.min(cap || 1, trauma + v)); }
+// a beat of slow motion: the game drops to `to` speed and eases back over T real seconds (a deeper one under way wins)
+function slowBeat(T, to) { if (slowT > 0 && slowTo < to) return; slowT = slowLen = T; slowTo = to; }
 function zoneCenter(z) { const a = (z + 0.5) * TAU / NZ; return { x: Math.cos(a) * P, y: Math.sin(a) * P, a }; }
 function getFx(b) { let f = fx.get(b); if (!f) { f = { pulse: 0, landed: false, age: 0, warp: -1 }; fx.set(b, f); } return f; }
 function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, nn(r), 0, TAU); }
@@ -891,12 +931,12 @@ function onEvent(e, s) {
         flash(e.x, e.y, R * 2, 0.6, big ? ACC.super : GOLD, big ? 70 : 40, 0.9);
         ring(e.x, e.y, 6, big ? 190 : 110, big ? 1.3 : 0.9, '#ffe6d8', 3, false, 0, big ? 120 : 75, true);
         ring(e.x, e.y, 6, big ? 120 : 70, 1.0, big ? ACC.super : GOLD, 1.5, false, 0.1, big ? 80 : 48);
-        if (big) { addTrauma(1.0); screenFlash = 0.45; screenFlashCol = '#ffe8dc'; slowT = 0.8; }
-        else { addTrauma(0.55); screenFlash = 0.22; screenFlashCol = '#fff3d6'; }
+        if (big) { addTrauma(1.0); screenFlash = 0.45; screenFlashCol = '#ffe8dc'; slowBeat(0.8, 0.3); }
+        else { addTrauma(0.62); screenFlash = 0.22; screenFlashCol = '#fff3d6'; slowBeat(0.4, 0.3); }
       } else if (IMG.fireball) {
         explode(e.x, e.y, sz * 0.75, 6 + sz * 0.6, { spk: col });
         flash(e.x, e.y, sz * 1.2, 0.22, col, 3 + sz * 0.2, 0.5);
-        if (sz >= 11) addTrauma(0.05);
+        if (sz >= 11) addTrauma(0.2, 0.35);
       } else if (e.type === 'super') {
         flash(e.x, e.y, 150, 1.4, '#ffd9c8', 150, 1);
         flash(e.x, e.y, 70, 0.9, ACC.super, 70, 1);
@@ -908,7 +948,7 @@ function onEvent(e, s) {
         burst(e.x, e.y, 30, 180, 1.3, 1.4, GOLD, 0, 1.4);
         burst(e.x, e.y, 30, 120, 1.8, 2.4, TRIM, 2, 1.1);
         addTrauma(1.0); screenFlash = 0.45; screenFlashCol = '#ffe8dc';
-        slowT = 0.8;
+        slowBeat(0.8, 0.3);
       } else if (e.type === 'boss') {
         flash(e.x, e.y, 80, 1.0, '#fff1cf', 80, 1);
         flash(e.x, e.y, 36, 0.6, GOLD, 40, 1);
@@ -918,7 +958,7 @@ function onEvent(e, s) {
         burst(e.x, e.y, 36, 190, 1.1, 1.4, GOLD, 1, 1.6);
         burst(e.x, e.y, 16, 130, 1.0, 1.2, '#ffffff', 0, 1.6);
         burst(e.x, e.y, 16, 100, 1.4, 1.8, TRIM, 2, 1.3);
-        addTrauma(0.55); screenFlash = 0.22; screenFlashCol = '#fff3d6';
+        addTrauma(0.62); screenFlash = 0.22; screenFlashCol = '#fff3d6'; slowBeat(0.4, 0.3);
       } else {
         flash(e.x, e.y, sz * 1.8, 0.34 + sz * 0.012, col, 5 + sz * 0.35, 0.95);
         flash(e.x, e.y, sz * 0.7, 0.16, '#ffffff', 2.2 + sz * 0.1, 0.9);
@@ -927,13 +967,24 @@ function onEvent(e, s) {
         burst(e.x, e.y, n, 40 + sz * 6, 0.5, 0.7 + sz * 0.05, col, 1, 3);
         if (dd >= 0.7) burst(e.x, e.y, Math.max(1, Math.round(n / 3)), 30 + sz * 4, 0.9, 0.6 + sz * 0.08, TRIM, 2, 2);
         if (sz >= 10 && dd >= 0.7) burst(e.x, e.y, 3, 10, 1.2, sz * 0.25, '#262a31', 3, 1);
-        if (sz >= 11) addTrauma(0.05);
+        if (sz >= 11) addTrauma(0.2, 0.35);
       }
       break;
     }
     case 'w2boom': w2Boom(e); break;
     // EMP (strike.js): the pulse itself is drawn by ui_inrun.js; here a jolt as it leaves and a cyan spark on each enemy it fries
-    case 'emp': addTrauma(0.42); break;
+    case 'emp': addTrauma(0.62); slowBeat(0.22, 0.25); flash(0, 0, P * 1.9, 0.4, '#9fe8ff', 0, 0.6); break;
+    case 'overrun': {   // the planet falls: one blow, then every zone goes up in turn while the clock crawls (ui.js holds the card back)
+      addTrauma(1); slowBeat(1.2, 0.35); screenFlash = 0.4; screenFlashCol = '#ffd9b8';
+      const a0 = rnd() * TAU, big = !!IMG.fireball;
+      if (big) explode(0, 0, 26, 90, { big: true, n: 3, sparks: 40, debris: 26 });
+      for (let i = 0; i < NZ; i++) { const a = a0 + i * TAU / NZ, r = P * (0.45 + 0.5 * rnd());
+        if (big) fireball(Math.cos(a) * r, Math.sin(a) * r, 26 + rnd() * 16, 0.9, 40, 0.05 + i * 0.06, 1); }
+      flash(0, 0, P * 2.6, 1, '#ffb27a', 0, 0.45);
+      ring(0, 0, P * 0.6, P * 3.4, 1, '#ffd9b8', 3, false, 0.05, 0, true);
+      burst(0, 0, 40, 150, 1.2, 1.4, '#ff9a5a', 1, 1.2);
+      break;
+    }
     case 'empzap': { const sz = e.size || 6; flash(e.x, e.y, sz * 1.4, 0.22, '#9fe8ff', 3 + sz * 0.25, 0.75);
       if (dd >= 0.7) burst(e.x, e.y, 3, 30 + sz * 3, 0.3, 0.5, '#bff2ff', 1, 3); break; }
     case 'blast': {
@@ -941,18 +992,18 @@ function onEvent(e, s) {
       if (IMG.fireball && (e.src === 'mortar' || e.src === 'chain' || e.big || !e.src)) {
         explode(e.x, e.y, nn(e.r) * 0.55, e.big ? 18 : 8, { big: !!e.big && e.r > 30, sparks: e.big ? 14 : 3, debris: 0 });
         if (col !== '#ffb45a') flash(e.x, e.y, e.r * 0.6, 0.2, col, 4, 0.35);
-        if (e.big) addTrauma(0.12);
+        if (e.big) addTrauma(0.12, 0.3);
         break;
       }
       flash(e.x, e.y, e.r * 0.9, e.big ? 0.4 : 0.26, col, e.big ? 10 : 4, e.big ? 0.9 : 0.55);
       ring(e.x, e.y, e.r * 0.25, e.r, e.big ? 0.45 : 0.3, col, e.big ? 1.6 : 1, false, 0, e.big ? 12 : 5);
       burst(e.x, e.y, Math.round((e.big ? 14 : 4) * dd), e.r * 4, 0.35, 0.8, col, 1, 4);
-      if (e.big) addTrauma(0.12);
+      if (e.big) addTrauma(0.12, 0.3);
       break;
     }
     case 'zone': {
       if (e.z >= 0 && e.z < 16) zoneFlash[e.z] = Math.min(1, zoneFlash[e.z] + Math.max(0.05, Math.min(1, e.amt / 15)));
-      if (e.amt >= 4) addTrauma(0.18 * Math.min(1, 0.25 + e.amt / 25));
+      if (e.amt >= 4) addTrauma(0.3 * Math.min(1, 0.25 + e.amt / 25), 0.5);
       if (e.dead) {
         const c = zoneCenter(e.z);
         if (IMG.fireball) { explode(c.x, c.y, 16, 50, { big: true, n: 3 }); planetDirty = true; }
@@ -960,7 +1011,7 @@ function onEvent(e, s) {
         burst(c.x, c.y, 24, 110, 0.9, 1.2, '#ff8a3a', 1, 2);
         burst(c.x, c.y, 10, 30, 1.8, 3, '#22252b', 3, 1);
         ring(c.x, c.y, 4, 46, 0.7, '#ff6a3a', 2, false, 0, 30);
-        addTrauma(0.2);
+        addTrauma(0.6);
       }
       break;
     }
@@ -1088,7 +1139,6 @@ function updateFx(dt) {
     }
   }
   for (let i = 0; i < NZ; i++) zoneFlash[i] = Math.max(0, zoneFlash[i] - dt * 3);
-  trauma = Math.max(0, trauma - 1.4 * dt);
   railRecoil = Math.max(0, railRecoil - dt * 6);
   dangerT = Math.max(0, dangerT - dt);
   waveT = Math.max(0, waveT - dt / 1.6);
@@ -1106,12 +1156,28 @@ function tileLayer(A, par, tileCss, alpha) {
   for (let y = y0; y < cssH; y += tileCss) for (let x = x0; x < cssW; x += tileCss) ctx.drawImage(L.c, x, y, tileCss + 0.5, tileCss + 0.5);
   ctx.globalAlpha = 1;
 }
+// the sky (space, two star layers, the arena's halo) only changes when the camera moves. Once it has held still for a frame the
+// finished sky is kept and copied in one go, instead of blending four full screens again 60 times a second.
+let bgKey = '', bgHold = null, bgHeld = false;
+function drawSky() {
+  const key = camX + '|' + camY + '|' + zoom + '|' + shX + '|' + shY + '|' + shR;
+  const still = key === bgKey && !!IMG.bg && !!IMG.starsFar && !!IMG.starsNear;
+  if (!still) { bgKey = key; bgHeld = false; }
+  if (still && bgHeld) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'copy'; ctx.drawImage(bgHold, 0, 0); ctx.globalCompositeOperation = 'source-over'; setWorld(); return; }
+  drawBackground(); setWorld(); drawHalo();
+  if (!still) return;
+  if (!bgHold) bgHold = makeCanvas(canvas.width, canvas.height);
+  const g = bgHold && bgHold.getContext('2d'); if (!g) return;
+  if (bgHold.width !== canvas.width) bgHold.width = canvas.width;
+  if (bgHold.height !== canvas.height) bgHold.height = canvas.height;
+  g.globalCompositeOperation = 'copy'; g.drawImage(canvas, 0, 0); bgHeld = true;
+}
 function drawBackground() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  const B = IMG.bg;
   ctx.fillStyle = SPACE; ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const B = IMG.bg;
   if (B) {
     // cover the screen with ~16% margin, drift 3% of world motion
     const S = Math.max(cssW, cssH) * 1.16 * (1 + 0.03 * (zoom - 1)), m = (S - Math.max(cssW, cssH)) / 2;
@@ -1126,7 +1192,7 @@ function drawBackground() {
     const w = bgW * sc, h = bgH * sc;
     ctx.drawImage(bgCan, cssW / 2 - w / 2 + ox, cssH / 2 - h / 2 + oy, w, h);
   }
-  const tile = 1024 / Math.min(2, Math.max(1, dpr)) * (1 + 0.04 * (zoom - 1));
+  const tile = 1024 / Math.min(2, Math.max(1, reqDpr)) * (1 + 0.04 * (zoom - 1));
   if (IMG.starsFar) tileLayer(IMG.starsFar, 0.06 / Math.sqrt(zoom), tile, 0.9);
   if (IMG.starsNear) { tileLayer(IMG.starsNear, 0.16 / Math.sqrt(zoom), tile * 1.3, 0.95); return; }
   // procedural near layer: brighter stars, parallax 18%, wraps
@@ -1152,10 +1218,12 @@ function setWorld() {
 }
 
 /* ---------- planet ---------- */
-function drawArena() {
+function drawHalo() {
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = gHalo; ctx.globalAlpha = 1; circle(0, 0, SPAWN * 1.15); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
+}
+function drawArena() {
   ctx.lineWidth = px1;
   ctx.strokeStyle = 'rgba(150,180,230,' + (0.07 + 0.22 * waveT * waveT).toFixed(3) + ')'; circle(0, 0, SPAWN); ctx.stroke();
   // spawn-edge ticks, very faint
@@ -1179,7 +1247,7 @@ function rebuildPlanet(s) {
     const step = Math.max(0.0008, 0.5 / Math.max(1, P * K * dpr));
     if (!(Math.abs(spinG - spinDrawnG) < step) || planetDirty || !planetCan) {
       spun = SP.render({ base: IMG.planet.img, alb: IMG.albedo.img, maps: IMG.pmaps.img, cloud: CLs.img }, spinG, spinC, Math.min(1024, IMG.planet.w));
-      if (spun) { spinDrawnG = spinG; spinCan = spun.clouds; cloudLv = null; } else spinCan = null;
+      if (spun) { spinDrawnG = spinG; spinCan = spun.clouds; cloudLv = liveAsset(cloudLv, spinCan); } else spinCan = null;
     }
   } else spinCan = null;
   if (key === planetKey && !planetDirty && !spun) return;
@@ -1193,8 +1261,7 @@ function rebuildPlanet(s) {
     const g = planetCan && planetCan.getContext('2d');
     if (g) {
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-      planetLv = null;
-      g.clearRect(0, 0, S, S); g.drawImage(spun ? spun.surf : PB.img, 0, 0, S, S);
+      g.clearRect(0, 0, S, S); g.drawImage(spun ? spun.surf : PB.img, 0, 0, S, S); planetLv = liveAsset(planetLv, planetCan);
       if (CR) {
         const k = S / PB.w, disc = (PB.d.disc || PB.w * 0.49) * k;
         g.save(); g.beginPath(); g.arc(S / 2, S / 2, disc, 0, TAU); g.clip();
@@ -1237,7 +1304,7 @@ function drawPlanetImg(s) {
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = gAtmo; circle(0, 0, P * 1.24); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
-  if (planetCan) { if (!planetLv || planetLv.lv[0].c !== planetCan || planetLv.dirty) planetLv = { w: planetCan.width, h: planetCan.height, fw: planetCan.width, fh: planetCan.height, cols: 1, rows: 1, lv: [{ c: planetCan, s: 1 }] }; drawImg(planetLv, -ext, -ext, ext * 2, ext * 2); }
+  if (planetCan) drawImg(planetLv, -ext, -ext, ext * 2, ext * 2);
   else drawImg(PB, -ext, -ext, ext * 2, ext * 2);
   if (lightsCan && IMG.lights) {
     ctx.globalCompositeOperation = 'lighter';
@@ -1247,7 +1314,6 @@ function drawPlanetImg(s) {
   }
   const CL = IMG.clouds;
   if (CL && spinCan) {     // turned with the land, under the same fixed sunlight
-    if (!cloudLv) cloudLv = { w: spinCan.width, h: spinCan.height, fw: spinCan.width, fh: spinCan.height, cols: 1, rows: 1, lv: [{ c: spinCan, s: 1 }] };
     drawImg(cloudLv, -ext, -ext, ext * 2, ext * 2);
   } else if (CL) {
     ctx.save(); ctx.rotate(0.22 * Math.sin(time * 0.0045));      // slow drift; small swing keeps the baked sun lighting aligned
@@ -1842,11 +1908,18 @@ function drawDrones(s, dt) {
     let tr = trails[i]; if (!tr) { tr = trails[i] = { xs: new Float32Array(TRAIL), ys: new Float32Array(TRAIL), n: 0, h: 0 }; }
     if (!d.alive) { tr.n = 0; continue; }
     tr.h = (tr.h + 1) % TRAIL; tr.xs[tr.h] = d.x; tr.ys[tr.h] = d.y; if (tr.n < TRAIL) tr.n++;
-    for (let j = 1; j < tr.n; j++) {
+  }
+  // one stroke per age step for the whole flock (was one per drone per step: ~240 a frame)
+  for (let gun = 0; gun < 2; gun++) for (let j = 1; j < TRAIL; j++) {
+    let any = false;
+    for (let i = 0; i < ds.length; i++) {
+      const tr = trails[i]; if (!ds[i].alive || j >= tr.n || (ds[i].gun ? 1 : 0) !== gun) continue;
+      if (!any) { any = true; ctx.beginPath(); }
       const a = (tr.h - j + 1 + TRAIL) % TRAIL, b = (tr.h - j + TRAIL) % TRAIL;
-      ctx.globalAlpha = 0.35 * (1 - j / TRAIL); ctx.lineWidth = px1 * (d.gun ? 1.6 : 1.1) * (1 - j / TRAIL * 0.5);
-      ctx.beginPath(); ctx.moveTo(tr.xs[a], tr.ys[a]); ctx.lineTo(tr.xs[b], tr.ys[b]); ctx.stroke();
+      ctx.moveTo(tr.xs[a], tr.ys[a]); ctx.lineTo(tr.xs[b], tr.ys[b]);
     }
+    if (!any) continue;
+    ctx.globalAlpha = 0.35 * (1 - j / TRAIL); ctx.lineWidth = px1 * (gun ? 1.6 : 1.1) * (1 - j / TRAIL * 0.5); ctx.stroke();
   }
   for (const d of ds) {
     const pd = d.alive && d.pd;
@@ -2597,7 +2670,7 @@ function onBattleEvent(e, s) {
       for (let i = 0; i < n; i++) { const sd = rnd() < 0.5 ? -1 : 1, v = 25 + rnd() * 50, o = (rnd() - 0.3) * 18;
         spawnP(e.x, e.y, tx * v * sd + Math.cos(a) * o, ty * v * sd + Math.sin(a) * o, 0.25 + rnd() * 0.2, 0.55, rnd() < 0.5 ? SHC_HI : T.col, 1, 4); }
       flash(e.x, e.y, 2 + 3 * str, 0.16, SHC, 3 + 4 * str, 0.8, str > 0.6);
-      if (e.type === 'torpedo' || e.type === 'bomb') addTrauma(0.08);
+      if (e.type === 'torpedo' || e.type === 'bomb') addTrauma(0.1, 0.35);
       break;
     }
     case 'ehit': {
@@ -2606,7 +2679,7 @@ function onBattleEvent(e, s) {
       else { flash(e.x, e.y, R * 2, 0.3, col, 3 + R, 0.9); burst(e.x, e.y, Math.round((4 + R * 2) * dd), 40 + R * 10, 0.4, 0.7, col, 1, 3); }
       flash(e.x, e.y, R * 1.4, 0.18, '#ffd9a8', 2 + R, 0.7);
       if (e.mount) { const st = MST.get(e.mount); if (st) { st.hit = 1; burst(st.px, st.py, Math.round(6 * Math.max(0.5, dd)), 60, 0.4, 0.6, '#ffd27a', 1, 3); } }
-      if (e.type === 'torpedo' || e.type === 'bomb') addTrauma(0.12);
+      if (e.type === 'torpedo' || e.type === 'bomb') addTrauma(0.15, 0.45);
       break;
     }
     case 'eshotdown': {
@@ -2634,7 +2707,7 @@ function drawShield(s, dt) {
       spawnP(c * R, sn * R, c * v - sn * tg, sn * v + c * tg, 0.45 + rnd() * 0.35, 0.7, rnd() < 0.5 ? SHC_HI : SHC, 1, 2.4); }
     flash(0, 0, R * 1.2, 0.45, SHC, 0, 0.35);
     ring(0, 0, R, R + 20, 0.6, SHC_HI, 2, false, 0, 0);
-    addTrauma(0.3);
+    addTrauma(0.5);
   } else if (!shPrevUp && up) {
     // re-form: a sweep runs round the shell both ways from the top and closes at the bottom
     shUp = 0; shCol = 1; shUpA = -Math.PI / 2;
@@ -3085,22 +3158,25 @@ function frame(s, events, dtReal) {
     const g = Cam.get();
     camX = isFinite(g.x) ? g.x : 0; camY = isFinite(g.y) ? g.y : 0; zoom = isFinite(g.zoom) && g.zoom > 0 ? g.zoom : 1;
   }
+  govern(+dtReal || 0);
   K = scale * zoom; px1 = 1 / K;
   if (events) for (let i = 0; i < events.length; i++) onEvent(events[i], s);
-  // slow-motion hint for ui.js after a Dreadnought kill (0.3 easing back to 1 over 0.8 s)
-  if (slowT > 0) { const u = 1 - slowT / 0.8; API.timeScaleHint = 0.3 + 0.7 * u * u; slowT = Math.max(0, slowT - dtR); }
+  // slow-motion hint for ui.js after a boss kill, an EMP or the planet's fall (slowBeat)
+  if (slowT > 0) { const u = 1 - slowT / slowLen; API.timeScaleHint = slowTo + (1 - slowTo) * u * u; slowT = Math.max(0, slowT - dtR); }
   else API.timeScaleHint = 1;
   // an intro's near-pause (intro.js: eases to 0.1, holds, eases back); the lower of the two wins
   { const I = root.SDIntro, its = I && I.timeScale ? +I.timeScale() : 1; if (isFinite(its) && its < API.timeScaleHint) API.timeScaleHint = Math.max(0.05, its);
     const iv = introView(); introBot = iv && iv.fx && iv.bot ? iv.bot : null; }
-  dtRealNow = dtR;
+  dtRealNow = dtR; trauma = Math.max(0, trauma - 1.4 * dtR);   // real time: a slow beat never stretches the shake
   const dt = dtR * API.timeScaleHint;
   time += dt;
   updateFx(dt);
   updateVfx(dt);
   // trauma shake, gentler when zoomed out
-  const t2 = trauma * trauma, shk = 0.35 + 0.65 * clamp01((zoom - 1) / 2);
-  shX = 7 * t2 * shk * (rnd() * 2 - 1); shY = 7 * t2 * shk * (rnd() * 2 - 1); shR = (1.5 * Math.PI / 180) * t2 * shk * (rnd() * 2 - 1);
+  // in screen px at any zoom (the old one shrank to under 3 px for a Dreadnought at battle zoom), and a smooth wobble in real time
+  // rather than a new random spot every frame, so it reads as a jolt and not as jitter, at 60 and 120 Hz alike
+  const t2 = trauma * trauma, W = (a, b, p) => 0.65 * Math.sin(shakeT * a + p) + 0.35 * Math.sin(shakeT * b + p * 2.3); shakeT = trauma > 0 ? shakeT + dtR : rnd() * 10;
+  shX = 13 * t2 * W(61, 97, 0); shY = 13 * t2 * W(53, 109, 1.7); shR = (1.1 * Math.PI / 180) * t2 * W(47, 83, 3.1);
   if (API.calm) { shX = shY = shR = 0; screenFlash = 0; }   // reduce flashes / motion setting (ui_hud.js): no shake, no full-screen flash
   // visible world bounds (+margin for shake/rotation)
   const m = 24 * px1;
@@ -3108,8 +3184,7 @@ function frame(s, events, dtReal) {
   const extra = Math.abs(shR) * Math.max(hw, hh);
   vL = camX - hw - ox - m - extra; vR = camX + hw - ox + m + extra; vT = camY - hh - oy - m - extra; vB = camY + hh - oy + m + extra;
 
-  drawBackground();
-  setWorld();
+  drawSky();
   drawArena();
   drawPlanet(s);
   drawClouds(s);
@@ -3155,7 +3230,8 @@ function frame(s, events, dtReal) {
 }
 
 Object.assign(API, { init, resize, frame, addTrauma, worldToScreen, screenToWorld, fmt, timeScaleHint: 1, assetsReady: 0,
-  getView: () => ({ x: camX, y: camY, zoom, K, cx, cy }), _mounts: () => MST });
+  getView: () => ({ x: camX, y: camY, zoom, K, cx, cy }), _mounts: () => MST,
+  perf: () => ({ dpr, deviceDpr: reqDpr, w: canvas ? canvas.width : 0, h: canvas ? canvas.height : 0, steppedDown: resI, sky: bgHeld }), _gov: gov });
 root.SDRender = API;
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })();

@@ -42,7 +42,7 @@
   function announce(list, paidLater) {
     for (var i = 0; i < list.length; i++) {
       var a = list[i];
-      queue.push('Achievement: ' + a.name + (a.sp ? ' · +' + a.sp + ' SP' + (paidLater ? ' at run end' : '') : '') + (a.title ? ' · title ' + a.title : ''));
+      queue.push('Award: ' + a.name + (a.sp ? ' · +' + a.sp + ' SP' + (paidLater ? ' after this run' : '') : ''));
     }
   }
   function drain(now) { if (queue.length && now >= qT) { toast(queue.shift()); qT = now + 1400; } }
@@ -53,11 +53,11 @@
     var n = L.nextWave(s); if (!n) return;
     var parts = [], order = Object.keys(n.counts).sort(function (a, b) { return n.counts[b] - n.counts[a]; });
     for (var i = 0; i < order.length; i++) {
-      var k = order[i], nm = BNAME[k] || (D.bots[k] && D.bots[k].name ? D.bots[k].name + 's' : k);
-      parts.push(n.counts[k] + ' ' + nm);
+      var k = order[i], nm = BNAME[k] || (D.bots[k] && D.bots[k].name ? D.bots[k].name + (/s$/.test(D.bots[k].name) ? '' : 's') : k);
+      parts.push(n.counts[k] + ' ' + (n.counts[k] === 1 ? nm.replace(/([^i])s$/, '$1') : nm));
     }
     if (n.boss) parts.push(n.boss === 'super' ? 'a Dreadnought' : 'a Warden');
-    toast('Next, wave ' + n.w + ' from ' + n.fronts + ' fronts: ' + parts.join(', '), 'sdl-read', 4200);
+    toast('Wave ' + n.w + ': ' + parts.join(', '), 'sdl-read', 4200);
   }
 
   /* ---------- per-frame hook ---------- */

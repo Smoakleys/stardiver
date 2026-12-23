@@ -96,7 +96,8 @@ function buy(s, wp) { if (W2 && W2.isW2(wp)) { if (!W2.unlocked(s.meta, wp)) ret
   const c = upgradeCost(s, wp); if (s.scrap < c) return false; s.scrap -= c; s.levels[wp]++;
   s.events.push({ k: 'upgrade', wp, L: s.levels[wp], tier: s.levels[wp] % 25 === 0 }); if (wp === 'station') syncDrones(s); layoutMounts(s); return true; }
 
-function spFor(W) { if (W < D.prestige.minWave) return 0; return Math.max(1, Math.floor(Math.pow(W - 10, D.prestige.exp) / D.prestige.div)); }
+function spFor(W) { if (W < D.prestige.minWave) return 0; const L = D.prestige.late, k = L && W > L.from ? 1 + (W - L.from) / L.per : 1;
+  return Math.max(1, Math.floor(Math.pow(W - 10, D.prestige.exp) / D.prestige.div * k)); }
 function prestigeValue(s, forced) { const v = Math.max(0, spFor(s.highestCleared) - warpCredit(s)); const g = forced ? (v > 0 ? Math.max(1, Math.floor(v * D.prestige.overrunShare)) : 0) : v;
   return g > 0 ? Math.max(g, firstRunFloor(s.meta)) : g; }
 // the first run that pays always buys one tier-1 node: a wave-16 overrun alone pays ~1 SP against a 5 SP node
@@ -278,7 +279,7 @@ function hurtZone(s, z, amt) {
     s.events.push({ k: 'zone', z: zi, amt: take, dead: s.zones[zi] <= 0 });
   }
   s.leakedThisWave = true;
-  if (s.zones.every(h => h <= 0)) s.overrun = true;
+  if (!s.overrun && s.zones.every(h => h <= 0)) { s.overrun = true; s.events.push({ k: 'overrun' }); }
 }
 
 /* ---------- damage ---------- */
@@ -993,7 +994,7 @@ const API = { init(d) { D = d; if (CMD) CMD.init(d);
     if (W2) W2.bind(d, Object.assign({ rnd, damage, shootDown, mountSees, clearLine, pref, prefScore, lvlMult, prestigePower, PREF_DEFAULT }, cm));
     if (STK) STK.bind(d, Object.assign({ blast, hpm, damage, shoveOut, shootDown }, cm)); if (PRK) PRK.bind(d, Object.assign({ droneCount, stationPos, w2Available: m => !!(W2 && W2.available && W2.available(m).length) }, cm));
     if (E2) E2.bind(d, Object.assign({ rnd, hpm, eDmg, spawnBot, enemyGun, mountSees, planetHit }, cm)); }, bossType, buildMortar, newMeta, newRun, step, buy, upgradeCost, doPrestige, prestigeValue, spFor, buyTier, tierCost, setPick, has,
-  waveList, upcoming, mortarRange, warpWave, warpScrap, warpCredit, nextPayWave, runSnapshot, saveState, restoreRun, resolveWave, wpMult, hpm, rwm, droneCount, syncDrones, stationPos, layoutMounts, mountCount, nearestMount,
+  waveList, upcoming, mortarRange, warpWave, warpScrap, warpCredit, nextPayWave, runSnapshot, saveState, restoreRun, resolveWave, wpMult, prestigePower, hpm, rwm, droneCount, syncDrones, stationPos, layoutMounts, mountCount, nearestMount,
   mountXY, mountSees, seenBy, clearLine, stationSees, railRange, mortarRate, railEvery, rampCount, rampSpeed, shieldMax, eDmg,
   pref, setPref, cyclePref, PREFS, waveSquads, unlocked, cmdHas, cmdOn, built, levelCap, get CMD() { return CMD; } };
 if (typeof module !== 'undefined') module.exports = API; else root.SDSim = API;

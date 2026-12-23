@@ -53,7 +53,7 @@
     if (kind === 'shot') return (gunOwner[t] ? botName(gunOwner[t]) : cap(t)) + ' fire';
     return cap(k);
   }
-  function wpName(wp) { var W = D.weapons && D.weapons[wp]; return (W && W.name) || (wp === 'emp' ? 'EMP' : cap(wp)); }
+  function wpName(wp) { if (wp === 'station') return 'Drones'; var W = (D.weapons && D.weapons[wp]) || (D.weapons2 && D.weapons2[wp]); return (W && W.name) || (wp === 'emp' ? 'EMP' : cap(wp)); }
   function wpOf(src) { return SRC_WP[src] || src || 'other'; }
   // weapons to list: in this run's levels and either levelled, or with an upgrade button that is not hidden (locked slots stay out)
   function weaponKeys(s) {
@@ -238,14 +238,14 @@
   }
   function whyLine(rec) {
     var tot = sum(rec.taken), t = topCause(rec.taken);
-    if (!t || !(tot > 0)) return rec.end === 'overrun' ? 'The planet fell.' : 'No planet damage taken this run.';
+    if (!t || !(tot > 0)) return rec.end === 'overrun' ? 'The planet fell.' : 'Not a scratch.';
     return srcLabel(t.k) + ' did ' + pct(t.v, tot) + ' of the damage.';
   }
   function takenRows(taken, limit) {
     var tot = sum(taken), ks = Object.keys(taken).filter(function (k) { return taken[k] > 0; }).sort(function (a, b) { return taken[b] - taken[a]; });
     if (!ks.length) return '<div class="sds-row dim">None</div>';
     return ks.slice(0, limit || 99).map(function (k) {
-      return '<div class="sds-row"><span>' + esc(srcLabel(k)) + '</span><span class="num">' + dec(taken[k], 2) + ' <span class="dim">' + pct(taken[k], tot) + '</span></span></div>';
+      return '<div class="sds-row"><span>' + esc(srcLabel(k)) + '</span><span class="num">' + int(taken[k]) + ' <span class="dim">' + pct(taken[k], tot) + '</span></span></div>';
     }).join('');
   }
   function killRows(kw, dw) {
@@ -253,7 +253,7 @@
     ks.sort(function (a, b) { return (dw[b] || 0) - (dw[a] || 0); });
     if (!ks.length) return '<div class="sds-row dim">None</div>';
     return ks.map(function (k) {
-      return '<div class="sds-row"><span>' + esc(wpName(k)) + '</span><span class="num">' + int(kw[k] || 0) + ' kills <span class="dim">' + pct(kw[k] || 0, tk) +
+      return '<div class="sds-row"><span>' + esc(wpName(k)) + '</span><span class="num">' + int(kw[k] || 0) + (kw[k] === 1 ? ' kill' : ' kills') + ' <span class="dim">' + pct(kw[k] || 0, tk) +
         '</span> · ' + int(dw[k] || 0) + ' dmg <span class="dim">' + pct(dw[k] || 0, td) + '</span></span></div>';
     }).join('');
   }
@@ -264,23 +264,21 @@
       return '<div class="sds-hist"><div class="sds-row"><span>Run ' + r.n + ' · ' + (r.end === 'overrun' ? 'overrun' : 'prestige') + ' · wave ' + r.wave +
         '</span><span class="num">' + clock(r.realT) + ' · +' + int(r.sp) + ' SP · ' + dec(sph(r), 1) + '/h</span></div>' +
         '<div class="sds-sub dim">' + int(r.kills) + ' kills · ' + r.waves + ' waves cleared' +
-        (t && tot > 0 ? ' · ' + esc(srcLabel(t.k)) + ' ' + pct(t.v, tot) : '') + (r.partial ? ' · tracked from mid-run' : '') + '</div></div>';
+        (t && tot > 0 ? ' · ' + esc(srcLabel(t.k)) + ' ' + pct(t.v, tot) : '') + (r.partial ? ' · partial' : '') + '</div></div>';
     }).join('');
   }
   function summaryHtml(rec) {
     var P = rec.prev || {}, h = '<div class="sds-sum">';
     if (rec.end === 'overrun') h += '<p class="sds-why">' + esc(whyLine(rec)) + '</p>';
     h += '<div class="sds-grid">' +
-      '<div><span class="dim">Time</span><b class="num">' + clock(rec.realT) + '</b><i class="dim">battle ' + clock(rec.simT) + '</i></div>' +
+      '<div><span class="dim">Time</span><b class="num">' + clock(rec.realT) + '</b><i></i></div>' +
       '<div><span class="dim">Waves cleared</span><b class="num">' + rec.cleared + '</b><i>' + cmp(rec.cleared, P.wave, String) + '</i></div>' +
       '<div><span class="dim">Kills</span><b class="num">' + int(rec.kills) + '</b><i>' + cmp(rec.kills, P.kills, int) + '</i></div>' +
-      '<div><span class="dim">SP ' + (rec.end === 'preview' ? 'if you prestige' : 'earned') + '</span><b class="num">+' + int(rec.sp) + '</b><i>' + cmp(rec.sp, P.sp, int) + '</i></div>' +
-      '<div><span class="dim">SP per hour</span><b class="num">' + dec(sph(rec), 1) + '</b><i>' + (rec.realT >= 60 ? cmp(sph(rec), P.sph, function (v) { return dec(v, 1); }) : '') + '</i></div>' +
       '<div><span class="dim">Scrap earned</span><b class="num">' + int(rec.scrap) + '</b><i>' + cmp(rec.scrap, P.scrap, int) + '</i></div>' +
       '</div>';
-    if (rec.partial) h += '<p class="dim sds-note">Stats were tracked from the middle of this run, so they cover part of it.</p>';
-    h += '<div class="sds-h">KILLS AND DAMAGE BY WEAPON</div>' + killRows(rec.kw, rec.dw);
-    h += '<div class="sds-h">PLANET DAMAGE TAKEN · ' + dec(sum(rec.taken), 2) + ' HP</div>' + takenRows(rec.taken, 6);
+    if (rec.partial) h += '<p class="dim sds-note">Stats cover part of this run.</p>';
+    h += '<div class="sds-h">BY GUN</div>' + killRows(rec.kw, rec.dw);
+    h += '<div class="sds-h">PLANET DAMAGE · ' + int(sum(rec.taken)) + '</div>' + takenRows(rec.taken, 6);
     if (rec.end !== 'overrun' && sum(rec.taken) > 0) h += '<p class="dim sds-note">' + esc(whyLine(rec)) + '</p>';
     h += '<div class="sds-h">LAST ' + Math.min(HIST, store.hist.length) + ' RUNS</div>' + histRows(HIST);
     return h + '</div>';
@@ -344,7 +342,7 @@
   function prefCtl(meta, s, wp) {
     var cur = (s ? Sim.pref(s, wp) : (meta.pref && meta.pref[wp])) || 'closest';
     return '<span class="sds-seg">' + Sim.PREFS.map(function (p) {
-      return '<button data-sds="pref:' + wp + ':' + p + '" class="' + (p === cur ? 'on' : '') + '" aria-pressed="' + (p === cur) + '">' + p + '</button>';
+      return '<button data-sds="pref:' + wp + ':' + p + '" class="' + (p === cur ? 'on' : '') + '" aria-pressed="' + (p === cur) + '">' + ({ closest: 'NEAR', furthest: 'FAR', largest: 'BIG' }[p] || p) + '</button>';
     }).join('') + '</span>';
   }
   function renderPanel() {
@@ -357,20 +355,19 @@
     var wt = Math.max(0, s.t - ws.st), sp = Math.max(0, Sim.prestigeValue(s, false) || 0), sh = s.shield;
     // run
     h += '<div class="sds-h">THIS RUN</div>';
-    h += row('Wave', (inBreak ? s.wave + ' cleared, ' + (s.wave + 1) + ' next' : s.wave + ' in progress') + ' · ' + s.highestCleared + ' cleared');
-    h += row('Planet health', dec(hp, 2) + ' / ' + int(totHP) + ' <span class="dim">' + pct(hp, totHP) + '</span>');
-    if (sh && sh.max > 0) h += row('Shield', dec(Math.max(0, sh.hp), 1) + ' / ' + dec(sh.max, 1));
-    h += row('Time played', clock(c.realT) + ' <span class="dim">battle time ' + clock(c.simT) + '</span>');
+    h += row('Wave', s.wave + (inBreak ? ' cleared' : ''));
+    h += row('Planet health', int(Math.ceil(hp)) + ' / ' + int(totHP) + ' <span class="dim">' + pct(hp, totHP) + '</span>');
+    if (sh && sh.max > 0) h += row('Shield', int(Math.max(0, sh.hp)) + ' / ' + int(sh.max));
+    h += row('Time played', clock(c.realT));
     h += row('Scrap earned', int(c.scrap));
-    h += row('Scrap per minute', (c.simT > 0 ? int(c.scrap / (c.simT / 60)) : '0') + ' <span class="dim">battle · ' + (c.realT > 0 ? int(c.scrap / (c.realT / 60)) : '0') + ' real</span>');
-    h += row('SP if you prestige now', '+' + int(sp));
-    h += row('SP per hour, this run', c.realT > 0 ? dec(sp / (c.realT / 3600), 1) : '0.0');
-    var L = store.life; if (L.doneT > 0) h += row('SP per hour, recorded runs', dec(L.sp / (L.doneT / 3600), 1) + ' <span class="dim">' + int(L.sp) + ' SP in ' + clock(L.doneT) + '</span>');
+    h += row('Scrap per minute', (c.simT > 0 ? int(c.scrap / (c.simT / 60)) : '0'));
+    h += row('SP on prestige', '+' + int(sp));
+    h += row('SP per hour', c.realT > 0 ? dec(sp / (c.realT / 3600), 1) : '0.0');
     if (window.SDInRunUI && window.SDInRunUI.statsHtml) { try { h += window.SDInRunUI.statsHtml(s); } catch (e) { report(e); } }   // strike + perks (ui_inrun.js)
     // weapons
     var wps = weaponKeys(s), td = sum(c.dealt), tk = sum(c.kills);
     for (var k in c.dealt) if (wps.indexOf(k) < 0) wps.push(k);
-    h += '<div class="sds-h">WEAPONS · ' + (inBreak ? 'DPS LAST WAVE' : 'DPS THIS WAVE') + ' (' + dec(wt, 1) + ' s)</div>';
+    h += '<div class="sds-h">GUNS · ' + (inBreak ? 'LAST WAVE' : 'THIS WAVE') + '</div>';
     wps.forEach(function (wp) {
       var d = c.dealt[wp] || 0, dw = d - (ws.dealt[wp] || 0), isW = !!D.weapons[wp] && s.levels[wp] !== undefined;
       h += '<div class="sds-wp"><div class="sds-row"><b>' + esc(wpName(wp)) + (isW ? ' <span class="dim">Lv ' + s.levels[wp] + '</span>' : '') + '</b>' +
@@ -386,8 +383,8 @@
     });
     // planet damage
     var tt = sum(c.taken);
-    h += '<div class="sds-h">PLANET DAMAGE TAKEN · ' + dec(tt, 2) + ' HP</div>' + takenRows(c.taken);
-    var st = sum(c.shield); if (st > 0) h += '<div class="sds-h">ABSORBED BY THE SHIELD · ' + dec(st, 1) + '</div>' + takenRows(c.shield);
+    h += '<div class="sds-h">PLANET DAMAGE · ' + int(tt) + '</div>' + takenRows(c.taken);
+    var st = sum(c.shield); if (st > 0) h += '<div class="sds-h">TAKEN BY THE SHIELD · ' + int(st) + '</div>' + takenRows(c.shield);
     // waves
     var wv = c.waves, nW = wv.length;
     h += '<div class="sds-h">WAVES CLEARED · ' + nW + '</div>';
@@ -397,7 +394,7 @@
       h += row('Perfect waves', perf + ' of ' + nW);
       h += '<div class="sds-waves">' + wv.slice(-8).reverse().map(function (x) { return '<span>W' + x.w + ' ' + dec(x.t, 1) + ' s' + (x.p ? ' ★' : '') + '</span>'; }).join('') + '</div>';
     } else h += '<div class="sds-row dim">None yet</div>';
-    if (c.partial) h += '<p class="dim sds-note">Tracking started mid-run (wave ' + c.wave0 + ').</p>';
+    if (c.partial) h += '<p class="dim sds-note">Stats start at wave ' + c.wave0 + '.</p>';
     h += '<div class="sds-h">LAST ' + Math.min(HIST, store.hist.length) + ' RUNS</div>' + histRows(HIST);
     var B = store.best; if (B && (B.wave || B.sp)) h += row('Best ever', 'wave ' + Math.max(B.wave || 0, meta.bestWave || 0) + ' · +' + int(B.sp || 0) + ' SP · ' + dec(B.sph || 0, 1) + ' SP/h');
     panelBody.innerHTML = h;
@@ -409,7 +406,7 @@
     var st = document.createElement('style');
     st.textContent =
       '.sds-panel{position:absolute;z-index:15;left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px);max-width:460px;margin:0 auto;display:flex;flex-direction:column;' +
-      'background:rgba(6,10,22,.9);border:1px solid var(--hair2);border-radius:14px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 14px 40px rgba(0,0,0,.5);animation:fadeDown .3s var(--ease)}' +
+      'background:rgba(6,10,22,.9);border:1px solid var(--hair2);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.5);animation:fadeDown .3s var(--ease)}' +
       '.sds-head{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 0 14px;font-size:11px;font-weight:600;letter-spacing:.26em;color:var(--dim)}' +
       '.sds-x{width:44px;height:44px;min-height:44px;padding:0;border:0;background:transparent;color:var(--dim);display:flex;align-items:center;justify-content:center}' +
       '.sds-body{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:0 14px 12px;font-size:12px}' +

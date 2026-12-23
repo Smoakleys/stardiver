@@ -20,7 +20,6 @@
     '#up-defense .lv { color: #7ce0b8; }\n' +
     '#up-defense.maxed .cost { color: var(--dim); }\n' +
     '#sdModTag { color: #ff9a5a; letter-spacing: 0.18em; }\n' +
-    '#sdModTag.hidden { display: none; }\n' +
     '.sde-toast { border-color: rgba(255,154,90,.45) !important; }\n';
   document.head.appendChild(css);
 
@@ -45,7 +44,7 @@
   function tryBuy(quiet) {
     if (!canBuyNow()) return false;
     var ok = E2.buyDefense(U().state);
-    if (!ok && !quiet) shake();
+    if (!ok && !quiet) { shake(); if (window.SDAudio) window.SDAudio.cue('deny'); if (window.SDHaptics) window.SDHaptics.play('deny'); }
     if (ok && btn) { btn.classList.remove('flash'); void btn.offsetWidth; btn.classList.add('flash'); }
     refresh();
     return ok;
@@ -89,10 +88,10 @@
 
   /* ---------- toasts ---------- */
   var DESC = {
-    gunship: 'holds at range and shells your guns: hunt it down',
-    aegis: 'its field shields the bots flying under it',
-    jammer: 'locks on and knocks a gun offline, even through the shield',
-    splitter: 'bursts into Splinters when destroyed'
+    gunship: 'shells your guns from range',
+    aegis: 'shields ships near it',
+    jammer: 'knocks guns offline',
+    splitter: 'bursts into Splinters'
   };
   function toast(text) {
     var box = $('toasts'); if (!box) return;
@@ -103,7 +102,7 @@
     for (var i = 0; i < evs.length; i++) {
       var e = evs[i];
       if (e.k === 'wavemod') toast(e.name + ' wave: ' + e.desc);
-      else if (e.k === 'newenemy') toast('New enemy: ' + e.name + (DESC[e.type] ? ' · ' + DESC[e.type] : ''));
+      else if (e.k === 'newenemy') toast(e.name + ': ' + (DESC[e.type] || 'new enemy'));
       else if (e.k === 'phase') toast(((D.bots[e.type] && D.bots[e.type].name) || 'Boss') + ': ' + e.name);
     }
   }

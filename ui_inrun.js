@@ -39,9 +39,9 @@
 
   /* ---------- styles ---------- */
   var css = [
-    '#sdStrike{position:absolute;z-index:11;left:calc(var(--sal) + 10px);width:58px;height:58px;min-height:58px;padding:0;border-radius:50%;',
+    '#sdStrike{position:absolute;z-index:11;right:calc(var(--sar) + 10px);width:58px;height:58px;min-height:58px;padding:0;border-radius:50%;',
     'background:var(--glass-hi);border-color:var(--hair2);color:var(--dim);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;',
-    '-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);touch-action:manipulation;transition:color .2s,border-color .2s,box-shadow .2s}',
+    'touch-action:manipulation;transition:color .2s,border-color .2s,box-shadow .2s}',
     '#sdStrike::after{content:"";position:absolute;inset:-6px}',
     '#sdStrike svg.ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}',
     '#sdStrike .tr{fill:none;stroke:rgba(255,255,255,.08);stroke-width:2.5}#sdStrike .pg{fill:none;stroke:rgba(120,220,255,.5);stroke-width:2.5;stroke-linecap:round;transition:stroke-dashoffset .12s linear}',
@@ -53,23 +53,24 @@
     '#sdStrike.fired{animation:sdEmpGo .45s cubic-bezier(.2,.8,.3,1)}',
     '@keyframes sdEmpGo{0%{transform:scale(.86);background:rgba(170,240,255,.55);color:#fff}100%{transform:scale(1)}}',
     '#sdInfo{position:absolute;z-index:12;left:calc(var(--sal) + 8px);width:236px;max-width:calc(100vw - 70px);padding:9px 11px 10px;border-radius:12px;',
-    'background:rgba(6,10,22,.88);border:1px solid var(--hair2);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:12px;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.45)}',
+    'background:rgba(6,10,22,.88);border:1px solid var(--hair2);font-size:12px;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.45)}',
     '#sdInfo .hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 -4px 4px 0}#sdInfo .hd b{font-size:13px;font-weight:600;letter-spacing:.04em}',
     '#sdInfo .x{width:36px;height:30px;min-height:30px;padding:0;border:0;background:transparent;color:var(--dim);font-size:16px;line-height:1;position:relative}#sdInfo .x::after{content:"";position:absolute;inset:-7px -4px}',
     '#sdInfo .r{display:flex;justify-content:space-between;gap:10px;padding:1px 0;font-variant-numeric:tabular-nums}#sdInfo .r>span:first-child{color:var(--dim)}',
     '#sdInfo .hp{height:3px;border-radius:2px;background:rgba(255,255,255,.08);margin:3px 0 5px;overflow:hidden}#sdInfo .hp i{display:block;height:100%;background:#ff7a5a;transform-origin:left center}',
     '#sdInfo .job{color:var(--dim);margin-top:4px;font-size:11.5px}#sdInfo .nx>span:last-child{color:var(--ok)}#sdInfo .nx>span:first-child{color:var(--faint)}'+
     '#sdInfo .fo{margin-top:6px;color:#ffc98a;font-size:11.5px}',
-    '#sdInfo .bt{display:flex;gap:6px;margin-top:7px}#sdInfo .bt button{flex:1;min-height:34px;font-size:11px;letter-spacing:.1em;border-radius:8px}',
+    '#sdInfo .bt{display:flex;gap:6px;margin-top:7px}#sdInfo .bt button{flex:1;min-height:44px;font-size:12px;letter-spacing:.1em;border-radius:10px}',
     '#sdPerk{position:absolute;z-index:12;left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px);max-width:440px;margin:0 auto;padding:9px 10px 10px;border-radius:14px;',
-    'background:rgba(6,10,22,.9);border:1px solid rgba(232,193,112,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 12px 36px rgba(0,0,0,.5);animation:fadeDown .3s var(--ease)}',
+    'background:rgba(6,10,22,.9);border:1px solid rgba(232,193,112,.45);box-shadow:0 12px 36px rgba(0,0,0,.5)}',
     '#sdPerk .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 6px 4px}#sdPerk .hd b{font-size:11px;font-weight:600;letter-spacing:.2em;color:var(--gold)}',
-    '#sdPerk .hd span{font-size:11px;color:var(--dim)}#sdPerk .hide{min-height:30px;height:30px;padding:0 10px;font-size:11px;letter-spacing:.12em;border-radius:8px;border-color:var(--hair);background:transparent;color:var(--dim)}',
+    '#sdPerk .hd span{font-size:11px;color:var(--dim)}#sdPerk .hide{min-height:30px;height:30px;padding:0 10px;font-size:11px;letter-spacing:.12em;border-radius:8px;border-color:var(--hair);background:transparent;color:var(--dim);position:relative}#sdPerk .hide::after{content:"";position:absolute;inset:-9px -10px -5px}',
     '#sdPerk .op{display:block;width:100%;text-align:left;min-height:48px;padding:7px 10px;margin-top:6px;border-radius:10px;border-color:var(--hair2);background:rgba(255,255,255,.035)}',
     '#sdPerk .op b{display:flex;justify-content:space-between;font-size:13px;font-weight:600}#sdPerk .op b em{font-style:normal;font-size:11px;color:var(--dim);font-weight:500}',
     '#sdPerk .op span{display:block;font-size:11.5px;color:var(--dim);margin-top:2px}',
-    '#sdPerkPill{position:absolute;z-index:12;left:50%;transform:translateX(-50%);min-height:36px;padding:0 14px;border-radius:18px;font-size:11px;font-weight:600;letter-spacing:.16em;',
-    'color:var(--gold);border-color:rgba(232,193,112,.55);background:var(--glass-hi);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:sdPill 1.6s ease-in-out infinite}',
+    '#sdPerkPill{position:absolute;white-space:nowrap;z-index:12;left:50%;transform:translateX(-50%);min-height:36px;padding:0 14px;border-radius:18px;font-size:11px;font-weight:600;letter-spacing:.16em;',
+    'color:var(--gold);border-color:rgba(232,193,112,.55);background:var(--glass-hi);animation:sdPill 1.6s ease-in-out infinite}',
+    '#sdPerkPill::after{content:"";position:absolute;inset:-5px}@media (max-width:350px){#sdPerkPill{left:12px;transform:none}}',
     '@keyframes sdPill{50%{border-color:rgba(232,193,112,.2)}}',
     '.sdi-toast{border-color:rgba(232,193,112,.45) !important}',
     '.sdh-calm #sdStrike,.sdh-calm #sdPerkPill{animation:none !important}'
@@ -84,7 +85,7 @@
   var btnPg = btn.querySelector('.pg'), btnT = btn.querySelector('i'), btnCh = btn.querySelector('.ch');
   var info = el('div', 'hidden'); info.id = 'sdInfo'; info.setAttribute('role', 'dialog');
   var perk = el('div', 'hidden'); perk.id = 'sdPerk'; perk.setAttribute('role', 'dialog'); perk.setAttribute('aria-label', 'Choose a perk');
-  var pill = el('button', 'hidden', 'PERK READY · CHOOSE'); pill.id = 'sdPerkPill'; pill.type = 'button';
+  var pill = el('button', 'hidden', 'PICK A PERK'); pill.id = 'sdPerkPill'; pill.type = 'button';
   [btn, info, perk, pill].forEach(function (e) { document.body.appendChild(e); });
   var canvas = $('game');
 
@@ -97,9 +98,10 @@
   /* ---------- EMP ---------- */
   var armed = false;   // kept for the tutorial and old callers: the EMP has no aim step, so it is never armed
   function setArmed() { armed = false; }
+  function cue(k) { if (window.SDAudio) window.SDAudio.cue(k); if (window.SDHaptics) window.SDHaptics.play(k); }
   function pulse() {
     var s = cur(); if (!live() || !strikeOn()) return false;
-    if (!K.ready(s)) { toast('EMP in ' + dec(K.cdLeft(s), 0) + ' s'); return false; }
+    if (!K.ready(s)) { toast('EMP in ' + dec(K.cdLeft(s), 0) + ' s'); cue('deny'); return false; }
     var ok = K.fire(s);
     if (ok) { closeCard(); btn.classList.remove('fired'); void btn.offsetWidth; btn.classList.add('fired'); }
     return ok;
@@ -133,7 +135,9 @@
   function pickAt(s, wx, wy) {
     var v = view(), k = v && v.K > 0 ? v.K : 1, best = null, bd = Infinity, i, P = D.world.planetR;
     for (i = 0; i < s.bots.length; i++) { var b = s.bots[i]; if (!(b.hp > 0)) continue;
-      var big = !!b.boss, rr = big ? Math.max(b.size, 16 / k) : Math.max(b.size * 0.75, 16 / k), d = Math.hypot(b.x - wx, b.y - wy) / rr * (big ? 0.5 : 1); /* bosses win a tap near them */ if (d <= 1 && d < bd) { bd = d; best = { kind: 'bot', bot: b }; } }
+      var big = !!b.boss, rr = big ? Math.max(b.size, 22 / k) : Math.max(b.size * 0.75, 22 / k), d = Math.hypot(b.x - wx, b.y - wy) / rr * (big ? 0.5 : 1); /* bosses win a tap near them */ if (d <= 1 && d < bd) { bd = d; best = { kind: 'bot', bot: b }; } }
+    if (best) return best;   // an enemy under the finger always wins over a gun
+    for (i = 0; i < s.bots.length; i++) if (s.bots[i].hp > 0 && Math.hypot(s.bots[i].x - wx, s.bots[i].y - wy) < 40 / k) return null;   // a near miss on a moving enemy: never pop the Upgrades panel instead
     var ms = s.mounts || [];
     for (i = 0; i < ms.length; i++) { var m = ms[i], mx = Math.cos(m.ang) * P, my = Math.sin(m.ang) * P, r2 = 18 / k + 4, d2 = Math.hypot(mx - wx, my - wy) / r2;
       if (d2 <= 1 && d2 * 1.15 < bd) { bd = d2 * 1.15; best = { kind: 'mount', id: m.id }; } }
@@ -148,14 +152,22 @@
     if (!hit) { closeCard(); return; }
     if (hit.kind === 'bot') { sel = { kind: 'bot', bot: hit.bot }; if (focusOn()) K.setFocus(s, hit.bot); }
     else sel = hit;
-    selT = 0; renderCard(true);
+    selT = 0;
+    if (hit.kind === 'bot') renderCard(true); else showGun();
   }
+  // a gun on the planet opens its row in the Upgrades panel (one place to upgrade, in thumb reach); its reach is drawn on the field
+  function selWp(s) { return sel.kind === 'station' ? 'station' : (mountOf(s, sel.id) || {}).wp; }
+  function showGun() {
+    var s = cur(), keep = sel, wp = s && sel && selWp(s), A = window.SDRail; if (!wp || !A || !A.open) { closeCard(); return; }
+    setCls(info, 'hidden', true); A.open(wp); sel = keep;
+  }
+  function gunAt(sx, sy) { var s = cur(); if (!live()) return false; var w = toWorld(sx, sy), h = pickAt(s, w.x, w.y); return !!h && h.kind !== 'bot'; }
   // open a gun's card from elsewhere (the Armory panel, the tutorial): the first emplacement of that weapon
   function openGun(wp) {
     var s = cur(); if (!s) return false;
     if (wp === 'station') { if (Sim.built && !Sim.built(s, 'station')) return false; sel = { kind: 'station', which: 0 }; }
     else { var ms = s.mounts || [], m = null; for (var i = 0; i < ms.length; i++) if (ms[i].wp === wp) { m = ms[i]; break; } if (!m) return false; sel = { kind: 'mount', id: m.id }; }
-    selT = 0; renderCard(true); return true;
+    selT = 0; showGun(); return true;
   }
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { closeCard(); } });
 
@@ -171,15 +183,15 @@
     var L = s.levels[wp] || 0, m = pkm(s), o = { L: L, rows: [] }, W;
     if (wp === 'mortar') { W = D.weapons.mortar;
       var sh = Sim.has(s.meta, 'mortar', 'triple') ? 3 : Sim.has(s.meta, 'mortar', 'twin') ? 2 : 1, rate = Sim.mortarRate(s) * (1 + (m && m.rate.mortar || 0));
-      o.rows.push(['Damage per shell', num(W.dmg * Sim.wpMult(s, 'mortar') * dmgMul(s, 'mortar'))], ['Volleys', dec(rate, 2) + ' /s' + (sh > 1 ? ' · ' + sh + ' shells' : '')], ['Range', dec(Sim.mortarRange(s), 0) + ' pt']);
+      o.rows.push(['Damage per shell', num(W.dmg * Sim.wpMult(s, 'mortar') * dmgMul(s, 'mortar'))], ['Volleys', dec(rate, 2) + ' /s' + (sh > 1 ? ' · ' + sh + ' shells' : '')], ['Range', dec(Sim.mortarRange(s), 0)]);
       o.range = Sim.mortarRange(s); }
     else if (wp === 'railgun') { W = D.weapons.railgun;
       var ev = Sim.railEvery(s) / (1 + (m && m.rate.railgun || 0));
-      o.rows.push(['Damage per shot', num(W.dmg * Sim.wpMult(s, 'railgun') * dmgMul(s, 'railgun'))], ['Fires every', dec(ev, 2) + ' s'], ['Range', dec(Sim.railRange(s), 0) + ' pt']);
+      o.rows.push(['Damage per shot', num(W.dmg * Sim.wpMult(s, 'railgun') * dmgMul(s, 'railgun'))], ['Fires every', dec(ev, 2) + ' s'], ['Range', dec(Sim.railRange(s), 0)]);
       o.range = Sim.railRange(s); }
     else if (wp === 'station') { W = D.weapons.station;
       o.rows.push(['Drones', String(s.drones.length)], ['Damage per shot', num(W.dmg * Sim.wpMult(s, 'station') * dmgMul(s, 'station'))],
-        ['Shots per drone', dec(W.rate * (1 + (m && m.droneRate || 0)), 2) + ' /s'], ['Patrol range', dec(W.patrol || 0, 0) + ' pt']);
+        ['Shots per drone', dec(W.rate * (1 + (m && m.droneRate || 0)), 2) + ' /s'], ['Patrol range', dec(W.patrol || 0, 0)]);
       o.range = W.patrol || 0; }
     else if (D.weapons2 && D.weapons2[wp] && W2) { W = D.weapons2[wp];
       var mult = W2.mult ? W2.mult(s, wp) : 1;
@@ -187,7 +199,7 @@
       else o.rows.push(['Damage per hit', num(W.dmg * mult * dmgMul(s, wp))]);
       if (wp === 'missile' && W2.everyOf) o.rows.push(['Salvo every', dec(W2.everyOf(wp, L), 2) + ' s']);
       else if (wp !== 'lance' && W2.rateOf) o.rows.push(['Fire rate', dec(W2.rateOf(wp, L), 2) + ' /s']);
-      o.rows.push(['Range', dec(W.range, 0) + ' pt']); o.range = W.range; }
+      o.rows.push(['Range', dec(W.range, 0)]); o.range = W.range; }
     return o;
   }
   // the same numbers one level up (exact: the sim's own formulas with the level raised by one, then put back)
@@ -197,54 +209,25 @@
     try { o = gunStats(s, wp); } finally { s.levels[wp] = L; s.drones = dr; }
     return o;
   }
-  // the upgrade block on a gun card: what the next level changes, its cost, one button (or why it cannot)
-  function upHtml(s, wp) {
-    var lvCap = Sim.levelCap ? Sim.levelCap(s, wp) : Infinity, L = s.levels[wp] || 0, h = '';
-    if (L >= lvCap) {
-      var nx = window.SDCommandUI && window.SDCommandUI.capLv ? window.SDCommandUI.capLv(s, wp) : 0;
-      return '<div class="fo">Level ' + L + ' is the most for now' + (nx ? ': level ' + (Sim.CMD && Sim.CMD.wave ? Sim.CMD.wave(nx) : nx) + ' raises it' : '') + '</div>';
-    }
-    var a = gunStats(s, wp), b = nextStats(s, wp), c = Sim.upgradeCost(s, wp), ok = s.scrap >= c;
-    for (var i = 0; i < b.rows.length; i++) if (a.rows[i] && a.rows[i][1] !== b.rows[i][1]) h += '<div class="r nx"><span>Next: ' + b.rows[i][0].toLowerCase() + '</span><span>' + b.rows[i][1] + '</span></div>';
-    return h + '<div class="bt"><button data-ir="buy:' + wp + '" class="' + (ok ? 'primary' : 'off') + '">UPGRADE TO ' + (L + 1) + ' · ' + num(c) + '</button></div>';
-  }
-  function prefRow(s, wp) {
-    if (!prefOn()) return '';
-    var p = Sim.pref ? Sim.pref(s, wp) : null; if (!p) return '';
-    return '<div class="r"><span>Targets</span><span>' + esc(p) + ' first</span></div>';
-  }
   function renderCard(force) {
-    var s = cur(); if (!sel || !s) { setCls(info, 'hidden', true); return; }
+    var s = cur(); if (!sel || !s || sel.kind !== 'bot') { setCls(info, 'hidden', true); return; }
     var h = '';
-    if (sel.kind === 'bot') {
-      var b = sel.bot, alive = b.hp > 0 && s.bots.indexOf(b) >= 0, B = D.bots[b.type] || {}, nm = (B.name || cap(b.type)) + (b.elite ? ' · elite' : '');
-      var f = Math.max(0, Math.min(1, b.hp / (b.maxhp || 1)));
-      h += '<div class="hd"><b>' + esc(nm) + '</b><button class="x" data-ir="close" aria-label="Close">&times;</button></div>';
-      if (alive) {
-        h += '<div class="r"><span>HP</span><span>' + num(b.hp) + ' / ' + num(b.maxhp) + '</span></div><div class="hp"><i style="transform:scaleX(' + f.toFixed(3) + ')"></i></div>';
-        if (b.armor > 0) h += '<div class="r"><span>Armor</span><span>' + num(b.armor) + ' per hit</span></div>';
-        if (D.botInfo && D.botInfo[b.type]) h += '<div class="job">' + esc(D.botInfo[b.type]) + '</div>';
-        if (focusOn()) {
-          var isF = s.focus === b.id;
-          h += '<div class="fo">' + (isF ? 'Focus fire: every gun in reach shoots it first' + (pkm(s) && pkm(s).paint ? ' (+' + Math.round(pkm(s).paint * 100) + '% damage)' : '') : 'Not focused') + '</div>' +
-            '<div class="bt"><button data-ir="' + (isF ? 'unfocus' : 'focus') + '">' + (isF ? 'RELEASE FOCUS' : 'FOCUS FIRE') + '</button></div>';
-        }
-      } else h += '<div class="job">Destroyed</div>';
-    } else {
-      var wp, title, extra = '', m = null;
-      if (sel.kind === 'mount') { m = mountOf(s, sel.id); if (!m) { closeCard(); return; } wp = m.wp; }
-      else wp = 'station';
-      var g = gunStats(s, wp), n = 0, k = 0, ms = s.mounts || [];
-      if (m) { for (var i = 0; i < ms.length; i++) if (ms[i].wp === wp) { n++; if (ms[i] === m) k = n; } extra = n > 1 ? ' · ' + k + ' of ' + n : ''; }
-      title = wpTitle(wp) + extra;
-      h += '<div class="hd"><b>' + esc(title) + '</b><button class="x" data-ir="close" aria-label="Close">&times;</button></div>';
-      h += '<div class="r"><span>Level</span><span>' + g.L + '</span></div>';
-      g.rows.forEach(function (r) { h += '<div class="r"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>'; });
-      h += prefRow(s, wp);
-      if (m && m.down > 0) h += '<div class="fo">Offline, back in ' + dec(m.down, 1) + ' s</div>';
-      h += upHtml(s, wp);
-      if (prefOn()) h += '<div class="bt"><button data-ir="pref:' + wp + '">CHANGE TARGET</button></div>';
-    }
+    var b = sel.bot, alive = b.hp > 0 && s.bots.indexOf(b) >= 0, B = D.bots[b.type] || {}, nm = (B.name || cap(b.type)) + (b.elite ? ' · elite' : '');
+    var f = Math.max(0, Math.min(1, b.hp / (b.maxhp || 1)));
+    h += '<div class="hd"><b>' + esc(nm) + '</b><button class="x" data-ir="close" aria-label="Close">&times;</button></div>';
+    if (alive) {
+      h += '<div class="r"><span>HP</span><span>' + num(b.hp) + ' / ' + num(b.maxhp) + '</span></div><div class="hp"><i style="transform:scaleX(' + f.toFixed(3) + ')"></i></div>';
+      if (b.armor > 0) h += '<div class="r"><span>Armor</span><span>' + num(b.armor) + '</span></div>';
+      if (D.botInfo && D.botInfo[b.type]) h += '<div class="job">' + esc(D.botInfo[b.type]) + '</div>';
+      if (focusOn()) {
+        var isF = s.focus === b.id;
+        h += (isF ? '<div class="fo">Every gun shoots it first' + (pkm(s) && pkm(s).paint ? ' (+' + Math.round(pkm(s).paint * 100) + '% damage)' : '') + '</div>' : '') +
+          '<div class="bt"><button data-ir="' + (isF ? 'unfocus' : 'focus') + '">' + (isF ? 'RELEASE' : 'FOCUS FIRE') + '</button></div>';
+      }
+    } else h += '<div class="job">Destroyed</div>';
+    var who = sel.bot.id;   // another enemy: the old card fades over the new
+    if (window.SDMotion && info._who !== undefined && info._who !== who) window.SDMotion.swap(info);
+    info._who = who;
     setHtml(info, h);
     var top = $('top'); info.style.top = Math.round((top ? top.getBoundingClientRect().bottom : 40) + 8) + 'px';
     setCls(info, 'hidden', false);
@@ -257,35 +240,34 @@
     if (!s) return;
     if (a === 'focus' && sel && sel.bot) K.setFocus(s, sel.bot);
     else if (a === 'unfocus') K.setFocus(s, null);
-    else if (a.indexOf('buy:') === 0) { var bw = a.slice(4); if (Sim.buy(s, bw)) { if (window.SDArmory && window.SDArmory.bought) window.SDArmory.bought(bw); } else toast('Need ' + num(Sim.upgradeCost(s, bw)) + ' scrap'); }
-    else if (a.indexOf('pref:') === 0 && u && u.meta) { var wp = a.slice(5), p = Sim.cyclePref(u.meta, wp); toast(wpTitle(wp) + ' targets: ' + p + ' first'); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
     renderCard(true);
   });
 
   /* ---------- perk card ---------- */
   var shownOffer = null, hiddenOffer = null, lastOffer = null;
   function perkHtml(s, o) {
-    var h = '<div class="hd"><div><b>WAVE ' + o.w + ' CLEARED · CHOOSE A PERK</b><br><span>For the rest of this run. The battle keeps going.' +
-      (s.pk.offers.length > 1 ? ' ' + (s.pk.offers.length - 1) + ' more waiting.' : '') + '</span></div><button class="hide" data-pk="hide">HIDE</button></div>';
+    var h = '<div class="hd"><div><b>PICK A PERK</b><br><span>Lasts this run.' +
+      (s.pk.offers.length > 1 ? ' ' + (s.pk.offers.length - 1) + ' more after this.' : '') + '</span></div><button class="hide" data-pk="hide">HIDE</button></div>';
     o.ids.forEach(function (id, i) { var p = PK.byId(id); if (!p) return; var n = PK.stacks(s, id);
-      h += '<button class="op" data-pk="' + i + '"><b>' + esc(p.name) + '<em>' + (n ? 'have ' + n + ' of ' + (p.max || 1) : (p.max > 1 ? 'stacks to ' + p.max : '')) + '</em></b><span>' + esc(p.desc) + '</span></button>'; });
+      h += '<button class="op" data-pk="' + i + '"><b>' + esc(p.name) + '<em>' + (p.max > 1 ? n + '/' + p.max : '') + '</em></b><span>' + esc(p.desc) + '</span></button>'; });
     return h;
   }
-  function placeLow(e) {
+  function placeLow(e, overPerk) {
     var dock = $('dock'), b = dock ? dock.getBoundingClientRect().top : window.innerHeight - 90;
     if (!(b > 100)) b = window.innerHeight - 90;
     var A = window.SDRail, lt = A && A.lowTop ? A.lowTop() : 0; if (lt > 100) b = Math.min(b, lt);   // above the Upgrades / Research panel while it is open
+    if (overPerk && !perk.classList.contains('hidden')) { var pt = perk.getBoundingClientRect().top; if (pt > 100) b = Math.min(b, pt); }   // the EMP stays in reach while a perk is being chosen
     e.style.bottom = Math.round(window.innerHeight - b + 10) + 'px';
   }
   function updatePerk() {
     var s = cur(), o = perksOn() && live() ? PK.offer(s) : null;
-    if (o && o !== lastOffer) { lastOffer = o; toast('Wave ' + o.w + ' cleared: choose a perk'); }
+    if (o) lastOffer = o;
     // one thing at a time: while the player has a details bubble open, the choice waits (it comes back the moment it closes)
     var A = window.SDRail, bubOpen = !!(A && A.bubble);
     var show = !!o && !modalOpen() && !bubOpen;
     if (!show) { setCls(perk, 'hidden', true); setCls(pill, 'hidden', true); shownOffer = null; return; }
-    var folded = hiddenOffer === o;
-    if (!folded && shownOffer !== o) { setHtml(perk, perkHtml(s, o)); shownOffer = o; }
+    var folded = hiddenOffer === o || !!(A && A.isOpen);   // over an open panel the choice is just its pill: card, panel and EMP don't fit a phone together
+    if (!folded && shownOffer !== o) { if (window.SDMotion) window.SDMotion.swap(perk); setHtml(perk, perkHtml(s, o)); shownOffer = o; }
     setCls(perk, 'hidden', folded); setCls(pill, 'hidden', !folded);
     placeLow(folded ? pill : perk);
   }
@@ -295,25 +277,27 @@
     var a = t.getAttribute('data-pk'), s = cur(); if (!s || !live()) return;
     if (a === 'hide') { hiddenOffer = PK.offer(s); updatePerk(); return; }
     var p = PK.pick(s, +a);
-    if (p) { toast('Perk: ' + p.name + ' · ' + p.desc); shownOffer = null; var u = U(); if (u && u.save) u.save(); }
+    if (p) { if (window.SDAudio) window.SDAudio.cue('perk'); if (window.SDHaptics) window.SDHaptics.play('good'); }
+    if (p) { toast(p.name + ' added'); shownOffer = null; var u = U(); if (u && u.save) u.save(); }
     updatePerk();
   });
-  pill.addEventListener('click', function () { hiddenOffer = null; shownOffer = null; updatePerk(); });
+  pill.addEventListener('click', function () { var A = window.SDRail; if (A && A.isOpen) A.close(); hiddenOffer = null; shownOffer = null; updatePerk(); });
 
   /* ---------- per frame ---------- */
   var nextT = 0, lastS = null;
   function frame(now) {
     requestAnimationFrame(frame);
     var s = cur(), on = live();
-    if (s !== lastS) { lastS = s; closeCard(); hiddenOffer = null; shownOffer = null; lastOffer = null; waves.length = 0; }
+    if (s !== lastS) { lastS = s; closeCard(); hiddenOffer = null; shownOffer = null; lastOffer = null; waves.length = 0; haul = null; }
     if (!on) { setCls(btn, 'hidden', true); if (sel) closeCard(); updatePerk(); return; }
     if (now < nextT) return;
     nextT = now + 100;
+    updatePerk();
     // strike button
     var sOn = strikeOn();
     setCls(btn, 'hidden', !sOn);
     if (sOn) {
-      placeLow(btn);
+      placeLow(btn, true);
       var rd = K.ready(s), p = K.progress(s), mx = K.maxCharges(s), ch = K.charges(s);
       setCls(btn, 'ready', rd);
       var off = (C * (1 - (rd && ch >= mx ? 1 : p))).toFixed(2); if (btnPg._o !== off) { btnPg._o = off; btnPg.setAttribute('stroke-dashoffset', off); }
@@ -324,13 +308,14 @@
     // cards follow the live numbers
     if (sel) {
       if (sel.kind === 'bot' && !(sel.bot.hp > 0 && s.bots.indexOf(sel.bot) >= 0)) { if (!sel.bot.boss) closeCard(); else if (!goneT) goneT = now + 1200; else if (now > goneT) { closeCard(); } }   /* small fry: the card just goes */
+      if (sel && sel.kind !== 'bot') { var A = window.SDRail; if (!A || A.tab !== 'up' || A.current !== selWp(s)) closeCard(); }   // its row is no longer the one shown
       if (sel) renderCard();
     }
-    updatePerk();
   }
   requestAnimationFrame(frame);
 
   /* ---------- drawing on the field (called by render.js frame, screen space) ---------- */
+  var haul = null;  // the last pulse's kill count, shown over the button
   var waves = [];   // EMP pulses being drawn: { n, r0, R, T, t0 } (sim time), kept a moment after the sim is done with them
   // a ring whose edge crackles: n points, each nudged in or out by up to j px (fresh every frame, so it buzzes)
   function jagRing(ctx, x, y, r, j, n) {
@@ -349,6 +334,7 @@
     // EMP: pick up a new pulse from the sim
     var p = s.stk && s.stk.p;
     if (p && (!waves.length || waves[waves.length - 1].n !== p.n)) waves.push({ n: p.n, r0: p.r0, R: p.R, T: p.T, t0: s.t - p.t });
+    if (p && (!haul || haul.p !== p)) { var hb = btn.getBoundingClientRect(); haul = { p: p, x: hb.left + hb.width / 2, y: hb.top - 14, t0: 0, n: 0, pop: 0 }; }
     if (waves.length) {
       var c0 = v.w2s(0, 0);
       ctx.globalCompositeOperation = 'lighter';
@@ -373,6 +359,19 @@
         jagRing(ctx, c0.x, c0.y, R, calm ? 0 : 1.6 + 2 * f, 140);
       }
       ctx.globalCompositeOperation = 'source-over';
+    }
+    // what the pulse caught, counting up over the button as the front sweeps through them, then drifting off
+    if (haul) {
+      if (haul.p.kills !== haul.n) { haul.n = haul.p.kills; haul.pop = t; }
+      if (haul.p !== p && !haul.t0) haul.t0 = t;
+      var ha = haul.t0 ? t - haul.t0 : 0, hs = 1 + (calm ? 0 : 0.35 * Math.max(0, 1 - (t - haul.pop) / 0.14));
+      if (ha > 1.3) haul = null;
+      else if (haul.n > 1) {
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, (1.3 - ha) / 0.4);
+        ctx.font = '800 ' + (24 * hs).toFixed(1) + 'px Inter, -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(3,10,18,0.8)'; ctx.fillStyle = '#c9f3ff';
+        var hy = haul.y - ha * 10; ctx.strokeText('\u00d7' + haul.n, haul.x, hy); ctx.fillText('\u00d7' + haul.n, haul.x, hy); ctx.globalAlpha = 1;
+      }
     }
     // EMP stun: a few short arcs that flicker around each frozen enemy (thin, so the unit stays readable)
     ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 1;
@@ -416,19 +415,19 @@
     if (strikeOn()) {
       h += '<div class="sds-h">EMP</div>';
       h += row('Status', K.ready(s) ? 'ready' + (K.maxCharges(s) > 1 ? ' · ' + K.charges(s) + ' of ' + K.maxCharges(s) + ' charges' : '') : 'recharging · ' + dec(K.cdLeft(s), 1) + ' s');
-      h += row('Damage', num(K.dmgNow(s)) + ' out to ' + dec(K.reach(s), 0) + ' pt');
+      h += row('Damage', num(K.dmgNow(s)));
       h += row('Stun', dec(K.stunFor(s, {}), 1) + ' s · bosses ' + dec(K.stunFor(s, { boss: true }), 1) + ' s');
       h += row('Recharge', dec(K.cdFull(s), 1) + ' s');
     }
     if (perksOn()) {
       var pk = s.pk, ord = pk ? pk.order : [], cnt = {};
       h += '<div class="sds-h">PERKS · ' + ord.length + ' PICKED</div>';
-      if (!ord.length && !(pk && pk.offers.length)) h += '<div class="sds-row dim">None yet · first choice after wave ' + (Math.floor((s.highestCleared || 0) / (D.perks.every || 5)) + 1) * (D.perks.every || 5) + '</div>';
+      if (!ord.length && !(pk && pk.offers.length)) h += '<div class="sds-row dim">First pick after wave ' + (Math.floor((s.highestCleared || 0) / (D.perks.every || 5)) + 1) * (D.perks.every || 5) + '</div>';
       ord.forEach(function (id) { cnt[id] = (cnt[id] || 0) + 1; });
       Object.keys(cnt).forEach(function (id) { var p = PK.byId(id); if (p) h += row(esc(p.name) + (cnt[id] > 1 ? ' ×' + cnt[id] : ''), esc(p.desc)); });
       if (pk && pk.offers.length) h += '<div class="sds-row" style="color:var(--gold)">' + pk.offers.length + ' choice' + (pk.offers.length > 1 ? 's' : '') + ' waiting</div>';
     }
     return h;
   }
-  window.SDInRunUI = { statsHtml: statsHtml, gunStats: gunStats, nextStats: nextStats, openGun: openGun, tapAt: tapAt, fireAt: fireAt, setArmed: setArmed, get armed() { return armed; }, get sel() { return sel; }, closeCard: closeCard, pickAt: pickAt };
+  window.SDInRunUI = { statsHtml: statsHtml, gunStats: gunStats, nextStats: nextStats, openGun: openGun, tapAt: tapAt, fireAt: fireAt, setArmed: setArmed, get armed() { return armed; }, get sel() { return sel; }, closeCard: closeCard, gunAt: gunAt, pickAt: pickAt };
 })();

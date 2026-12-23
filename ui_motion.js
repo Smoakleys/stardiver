@@ -1,0 +1,137 @@
+/* Stardiver: Planet Defense — how every popup, card and floating button enters, leaves and moves (owner, 2026-12-23: "really
+   bad issues ... teleporting"). One place for the whole class of fault, so no panel has to remember it:
+   - Showing or hiding is still just the class `hidden`. The game logic sees it at once; this file keeps the element drawn
+     (class mo-out, taps pass through) while it eases away, and eases it in when it comes back. An element turned round half
+     way carries on from where it is.
+   - Anything here whose place on the page changes (the EMP button when the Upgrades panel opens, the toasts when one goes)
+     glides to its new place on a spring instead of jumping there.
+   - swap(el): call it just before replacing what an open card says; the old face fades off over the new one.
+   - leave(el): fade an element out, then remove it.
+   A new popup needs one line in POP (and one in GLIDE if its place can change). The tutorial's own card, light and arrow are
+   driven in ui_tutorial.js. tools/motion/motion.js checks all of it frame by frame. Reduced motion: short fades, no movement. */
+(function () {
+  'use strict';
+  var W = window, doc = document;
+  if (!W.MutationObserver || !doc.body.animate) return;   // too old: everything still works, without the easing
+  var EASE = 'cubic-bezier(.25,.75,.3,1)', EASE_OUT = 'cubic-bezier(.4,0,1,1)';
+  // y, s: where it comes from and goes to (px, scale), relative to its place; in, out: ms. y null: fade only
+  var POP = {
+    modal: { y: null, in: 240, out: 190 },
+    tree: { y: null, in: 280, out: 220 },
+    sheet: { y: 56, in: 320, out: 200 },
+    gbBub: { y: 4, s: 0.94, in: 220, out: 130 },
+    sdInfo: { y: -8, in: 220, out: 150 },
+    sdStats: { y: -8, in: 240, out: 160 },
+    sdPerk: { y: 14, in: 280, out: 170 },
+    sdPerkPill: { y: null, s: 0.9, in: 220, out: 140 },
+    sdStrike: { y: null, s: 0.8, in: 260, out: 180 },
+    sdhRail: { y: null, in: 240, out: 180 },
+    boss: { y: -6, in: 400, out: 260 },
+    recenter: { y: -6, in: 260, out: 180 },
+    shMul: { y: null, in: 180, out: 120 },
+    sdModTag: { y: -4, in: 220, out: 140 },
+    upPane: { y: 6, in: 220, out: 110 }, resPane: { y: 6, in: 220, out: 110 }
+  };
+  var GLIDE = ['sdStrike', 'sdPerk', 'sdPerkPill', 'gbBub', 'recenter', 'cmdLine'], W_GLIDE = 17;   // spring speed (1/s): settled in about 0.35 s
+
+  var st = doc.createElement('style');
+  st.textContent = '.mo-out,.mo-out *{pointer-events:none !important}' +
+    '#gbBub:not(.hidden),#sdPerk,#boss,#recenter,#sheet,.scrim,.card,#tree,#upPane:not(.hidden),#resPane:not(.hidden),#sdStats{animation:none}' +
+    '#shBody{position:relative}#upPane.mo-out,#resPane.mo-out{position:absolute;left:0;right:0;top:0}' +
+    '.mo-ghost{position:fixed !important;margin:0 !important;animation:none !important;pointer-events:none !important}';
+  doc.head.appendChild(st);
+  function calm() { return doc.body.classList.contains('sdh-calm'); }
+  function done(a, f) { a.finished.then(f, function () { /* cancelled: something newer took over */ }); }
+  function has(e) { return e.classList.contains('hidden'); }
+  // how it looks this instant: opacity, vertical shift, scale
+  function pose(e) {
+    var cs = getComputedStyle(e), m = /matrix\(([^)]+)\)/.exec(cs.transform || ''), v = m ? m[1].split(',').map(Number) : null;
+    return { o: +cs.opacity, y: v ? v[5] : 0, s: v ? v[0] : 1 };
+  }
+  function frameOf(p, spec, q) {
+    var k = { opacity: p.o };
+    if (spec.y !== null) k.transform = 'translateY(' + q.y.toFixed(2) + 'px) scale(' + q.s.toFixed(4) + ')';
+    else if (spec.s) k.scale = q.s.toFixed(4);
+    return k;
+  }
+  function play(e, spec, show) {
+    if (!show) e.classList.add('mo-out');   // before anything measures it: a hidden moment would restart its animations and lose its scroll
+    var old = e._moA, was = old ? pose(e) : null, still = calm(), off = { o: 0, y: still ? 0 : spec.y || 0, s: still ? 1 : spec.s || 1 }, on = { o: 1, y: 0, s: 1 };
+    if (was && spec.y === null) was.s = parseFloat(getComputedStyle(e).scale) || 1;
+    if (old) { e._moA = null; old.cancel(); }
+    if (show) e.classList.remove('mo-out');
+    else if (!was) { was = pose(e); if (spec.y === null) was.s = 1; }
+    if (!show) {
+      off.y += was.y; if (!(e.getBoundingClientRect().width > 0)) { e.classList.remove('mo-out'); return; }   // inside something hidden: nothing to see
+    }
+    var a = show ? was || off : was, b = show ? on : off, ms = still ? 120 : show ? spec.in : spec.out;
+    var an = e.animate([frameOf(a, spec, a), frameOf(b, spec, b)], { duration: ms, easing: show ? EASE : EASE_OUT, fill: show ? 'none' : 'forwards' });
+    e._moA = an;
+    done(an, function () { if (e._moA !== an) return; e._moA = null; if (has(e)) e.classList.remove('mo-out'); an.cancel(); });
+    if (show && e.id === 'modal' && !still && e.firstElementChild) e.firstElementChild.animate([{ transform: 'translateY(10px) scale(.98)' }, { transform: 'none' }], { duration: spec.in, easing: EASE });
+  }
+  var seen = {};
+  function changed(e) {
+    var spec = POP[e.id], hid = has(e); if (!spec || seen[e.id] === hid) return;
+    seen[e.id] = hid;
+    if (e.id === 'upPane' || e.id === 'resPane') { var sheet = doc.getElementById('sheet'); if (!sheet || has(sheet) || sheet._moA) return; }   // the sheet itself is arriving or leaving: its page goes with it
+    play(e, spec, !hid);
+  }
+  // runs before the next paint, whoever toggled the class
+  var mo = new MutationObserver(function (list) { for (var i = 0; i < list.length; i++) changed(list[i].target); });
+  function watch(e) { if (!e || !e.id || !POP[e.id] || e._moW) return false; e._moW = true; seen[e.id] = has(e); mo.observe(e, { attributes: true, attributeFilter: ['class'] }); return true; }
+  Object.keys(POP).forEach(function (id) { watch(doc.getElementById(id)); });
+  new MutationObserver(function (list) {   // panels made the first time they are opened
+    list.forEach(function (r) { for (var i = 0; i < r.addedNodes.length; i++) { var e = r.addedNodes[i]; if (e.nodeType === 1 && watch(e) && !has(e)) play(e, POP[e.id], true); } });
+  }).observe(doc.body, { childList: true });
+
+  /* ---------- gliding to a new place ---------- */
+  var lastT = 0, vw = 0, vh = 0, ids = {};
+  function glide(e, dt, reset) {
+    var g = e._moG || (e._moG = { x: 0, y: 0, dx: 0, dy: 0, vx: 0, vy: 0, on: false });
+    if (!e.offsetWidth) { if (g.on && (g.dx || g.dy)) e.style.translate = ''; g.on = false; g.dx = g.dy = g.vx = g.vy = 0; return; }
+    var x = e.offsetLeft + e.offsetWidth / 2, y = e.offsetTop + e.offsetHeight / 2;
+    if (e.style.bottom) y = e.offsetTop + e.offsetHeight;   // held by its lower edge: growing upward is not moving
+    if (g.on && !reset) { g.dx += Math.abs(g.x - x) > 2 ? g.x - x : 0; g.dy += Math.abs(g.y - y) > 2 ? g.y - y : 0; } else { g.dx = g.dy = g.vx = g.vy = 0; }
+    g.x = x; g.y = y; g.on = true;
+    var moved = g.dx || g.dy; if (!moved && !g.set) return;
+    var k = Math.exp(-W_GLIDE * dt), cx = g.vx + W_GLIDE * g.dx, cy = g.vy + W_GLIDE * g.dy;   // critically damped: no overshoot
+    g.vx = (g.vx - W_GLIDE * cx * dt) * k; g.dx = (g.dx + cx * dt) * k; g.vy = (g.vy - W_GLIDE * cy * dt) * k; g.dy = (g.dy + cy * dt) * k;
+    if (Math.abs(g.dx) + Math.abs(g.dy) < 0.2) g.dx = g.dy = g.vx = g.vy = 0;
+    g.set = !!(g.dx || g.dy); e.style.translate = g.set ? g.dx.toFixed(1) + 'px ' + g.dy.toFixed(1) + 'px' : '';
+  }
+  function frame(now) {
+    W.requestAnimationFrame(frame);   // loaded last, so this runs after every other frame loop has placed its things
+    var dt = lastT ? Math.max(0, Math.min(0.05, (now - lastT) / 1000)) : 0; lastT = now;
+    var reset = calm() || vw !== W.innerWidth || vh !== W.innerHeight; vw = W.innerWidth; vh = W.innerHeight;
+    for (var i = 0; i < GLIDE.length; i++) { var e = ids[GLIDE[i]] || (ids[GLIDE[i]] = doc.getElementById(GLIDE[i])); if (e) glide(e, dt, reset); }
+    var box = ids.toasts || (ids.toasts = doc.getElementById('toasts')); if (box) for (var c = box.firstElementChild; c; c = c.nextElementSibling) glide(c, dt, reset);
+  }
+  W.requestAnimationFrame(frame);
+
+  /* ---------- replacing what an open card says ---------- */
+  function swap(e, inner) {
+    if (!e || has(e) || !(e.offsetWidth > 0) || calm()) return;
+    var r = e.getBoundingClientRect(), g = e.cloneNode(true);
+    g.classList.add('mo-ghost'); g.setAttribute('aria-hidden', 'true');
+    g.style.cssText += ';left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;right:auto;bottom:auto;max-width:none;max-height:none;overflow:hidden;translate:none';
+    [].forEach.call(g.querySelectorAll('[data-act],[data-pk],[data-ir],[data-tut]'), function (b) { ['data-act', 'data-pk', 'data-ir', 'data-tut'].forEach(function (a) { b.removeAttribute(a); }); });
+    e.parentNode.insertBefore(g, e.nextSibling);   // after the real one, so looking an id up still finds the real one
+    var a = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170, easing: 'ease-out', fill: 'forwards' });
+    done(a, function () { g.remove(); });
+    W.requestAnimationFrame(function () {   // the new words are in (still before the paint): it opens out from the old card's outline to its own
+      var n = e.getBoundingClientRect(), t = Math.max(0, r.top - n.top), b = Math.max(0, n.bottom - r.bottom), l = Math.max(0, r.left - n.left), h = Math.max(0, n.right - r.right);
+      if (t + b + l + h < 4) return;
+      e.animate([{ clipPath: 'inset(' + t + 'px ' + h + 'px ' + b + 'px ' + l + 'px round 14px)' }, { clipPath: 'inset(0px 0px 0px 0px round 14px)' }], { duration: 280, easing: 'cubic-bezier(.4,0,.2,1)' });
+    });
+  }
+  function leave(e) {
+    if (!e || e._moL) return; e._moL = true;
+    var a = e.animate([{ opacity: getComputedStyle(e).opacity }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'forwards' });
+    done(a, function () { e.remove(); });
+  }
+  // every script has now put its rows in the top bar and the dock: settle the view before the first frames are seen
+  // (the planet used to hop 60 px a third of a second after loading)
+  if (W.SDUI && W.SDUI.doResize) W.SDUI.doResize();
+  W.SDMotion = { swap: swap, leave: leave, POP: POP };
+})();
