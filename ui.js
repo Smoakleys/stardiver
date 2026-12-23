@@ -760,7 +760,7 @@
       '<ul class="dim tips"><li>Guns fire on their own.</li><li>Tap the gold button to upgrade, hold to keep buying.</li><li>Level 10, 20, 30: another gun.</li><li>Every 25 levels: double damage.</li><li>Pinch to zoom, drag to pan.</li><li>Leave mid-wave: it plays out, then waits.</li></ul>' +
       row('Skill points', window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp)) + row('Lifetime SP', commas(meta.lifetimeSp)) +
       row('Commander level', Sim.CMD.commander(meta, s && !s.ended ? s : null)) + row('Runs', meta.runs) + sndRow() + (window.SDHud ? window.SDHud.settingsRows() : '') +
-      (window.SDTutorial ? window.SDTutorial.settingsRow() : '') + (window.SDDev ? window.SDDev.settingsRow() : '') +
+      (window.SDTutorial ? window.SDTutorial.settingsRow() : '') + (window.SDNative ? window.SDNative.settingsRow() : '') + (window.SDDev ? window.SDDev.settingsRow() : '') +
       '<div class="stack"><button data-act="close" class="primary">Close</button><button data-act="reset" class="danger">Reset progress</button></div>', 'settings');
     updateSnd();
     dialogPause = false;   // settings never stops the battle (no pause, ever)

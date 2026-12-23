@@ -1,1 +1,4 @@
 playtest-report/
+store-shots/
+ios/**/xcuserdata/
+build/
