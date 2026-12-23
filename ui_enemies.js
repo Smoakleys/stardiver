@@ -88,10 +88,10 @@
 
   /* ---------- toasts ---------- */
   var DESC = {
-    gunship: 'holds at range and shells your guns: hunt it down',
-    aegis: 'its field shields the bots flying under it',
-    jammer: 'locks on and knocks a gun offline, even through the shield',
-    splitter: 'bursts into Splinters when destroyed'
+    gunship: 'shells your guns from range',
+    aegis: 'shields ships near it',
+    jammer: 'knocks guns offline',
+    splitter: 'bursts into Splinters'
   };
   function toast(text) {
     var box = $('toasts'); if (!box) return;
@@ -102,7 +102,7 @@
     for (var i = 0; i < evs.length; i++) {
       var e = evs[i];
       if (e.k === 'wavemod') toast(e.name + ' wave: ' + e.desc);
-      else if (e.k === 'newenemy') toast('New enemy: ' + e.name + (DESC[e.type] ? ' · ' + DESC[e.type] : ''));
+      else if (e.k === 'newenemy') toast(e.name + ': ' + (DESC[e.type] || 'new enemy'));
       else if (e.k === 'phase') toast(((D.bots[e.type] && D.bots[e.type].name) || 'Boss') + ': ' + e.name);
     }
   }
