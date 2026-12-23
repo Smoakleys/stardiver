@@ -1,0 +1,568 @@
+{
+ "careers": [
+  {
+   "best": 51,
+   "h": 1.28,
+   "runs": [
+    {
+     "r": 0,
+     "start": 0,
+     "t0": 0,
+     "end": 34,
+     "levels": "{\"mortar\":41,\"station\":39,\"railgun\":37,\"flak\":36,\"tesla\":35,\"missile\":33,\"lance\":17}",
+     "dmg": "",
+     "t": 1412,
+     "sp": 8,
+     "overrun": true,
+     "spLeft": 3,
+     "lifetimeSp": 8,
+     "tiers": "mortar1 station0 railgun0"
+    },
+    {
+     "r": 1,
+     "start": 15,
+     "t0": 1411.8999999993732,
+     "end": 35,
+     "levels": "{\"mortar\":41,\"station\":39,\"railgun\":37,\"flak\":36,\"tesla\":35,\"missile\":34,\"lance\":33}",
+     "dmg": "",
+     "t": 828,
+     "sp": 7,
+     "overrun": true,
+     "spLeft": 0,
+     "lifetimeSp": 15,
+     "tiers": "mortar1 station1 railgun1"
+    },
+    {
+     "r": 2,
+     "start": 16,
+     "t0": 2239.6666666652873,
+     "end": 45,
+     "levels": "{\"mortar\":50,\"station\":48,\"railgun\":47,\"flak\":46,\"tesla\":44,\"missile\":43,\"lance\":42}",
+     "dmg": "",
+     "t": 1209,
+     "sp": 13,
+     "overrun": true,
+     "spLeft": 3,
+     "lifetimeSp": 28,
+     "tiers": "mortar2 station1 railgun1"
+    },
+    {
+     "r": 3,
+     "start": 21,
+     "t0": 3448.266666664188,
+     "end": 51,
+     "levels": "{\"mortar\":55,\"station\":54,\"railgun\":52,\"flak\":51,\"tesla\":49,\"missile\":48,\"lance\":47}",
+     "dmg": "",
+     "t": 1172,
+     "sp": 0,
+     "overrun": false,
+     "spLeft": 3,
+     "lifetimeSp": 28,
+     "tiers": "mortar2 station1 railgun1"
+    }
+   ]
+  },
+  {
+   "best": 50,
+   "h": 1.03,
+   "runs": [
+    {
+     "r": 0,
+     "start": 0,
+     "t0": 0,
+     "end": 30,
+     "levels": "{\"mortar\":38,\"station\":36,\"railgun\":35,\"flak\":34,\"tesla\":32,\"missile\":31,\"lance\":0}",
+     "dmg": "",
+     "t": 1255,
+     "sp": 6,
+     "overrun": true,
+     "spLeft": 1,
+     "lifetimeSp": 6,
+     "tiers": "mortar1 station0 railgun0"
+    },
+    {
+     "r": 1,
+     "start": 13,
+     "t0": 1254.8666666661827,
+     "end": 38,
+     "levels": "{\"mortar\":44,\"station\":42,\"railgun\":40,\"flak\":39,\"tesla\":38,\"missile\":37,\"lance\":36}",
+     "dmg": "",
+     "t": 1033,
+     "sp": 10,
+     "overrun": true,
+     "spLeft": 1,
+     "lifetimeSp": 16,
+     "tiers": "mortar1 station1 railgun1"
+    },
+    {
+     "r": 2,
+     "start": 17,
+     "t0": 2287.399999998577,
+     "end": 50,
+     "levels": "{\"mortar\":54,\"station\":52,\"railgun\":51,\"flak\":50,\"tesla\":48,\"missile\":47,\"lance\":46}",
+     "dmg": "",
+     "t": 1433,
+     "sp": 15,
+     "overrun": true,
+     "spLeft": 6,
+     "lifetimeSp": 31,
+     "tiers": "mortar2 station1 railgun1"
+    }
+   ]
+  }
+ ],
+ "rows": [
+  {
+   "w": 1,
+   "tries": 2,
+   "secs": 28,
+   "minSh": 100,
+   "firstAtMin": 0,
+   "newFoe": [
+    "mite"
+   ]
+  },
+  {
+   "w": 2,
+   "tries": 2,
+   "secs": 33,
+   "minSh": 99,
+   "firstAtMin": 1
+  },
+  {
+   "w": 3,
+   "tries": 2,
+   "secs": 36,
+   "minSh": 99,
+   "firstAtMin": 2,
+   "unlock": [
+    "station",
+    "foe:dropper"
+   ],
+   "newFoe": [
+    "dropper"
+   ]
+  },
+  {
+   "w": 4,
+   "tries": 2,
+   "secs": 38,
+   "minSh": 99,
+   "firstAtMin": 2
+  },
+  {
+   "w": 5,
+   "tries": 2,
+   "secs": 33,
+   "minSh": 99,
+   "firstAtMin": 3,
+   "unlock": [
+    "strike",
+    "foe:boss"
+   ],
+   "newFoe": [
+    "boss"
+   ]
+  },
+  {
+   "w": 6,
+   "tries": 2,
+   "secs": 39,
+   "minSh": 99,
+   "firstAtMin": 3,
+   "unlock": [
+    "defense"
+   ]
+  },
+  {
+   "w": 7,
+   "tries": 2,
+   "secs": 44,
+   "minSh": 94,
+   "firstAtMin": 4,
+   "unlock": [
+    "railgun",
+    "foe:bulwark"
+   ],
+   "newFoe": [
+    "bulwark"
+   ]
+  },
+  {
+   "w": 8,
+   "tries": 2,
+   "secs": 39,
+   "minSh": 89,
+   "firstAtMin": 5
+  },
+  {
+   "w": 9,
+   "tries": 2,
+   "secs": 42,
+   "minSh": 89,
+   "firstAtMin": 6,
+   "unlock": [
+    "pref",
+    "focus"
+   ]
+  },
+  {
+   "w": 10,
+   "tries": 2,
+   "secs": 68,
+   "minSh": 67,
+   "firstAtMin": 7,
+   "unlock": [
+    "perks",
+    "foe:hive",
+    "foe:super"
+   ],
+   "newFoe": [
+    "hive",
+    "super"
+   ]
+  },
+  {
+   "w": 11,
+   "tries": 2,
+   "secs": 38,
+   "minSh": 67,
+   "firstAtMin": 7,
+   "unlock": [
+    "tree"
+   ]
+  },
+  {
+   "w": 12,
+   "tries": 2,
+   "secs": 41,
+   "minSh": 66,
+   "firstAtMin": 8
+  },
+  {
+   "w": 13,
+   "tries": 3,
+   "secs": 29,
+   "minSh": 60,
+   "firstAtMin": 9,
+   "unlock": [
+    "flak"
+   ]
+  },
+  {
+   "w": 14,
+   "tries": 3,
+   "secs": 39,
+   "minSh": 48,
+   "firstAtMin": 9
+  },
+  {
+   "w": 15,
+   "tries": 4,
+   "secs": 27,
+   "minSh": 47,
+   "firstAtMin": 10,
+   "unlock": [
+    "stats"
+   ]
+  },
+  {
+   "w": 16,
+   "tries": 5,
+   "secs": 31,
+   "minSh": 47,
+   "firstAtMin": 11
+  },
+  {
+   "w": 17,
+   "tries": 6,
+   "secs": 32,
+   "minSh": 47,
+   "firstAtMin": 11,
+   "unlock": [
+    "foe:gunship"
+   ],
+   "newFoe": [
+    "gunship"
+   ]
+  },
+  {
+   "w": 18,
+   "tries": 6,
+   "secs": 36,
+   "minSh": 47,
+   "firstAtMin": 12
+  },
+  {
+   "w": 19,
+   "tries": 6,
+   "secs": 37,
+   "minSh": 47,
+   "firstAtMin": 12,
+   "unlock": [
+    "tesla"
+   ]
+  },
+  {
+   "w": 20,
+   "tries": 6,
+   "secs": 69,
+   "minSh": 42,
+   "firstAtMin": 14
+  },
+  {
+   "w": 21,
+   "tries": 7,
+   "secs": 32,
+   "minSh": 37,
+   "firstAtMin": 14,
+   "unlock": [
+    "readout"
+   ]
+  },
+  {
+   "w": 22,
+   "tries": 7,
+   "secs": 36,
+   "minSh": 37,
+   "firstAtMin": 15,
+   "unlock": [
+    "depot",
+    "awards"
+   ]
+  },
+  {
+   "w": 23,
+   "tries": 7,
+   "secs": 37,
+   "minSh": 37,
+   "firstAtMin": 16
+  },
+  {
+   "w": 24,
+   "tries": 7,
+   "secs": 36,
+   "minSh": 36,
+   "firstAtMin": 16,
+   "unlock": [
+    "foe:elite"
+   ],
+   "newFoe": [
+    "elite"
+   ]
+  },
+  {
+   "w": 25,
+   "tries": 7,
+   "secs": 37,
+   "minSh": 27,
+   "firstAtMin": 17
+  },
+  {
+   "w": 26,
+   "tries": 7,
+   "secs": 36,
+   "minSh": 27,
+   "firstAtMin": 18,
+   "unlock": [
+    "missile"
+   ],
+   "newFoe": [
+    "elite"
+   ]
+  },
+  {
+   "w": 27,
+   "tries": 7,
+   "secs": 37,
+   "minSh": 21,
+   "firstAtMin": 18
+  },
+  {
+   "w": 28,
+   "tries": 7,
+   "secs": 38,
+   "minSh": 21,
+   "firstAtMin": 19,
+   "unlock": [
+    "warp"
+   ]
+  },
+  {
+   "w": 29,
+   "tries": 7,
+   "secs": 39,
+   "minSh": 20,
+   "firstAtMin": 20
+  },
+  {
+   "w": 30,
+   "tries": 6,
+   "secs": 73,
+   "minSh": 6,
+   "firstAtMin": 21
+  },
+  {
+   "w": 31,
+   "tries": 6,
+   "secs": 36,
+   "minSh": 6,
+   "firstAtMin": 22,
+   "unlock": [
+    "foe:aegis"
+   ],
+   "newFoe": [
+    "aegis"
+   ]
+  },
+  {
+   "w": 32,
+   "tries": 6,
+   "secs": 38,
+   "minSh": 5,
+   "firstAtMin": 22
+  },
+  {
+   "w": 33,
+   "tries": 6,
+   "secs": 38,
+   "minSh": 5,
+   "firstAtMin": 23
+  },
+  {
+   "w": 34,
+   "tries": 5,
+   "secs": 39,
+   "minSh": 35,
+   "firstAtMin": 35,
+   "unlock": [
+    "lance"
+   ]
+  },
+  {
+   "w": 35,
+   "tries": 4,
+   "secs": 37,
+   "minSh": 54,
+   "firstAtMin": 36
+  },
+  {
+   "w": 36,
+   "tries": 4,
+   "secs": 40,
+   "minSh": 41,
+   "firstAtMin": 37
+  },
+  {
+   "w": 37,
+   "tries": 4,
+   "secs": 39,
+   "minSh": 14,
+   "firstAtMin": 38
+  },
+  {
+   "w": 38,
+   "tries": 3,
+   "secs": 40,
+   "minSh": 95,
+   "firstAtMin": 51,
+   "unlock": [
+    "foe:jammer"
+   ],
+   "newFoe": [
+    "jammer"
+   ]
+  },
+  {
+   "w": 39,
+   "tries": 3,
+   "secs": 40,
+   "minSh": 95,
+   "firstAtMin": 52
+  },
+  {
+   "w": 40,
+   "tries": 3,
+   "secs": 107,
+   "minSh": 80,
+   "firstAtMin": 54
+  },
+  {
+   "w": 41,
+   "tries": 3,
+   "secs": 41,
+   "minSh": 65,
+   "firstAtMin": 54
+  },
+  {
+   "w": 42,
+   "tries": 3,
+   "secs": 42,
+   "minSh": 48,
+   "firstAtMin": 55
+  },
+  {
+   "w": 43,
+   "tries": 3,
+   "secs": 43,
+   "minSh": 20,
+   "firstAtMin": 56
+  },
+  {
+   "w": 44,
+   "tries": 3,
+   "secs": 42,
+   "minSh": 5,
+   "firstAtMin": 57,
+   "unlock": [
+    "foe:splitter"
+   ],
+   "newFoe": [
+    "splitter",
+    "splinter"
+   ]
+  },
+  {
+   "w": 45,
+   "tries": 2,
+   "secs": 43,
+   "minSh": 65,
+   "firstAtMin": 59
+  },
+  {
+   "w": 46,
+   "tries": 2,
+   "secs": 38,
+   "minSh": 55,
+   "firstAtMin": 59
+  },
+  {
+   "w": 47,
+   "tries": 2,
+   "secs": 43,
+   "minSh": 43,
+   "firstAtMin": 60
+  },
+  {
+   "w": 48,
+   "tries": 2,
+   "secs": 40,
+   "minSh": 24,
+   "firstAtMin": 61
+  },
+  {
+   "w": 49,
+   "tries": 2,
+   "secs": 42,
+   "minSh": 12,
+   "firstAtMin": 61
+  },
+  {
+   "w": 50,
+   "tries": 1,
+   "secs": 99,
+   "minSh": 93,
+   "firstAtMin": 77
+  }
+ ]
+}

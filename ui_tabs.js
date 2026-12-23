@@ -800,6 +800,14 @@
       if (Sim.setPref(meta, wp, m)) { if (u.toast) u.toast(title(wp) + ' targets: ' + m + ' first'); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
       renderBubble(); return;
     }
+    // the node's own button in its details: tapping the option already chosen (or the only one) buys the node; it used to do
+    // nothing (blind review 2026-12-23: "a big gold button that does nothing")
+    var ob = ev.target.closest ? ev.target.closest('.tsel.opt button') : null;
+    if (ob && bub.on.kind === 'tier' && treeMode() && (!ob.hasAttribute('data-pick') || ob.classList.contains('on')) && !bub.on.own) {
+      if (rsCan(meta, bub.on)) { if (rsBuy(meta, bub.on)) { closeBubble(); refreshTree(); } }
+      else if (u.toast) u.toast(bub.on.next === false ? 'Buy the tier before it first' : 'Need ' + commas(bub.on.cost) + ' SP');
+      return;
+    }
     var pk = ev.target.closest ? ev.target.closest('[data-pick]') : null;
     if (pk && bub.on.kind === 'tier' && treeMode()) { Sim.setPick(meta, bub.on.wp, bub.on.t, +pk.getAttribute('data-pick')); if (u.save) u.save(); renderBubble(); refreshTree(); return; }
     var ti = ev.target.closest ? ev.target.closest('[data-title]') : null;
