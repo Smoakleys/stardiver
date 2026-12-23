@@ -560,6 +560,8 @@
       '<div class="bigsp">+' + commas(gain) + ' SP <span class="dim">' + Math.round(D.prestige.overrunShare * 100) + '%</span></div>';
     if (full > gain) body += '<p class="dim">Prestiging before the fall would have paid ' + commas(full) + ' SP.</p>';
     if (gain <= 0) body += '<p class="dim">Skill points start after clearing wave ' + Sim.nextPayWave(s) + (s.warp > 1 ? ' on a run that warps to wave ' + s.warp : '') + '.</p>';
+    // the first losses say what carries over (blind review 2026-12-23: run 2 began with every gun back at level 0 and no word why)
+    if ((meta.runs || 0) <= 3) body += '<p>Upgrades and scrap start over next run. Unlocks stay.</p>';
     var treeOn = Sim.cmdHas(meta, 'tree');   // Command Core: before the skill tree opens, the next run starts straight away
     dialog(note ? 'While you were away' : 'Overrun', body, [treeOn ? { label: 'Spend skill points', cls: 'primary', fn: function () { closeModal(); openTree(); save(); } }
       : { label: 'Launch next run', cls: 'primary', fn: function () { closeModal(); launchRun(); } }], { id: 'overrunCard' });

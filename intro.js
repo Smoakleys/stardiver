@@ -28,7 +28,7 @@ var KINDS = {
   dropper:  { name: 'DROPPER', role: 'lands, drills' },
   bulwark:  { name: 'BULWARK', role: 'armored rammer' },
   hive:     { name: 'HIVE', role: 'launches Mites' },
-  boss:     { name: 'WARDEN', role: 'wave boss' },
+  boss:     { name: 'WARDEN', role: 'boss, rams the planet' },
   super:    { name: 'DREADNOUGHT', role: 'super boss' },
   gunship:  { name: 'GUNSHIP', role: 'shoots back' },
   aegis:    { name: 'AEGIS', role: 'shields allies' },

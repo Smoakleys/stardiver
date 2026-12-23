@@ -61,7 +61,9 @@
     readout: { act: 'info' },
     depot: { act: 'info', where: 'tree' }, awards: { act: 'info', where: 'tree' }, warp: { act: 'info', where: 'tree' },
     // not a Command Core unlock: the first time the Mortar nears level 10, how you get more of a defense (owner's ask)
-    guns: { act: 'guns' }
+    guns: { act: 'guns' },
+    // not an unlock either: the first run after a loss or a prestige, so the second run doesn't start in silence
+    run2: { act: 'info' }
   };
   // the coach marks that ask for something optional: each gets LATER, a tap on the open battlefield puts it away, and it
   // goes by itself after OPT_T seconds on screen (owner: a card "FORCED me to select a new target method" and would not leave)
@@ -92,7 +94,8 @@
     readout: 'Between waves I\'ll show you what\'s coming next.',
     depot: 'The Depot\'s open! Spend skill points on upgrades that stick.',
     awards: 'Awards are up! Hit goals, earn bonus skill points.',
-    warp: 'Warp Start unlocked! Jump in at half your best wave.'
+    warp: 'Warp Start unlocked! Jump in at half your best wave.',
+    run2: 'New run! Upgrades start over. Push past your best wave.'
   };
 
   /* ---------- styles + elements ----------
@@ -633,7 +636,8 @@
         if (MAIN[t.main].pre && s.wave > 0) { t.main = FIRST_LIVE; cur.i = FIRST_LIVE; }
         t.seen.mortar = 1;
       } else if (mainDone(t)) {
-        cur = pendingCoach(meta, screen === 'tree' ? 'tree' : 'run');
+        if (screen === 'run' && s && !t.skip && !t.seen.run2 && (meta.runs || 0) >= 1 && s.wave <= 1 && !s.ended && !s.overrun) cur = { kind: 'coach', key: 'run2', lv: 0, adds: [], foes: [], j: 1 };
+        if (!cur) cur = pendingCoach(meta, screen === 'tree' ? 'tree' : 'run');
         // more of a defense: once, when the Mortar first gets near level 10 (a save already past it never sees it)
         if (!cur && screen === 'run' && s && !t.skip && !t.seen.guns) {
           var mL = s.levels.mortar || 0;
@@ -662,6 +666,8 @@
       var act = (COACH[cur.key] || {}).act;
       if (act === 'perk' && !visible($('sdPerk')) && !visible($('sdPerkPill'))) { if (window.SDPerks && !window.SDPerks.offer(s)) finishCoach(t); hideCard(); return; }
       if (act === 'focus' && !bigBot(s)) { hideCard(); return; }
+      // "Tap Defense" waits until the first level is affordable (playtester: it asked with 4 scrap against a price of 40)
+      if (act === 'defense' && shownT <= 0 && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { hideCard(); return; }
       // "You can Prestige now" waits until the button really pays (it came a wave early, pointing at Research)
       if (cur.key === 'tree' && !(Sim.prestigeValue && Sim.prestigeValue(s, false) > 0)) { hideCard(); return; }
       // the numbers and the forecast are for a quiet moment, not the middle of a fight

@@ -260,7 +260,7 @@ const D = {
       super: [{ at: 0.6, name: 'Broadside', launch: 1.3 }, { at: 0.3, name: 'Rage', salvo: 2 }] },
     // Defense (#12), bought with scrap in the run from wave `from`: each level +shield of the shield's max, and at every wave clear each
     // zone still standing is repaired by repair x level HP. No top level. cost = costBase x costGrowth^level
-    def: { from: 6, costBase: 40, costGrowth: 1.45, shield: 0.05, repair: 1 },   // no level cap (owner, 2026-12-15); the price curve is the limit
+    def: { from: 6, costBase: 25, costGrowth: 1.45, shield: 0.05, repair: 1 },   // no level cap (owner, 2026-12-15); the price curve is the limit
     // shield down: heavy rounds knock the guns they hit offline for `down` s (other rounds keep D.shield.down)
     knockout: { heavy: ['slug', 'torpedo', 'bomb', 'bolt'], down: [2, 3.2] }
   },
@@ -320,23 +320,26 @@ const D = {
       { lv: 1, wave: 0, adds: ['mortar'], foes: ['mite'], mounts: { mortar: 99, railgun: 99 }, fronts: 1 },   // guns come from level milestones now, not from Command levels
       { lv: 2, wave: 3, adds: ['station'], foes: ['dropper'], fronts: 2 },
       { lv: 3, wave: 5, adds: ['strike'], foes: ['boss'] },
-      { lv: 4, wave: 7, adds: ['railgun'], foes: ['bulwark'], fronts: 3 },
-      { lv: 5, wave: 9, adds: ['pref', 'focus'], fronts: 0 },
-      { lv: 6, wave: 10, adds: ['perks'], foes: ['hive', 'super'] },
-      { lv: 7, wave: 11, adds: ['tree'] },
-      { lv: 8, wave: 13, adds: ['flak'] },
-      { lv: 9, wave: 15, adds: ['defense', 'stats'] },
-      { lv: 10, wave: 17, foes: ['gunship'] },
-      { lv: 11, wave: 19, adds: ['tesla'] },
-      { lv: 12, wave: 21, adds: ['readout'] },
-      { lv: 13, wave: 22, adds: ['depot', 'awards'] },
-      { lv: 14, wave: 24, foes: ['elite'] },
-      { lv: 15, wave: 26, adds: ['missile'] },
-      { lv: 16, wave: 28, adds: ['warp'] },
-      { lv: 17, wave: 31, foes: ['aegis'] },
-      { lv: 18, wave: 34, adds: ['lance'] },
-      { lv: 19, wave: 38, foes: ['jammer'] },
-      { lv: 20, wave: 44, foes: ['splitter'] }
+      // Defense at wave 6, a wave after the first Warden rams (blind review 2026-12-23: bosses rammed for 100 a hit from wave 5 and
+      // the only way to toughen the planet opened at 15, with 63 of 800 health left). Stats stays at 15.
+      { lv: 4, wave: 6, adds: ['defense'] },
+      { lv: 5, wave: 7, adds: ['railgun'], foes: ['bulwark'], fronts: 3 },
+      { lv: 6, wave: 9, adds: ['pref', 'focus'], fronts: 0 },
+      { lv: 7, wave: 10, adds: ['perks'], foes: ['hive', 'super'] },
+      { lv: 8, wave: 11, adds: ['tree'] },
+      { lv: 9, wave: 13, adds: ['flak'] },
+      { lv: 10, wave: 15, adds: ['stats'] },
+      { lv: 11, wave: 17, foes: ['gunship'] },
+      { lv: 12, wave: 19, adds: ['tesla'] },
+      { lv: 13, wave: 21, adds: ['readout'] },
+      { lv: 14, wave: 22, adds: ['depot', 'awards'] },
+      { lv: 15, wave: 24, foes: ['elite'] },
+      { lv: 16, wave: 26, adds: ['missile'] },
+      { lv: 17, wave: 28, adds: ['warp'] },
+      { lv: 18, wave: 31, foes: ['aegis'] },
+      { lv: 19, wave: 34, adds: ['lance'] },
+      { lv: 20, wave: 38, foes: ['jammer'] },
+      { lv: 21, wave: 44, foes: ['splitter'] }
     ],
     // reveal card text for each unlock (name, what it is, what to do). Short lines, the guide's voice.
     info: {
