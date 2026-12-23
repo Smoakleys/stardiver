@@ -114,9 +114,9 @@ class Tour {
     await T('boss dies', async () => { await this.js(() => { const s = SDUI.state; if (s.boss) s.boss.hp = 0.01; }); await this.step(150); });
     await T('prestige question', async () => { await this.js(() => { SDUI.state.highestCleared = Math.max(SDUI.state.highestCleared, 14); }); await this.step(20); await this.js(() => document.getElementById('prestigeBtn').click()); await this.step(40); });
     await T('prestige yes, research screen', async () => { await this.tap('#modal .primary'); await this.step(60); });
-    await T('research: details of a node, buy', async () => { await this.tap('#rsTree .gb.can'); await this.step(40); await this.tap('#gbBub .tsel button'); await this.step(50); });
+    await T('research: a node tapped', async () => { await this.tap('#rsTree .gb.can'); await this.step(40); await this.at(195, 700); await this.step(50); });
     await T('launch run', async () => { await this.tap('#launchBtn'); await this.step(120); });
-    await T('overrun', async () => { await this.js(() => { const s = SDUI.state; s.zones.forEach((z, i) => { s.zones[i] = 0; }); s.overrun = true; }); await this.step(60); await this.tap('#modal .primary'); await this.step(60); });
+    await T('overrun', async () => { await this.js(() => { const s = SDUI.state; s.zones.forEach((z, i) => { s.zones[i] = 0; }); s.overrun = true; }); for (let i = 0; i < 20 && !(await this.js(() => !document.getElementById('modal').classList.contains('hidden'))); i++) await this.step(20); await this.step(60); await this.tap('#modal .primary'); await this.step(60); });
   }
 }
 
