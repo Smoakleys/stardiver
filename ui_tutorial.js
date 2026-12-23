@@ -661,15 +661,8 @@
     if (s) { if (s.wave !== waveN) { waveN = s.wave; waveT = 0; } waveT += dt; }
     // Command Core level-ups: a toast only for what waits on the Research screen; Vega's card names the rest
     for (var i = 0; i < evs.length; i++) if (evs[i].k === 'cmdup') {
-<<<<<<< HEAD
-      var e = evs[i], names = (e.adds || []).map(function (k) { return CMD.info(k).name; });
-      // Vega announces a new defense herself, right now: no toast saying it twice. An enemy gets its own intro
-      if (!names.length || (!t.skip && (COACH[e.adds[0]] || {}).act === 'build')) continue;
-      if (u.toast) u.toast('Level ' + CMD.wave(e.lv) + (names.length ? ': ' + names.join(' + ') : ''));
-=======
       var e = evs[i], names = (e.adds || []).filter(function (k) { return where(k) === 'tree'; }).map(function (k) { return CMD.info(k).name; });
       if (u.toast && names.length) u.toast(names.join(' + ') + ' unlocked');
->>>>>>> origin/main
     }
     // the break before wave 1 waits for BEGIN while the tutorial is on its first steps
     if (s && s.wave === 0) s.hold = !mainDone(t) && t.main <= START_I && screen === 'run';
