@@ -3,7 +3,7 @@
                        setViewport(cx, cy, baseScale, cssW, cssH), screenToWorld(sx, sy), worldToScreen(x, y), isInteracting(),
                        pinTo(wx, wy, sx, sy, zoom, T, key, ease), unpin() }
    pinTo is the offset centre: world point (wx, wy) eases (T s) to screen point (sx, sy) at zoom and is held there (the
-   Upgrades panel keeps the defense it shows centred in the part of the screen above the panel). A pinch, drag, wheel or
+   Upgrades panel keeps the planet centred in the part of the screen above the panel). A pinch, drag, wheel or
    double tap takes over: the pin is dropped and get().took counts up, so a caller knows the player moved the camera.
    World point (x, y) sits at the screen center; zoom 1 = the battle framing (the planet, the shield and the band where
    enemies hold, render.js FIT). Pinching out below 1 shows the whole arena out to the spawn edge (zmin). Render owns the

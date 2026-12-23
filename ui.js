@@ -363,6 +363,7 @@
     if (!s || screen !== 'run' || !ui.modal.classList.contains('hidden') || tutBusy() || panelUp()) return;
     bootT += dt;
     if (!hints.zoom) {
+      if (s.wave < 2 && !(meta.runs > 0)) return;   // the first wave is Vega's lesson, not a second one on top
       if (bootT > 1.6) {
         if (cam()) { zoomAtTip = camZoom(); showTip('zoom', 'Pinch to zoom', null, 4.5); } else hints.zoom = 1;
       }
@@ -392,6 +393,7 @@
     setText(ui.wave, String(Math.max(1, showW)));
     var inf = window.SDDev && window.SDDev.money;
     setText(ui.scrap, inf ? '\u221e' : fmt(s.scrap));
+    ui.sp.parentNode.classList.toggle('hidden', !inf && !(meta.sp > 0) && !(Sim.cmdOn() && Sim.cmdHas(meta, 'tree')));   // SP means nothing until Research opens
     setText(ui.sp, inf ? '\u221e' : commas(meta.sp));
     // zones
     for (var z = 0; z < pipEls.length; z++) {

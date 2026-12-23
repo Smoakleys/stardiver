@@ -13,11 +13,11 @@ const D = {
           bossAt: 0.75,  // boss warps in at 75% of the spawn window
           bossFrom: 5,   // the first Warden: wave 5 (about 3 minutes in), not seconds into the first fight (owner's ask)
           // calm opening: waves 1..until ramp Mite/Dropper counts from count0 and every bot's speed from speed0 up to full
-          // the opening (waves 1..5, up to the first Warden), x on top of the ramp: more Mites, flying looser (spacing) so one
-          // shell can't wipe a whole wing, faster, and a shorter stand-off before they dive (skirm). Measured with a player who
-          // buys every Mortar level: wave 1 shield ~92%, waves 2-4 ~70-85% with a few Mites slipping through, wave 5 ~55%, then
-          // back to the normal curve. Pressure, never a loss (owner's ask)
-          opening: { count: [2, 3.5, 3, 2.6, 1.3], spacing: [2, 3.4, 3.4, 3, 1.6], speed: [1.2, 1.5, 1.4, 1.3, 1.1], skirm: [0.5, 0.3, 0.3, 0.3, 0.6] },
+          // the opening (waves 1..8), x on top of the ramp: more Mites, flying looser (spacing) so one shell can't wipe a whole
+          // wing, faster, and a shorter stand-off before they dive (skirm). Lowest shield per wave for a player who shops every
+          // 6-14 s and uses the EMP: about 95, 73, 77, 70, 69, 53, 49 and 50% for waves 1-8. It tightens a little
+          // almost every wave (waves 4-6 used to ease off to 85 / 72 / 78%). Pressure, never a loss (owner's ask)
+          opening: { count: [2, 3.5, 3.3, 3.4, 2.2, 1.7, 1.4, 1.2], spacing: [2, 3.4, 3.4, 3.4, 2, 1.6], speed: [1.2, 1.5, 1.45, 1.4, 1.2, 1.1], skirm: [0.5, 0.3, 0.3, 0.3, 0.5, 0.6] },
           ramp: { until: 9, count0: 0.15, speed0: 0.6, bossHp0: 0.25, scrap0: 2.4 } },  // bossHp0: Warden HP; scrap0: scrap per Mite/Dropper (fewer but richer)
   bots: {
     // Mites are a swarm: 3x the count of the old Mite at 1/3 HP, scrap and leak each
@@ -69,7 +69,7 @@ const D = {
   weapons: {
     // ranges are measured from each gun's own emplacement on the rim; a gun only sees its side of the planet (above its horizon)
     // fire rates start low at level 0 and reach full by level rateFullAt (on top of the normal damage growth)
-    mortar:  { dmg: 10, rate: 1.2, rate0: 0.4, rateCurve: 2, rateFullAt: 12, rateGrowth: 0.02, blast: 22, range: 140, rangeAt15: 160, flight: 0.6, costBase: 8 },
+    mortar:  { dmg: 10, rate: 1.2, rate0: 0.4, rateCurve: 2, rateFullAt: 12, rateGrowth: 0.02, blast: 22, range: 140, rangeAt15: 160, flight: 0.6, costBase: 8, cost0: 2 },
     // drones only engage bots within patrol pt of their station that the station can see (not behind the planet)
     station: { dmg: 5, rate: 2, drones: 2, droneAt: [5, 14], dronePerLevels: 25, respawn: 4, droneSpeed: 48, lap: 30, patrol: 85, cannonRange: 90, costBase: 10 },
     railgun: { dmg: 100, every: 3, every0: 4.5, rateFullAt: 12, range: 200, charge: 0.6, width: 8, nearBias: 3, landedBias: 8, unguardedBias: 3, costBase: 12 }
@@ -323,27 +323,29 @@ const D = {
     levels: [
       { lv: 1, wave: 0, adds: ['mortar'], foes: ['mite'], mounts: { mortar: 99, railgun: 99 }, fronts: 1 },   // guns come from level milestones now, not from Command levels
       { lv: 2, wave: 3, adds: ['station'], foes: ['dropper'], fronts: 2 },
-      { lv: 3, wave: 5, adds: ['strike'], foes: ['boss'] },
+      // the EMP a wave before the first Warden: it is learned on a swarm, and the Warden gets a wave to itself
+      { lv: 3, wave: 4, adds: ['strike'] },
+      { lv: 4, wave: 5, foes: ['boss'] },
       // Defense at wave 6, a wave after the first Warden rams (blind review 2026-12-23: bosses rammed for 100 a hit from wave 5 and
       // the only way to toughen the planet opened at 15, with 63 of 800 health left). Stats stays at 15.
-      { lv: 4, wave: 6, adds: ['defense'] },
-      { lv: 5, wave: 7, adds: ['railgun'], foes: ['bulwark'], fronts: 3 },
-      { lv: 6, wave: 9, adds: ['pref', 'focus'], fronts: 0 },
-      { lv: 7, wave: 10, adds: ['perks'], foes: ['hive', 'super'] },
-      { lv: 8, wave: 11, adds: ['tree'] },
-      { lv: 9, wave: 13, adds: ['flak'] },
-      { lv: 10, wave: 15, adds: ['stats'] },
-      { lv: 11, wave: 17, foes: ['gunship'] },
-      { lv: 12, wave: 19, adds: ['tesla'] },
-      { lv: 13, wave: 21, adds: ['readout'] },
-      { lv: 14, wave: 22, adds: ['depot', 'awards'] },
-      { lv: 15, wave: 24, foes: ['elite'] },
-      { lv: 16, wave: 26, adds: ['missile'] },
-      { lv: 17, wave: 28, adds: ['warp'] },
-      { lv: 18, wave: 31, foes: ['aegis'] },
-      { lv: 19, wave: 34, adds: ['lance'] },
-      { lv: 20, wave: 38, foes: ['jammer'] },
-      { lv: 21, wave: 44, foes: ['splitter'] }
+      { lv: 5, wave: 6, adds: ['defense'] },
+      { lv: 6, wave: 7, adds: ['railgun'], foes: ['bulwark'], fronts: 3 },
+      { lv: 7, wave: 9, adds: ['pref', 'focus'], fronts: 0 },
+      { lv: 8, wave: 10, adds: ['perks'], foes: ['hive', 'super'] },
+      { lv: 9, wave: 11, adds: ['tree'] },
+      { lv: 10, wave: 13, adds: ['flak'] },
+      { lv: 11, wave: 15, adds: ['stats'] },
+      { lv: 12, wave: 17, foes: ['gunship'] },
+      { lv: 13, wave: 19, adds: ['tesla'] },
+      { lv: 14, wave: 21, adds: ['readout'] },
+      { lv: 15, wave: 22, adds: ['depot', 'awards'] },
+      { lv: 16, wave: 24, foes: ['elite'] },
+      { lv: 17, wave: 26, adds: ['missile'] },
+      { lv: 18, wave: 28, adds: ['warp'] },
+      { lv: 19, wave: 31, foes: ['aegis'] },
+      { lv: 20, wave: 34, adds: ['lance'] },
+      { lv: 21, wave: 38, foes: ['jammer'] },
+      { lv: 22, wave: 44, foes: ['splitter'] }
     ],
     // reveal card text for each unlock (name, what it is, what to do). Short lines, the guide's voice.
     info: {

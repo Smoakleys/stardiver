@@ -45,8 +45,9 @@ function next(meta, s) {
   const e = entry(level(meta) + 1); if (!e) return null;
   return { lv: e.lv, wave: e.wave || 0, sp: e.sp || 0, haveSp: meta ? meta.lifetimeSp || 0 : 0, adds: e.adds || [], foes: e.foes || [], have: best(meta, s) };
 }
-// the furthest wave reached in any run (a level opens on reaching its wave, not on beating it)
-function best(meta, s) { return Math.max(meta && meta.bestWave || 0, meta && meta.cmd ? meta.cmd.best || 0 : 0, s && s.meta === meta ? Math.max(s.highestCleared || 0, s.wave || 0) : 0); }
+// the furthest wave reached in any run (a level opens on reaching its wave, not on beating it). Clearing wave n reaches n + 1 at
+// once: what it unlocks opens in the calm of the break, under a HUD that already says n + 1, not as the next wave hits
+function best(meta, s) { return Math.max(meta && meta.bestWave || 0, meta && meta.cmd ? meta.cmd.best || 0 : 0, s && s.meta === meta ? Math.max(s.highestCleared ? s.highestCleared + 1 : 0, s.wave || 0) : 0); }
 // what the player is working towards: the next unlock, then (after the last one) the next wave award and what it pays.
 // { wave, base (the milestone before it), have, sp } with next = the unlock entry when it is one; null when everything is done
 function goal(meta, s) {

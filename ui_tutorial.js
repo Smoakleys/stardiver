@@ -209,9 +209,11 @@
     // choice): if the spot above collides, try below, then the top and the bottom of the free area, and keep the clearest
     var obs = [], tgt = G && !G.incard && !G.moving ? { l: G.x - G.w / 2 - 6, t: G.y - G.h / 2 - 6, r: G.x + G.w / 2 + 6, b: G.y + G.h / 2 + 6 } : null;
     if (tgt) obs.push(tgt);
+    // a marked enemy that would sit under the parked card counts for more than the EMP button (the card used to dodge the button and land on the enemy)
+    else if (G && G.moving) { var mr = G.w / 2 + 10; obs.push({ l: G.x - mr, t: G.y - mr, r: G.x + mr, b: G.y + mr, heavy: 1 }); }
     ['gbBub', 'sdStrike', 'sdPerk', 'sdPerkPill', 'sdInfo'].forEach(function (id) { var e = $(id); if (e && visible(e)) { var r = e.getBoundingClientRect(); if (r.width > 0) obs.push({ l: r.left - 4, t: r.top - 4, r: r.right + 4, b: r.bottom + 4 }); } });
     if (obs.length) {
-      var hit = function (yy) { var a = 0; obs.forEach(function (o) { var w = Math.min(x + cw, o.r) - Math.max(x, o.l), h = Math.min(yy + ch, o.b) - Math.max(yy, o.t); if (w > 0 && h > 0) a += w * h; });
+      var hit = function (yy) { var a = 0; obs.forEach(function (o) { var w = Math.min(x + cw, o.r) - Math.max(x, o.l), h = Math.min(yy + ch, o.b) - Math.max(yy, o.t); if (w > 0 && h > 0) a += w * h * (o.heavy ? 1000 : 1); });
         if (tgt && G.y > yy && G.y < yy + ch && G.x > x && G.x < x + cw) a += 1e7;   // never over the middle of a big target
         return a; };
       var gp = G && G.arrow ? 60 : 14, cands = [y];
@@ -443,10 +445,17 @@
   }
   // "Got a big one?": the biggest thing out there, a boss first (it used to point at the nearest Mite with a Warden beside it)
   function bigBot(s) { var b = null, bz = 0; for (var i = 0; i < s.bots.length; i++) { var o = s.bots[i]; if (!(o.hp > 0)) continue; var z = (o.size || 0) + (o.boss || o.type === 'super' ? 100 : 0); if ((o.size || 0) >= 10 && z > bz) { bz = z; b = o; } } return b; }
+  // enough enemies close in for the first EMP to land on a crowd (a first pulse into empty space teaches nothing)
+  function swarmNear(s) { var n = 0; for (var i = 0; i < s.bots.length; i++) { var o = s.bots[i]; if (o.hp > 0 && Math.hypot(o.x, o.y) < 165) n += (o.size || 0) >= 10 ? 6 : 1; } return n >= 6; }
   function nearestBot(s) { var b = null, bd = Infinity; for (var i = 0; i < s.bots.length; i++) { var o = s.bots[i]; if (!(o.hp > 0) || o.boss) continue; var d = Math.hypot(o.x, o.y); if (d < bd) { bd = d; b = o; } } return b; }
   // the Upgrades panel (ui_tabs.js): while it is closed (or Research is open) the Upgrades tab that opens it; once open, the buy
   // button of that defense's section (brought to the top once, then the scrolling is the player's)
-  function railEl(k) { var A = window.SDRail; if (!A) return null; if (A.tab !== 'up') return A.tabUpEl; if (A.reveal) A.reveal(k); return A.btnEl(k); }
+  function railEl(k) { var A = window.SDRail; if (!A) return null; if (A.tab !== 'up') return A.tabUpEl; if (A.reveal) A.reveal(k);
+    // scrolled out of the panel: the light must not follow the row under the tab bar (it ended up on Research). It goes out,
+    // and once the player's finger has rested a moment the row comes back
+    if (A.inView && !A.inView(k)) { if (performance.now() - lastTapAt > 1500 && performance.now() - backAt > 1000) { backAt = performance.now(); A.bringBack(k); } return null; }
+    return A.btnEl(k); }
+  var backAt = -1e9;
 
   function placeRing(meta, s) {
     var t = T(meta);
@@ -704,15 +713,16 @@
       if (act === 'perk' && !visible($('sdPerk')) && !visible($('sdPerkPill'))) { if (window.SDPerks && !window.SDPerks.offer(s)) finishCoach(t); hideCard(); return; }
       if (act === 'focus' && !bigBot(s)) { hideCard(); return; }
       // "Tap Defense" waits until the first level is affordable (playtester: it asked with 4 scrap against a price of 40)
-      // (once up it stays up: hiding whenever the scrap was spent made it flash on and off for three waves)
-      if (act === 'defense' && shownT <= 0 && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { hideCard(); return; }
+      // spent on something else while it was up: put off like LATER (back once, then done), so it neither blinks with the scrap
+      // nor keeps pointing at a button the player can't pay for
+      if (act === 'defense' && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { if (shownT > 0) putOff(t, s); hideCard(); return; }
       // "You can Prestige now" waits until the button really pays (it came a wave early, pointing at Research)
       if (cur.key === 'tree' && !(Sim.prestigeValue && Sim.prestigeValue(s, false) > 0)) { hideCard(); return; }
       // the numbers and the forecast are for a quiet moment, not the middle of a fight
       if ((act === 'stats' || cur.key === 'readout') && s.phase !== 'break' && shownT <= 0) { hideCard(); return; }
       // a new enemy (a boss above all) is on screen and its intro is due: an optional card the player isn't acting on steps aside and comes back after
       if (shownT <= 0 && bossComing(meta, s)) { hideCard(); return; }
-      if (act === 'strike' && window.SDStrike && !window.SDStrike.ready(s)) { hideCard(); return; }
+      if (act === 'strike' && window.SDStrike && (!window.SDStrike.ready(s) || (shownT <= 0 && !swarmNear(s)))) { hideCard(); return; }
     }
     if (screen === 'tree' && cur && cur.kind === 'coach' && t.skip) { autoT += dt; if (autoT > 7) finishCoach(t); }
     if (!cur) { hideCard(); return; }
