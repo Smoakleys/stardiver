@@ -73,7 +73,7 @@ extension GameViewController: WKNavigationDelegate {
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url, url.scheme != GameFiles.scheme else { return decisionHandler(.allow) }
         decisionHandler(.cancel)
-        if url.scheme == "https", action.navigationType == .linkActivated, presentedViewController == nil {
+        if url.scheme == "https", presentedViewController == nil {
             present(SFSafariViewController(url: url), animated: true)
         }
     }

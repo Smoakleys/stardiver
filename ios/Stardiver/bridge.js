@@ -53,6 +53,6 @@
   window.SDNative = { haptic: haptic, restored: restored,
     // Settings row (ui.js openSettings). Apple wants the privacy policy reachable inside the app.
     settingsRow: function () {
-      return '<div class="stat"><span class="dim">Privacy</span><span><a class="sdh-opt" style="text-decoration:none" href="https://smoakleys.github.io/stardiver/privacy.html">View</a></span></div>';
+      return '<div class="stat"><span class="dim">Privacy</span><span><button class="sdh-opt" onclick="location.href=\'https://smoakleys.github.io/stardiver/privacy.html\'">VIEW</button></span></div>';
     } };
 })();
