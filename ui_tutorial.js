@@ -106,7 +106,7 @@
   var GOLD = '#ffc65a';
   var css = [
     '#sdTut{position:absolute;z-index:29;left:12px;top:0;width:min(352px,calc(100vw - 24px));box-sizing:border-box;padding:10px 12px 8px 10px;border-radius:18px;',
-    'background:linear-gradient(180deg,rgba(48,45,41,.97),rgba(30,27,23,.97));border:1px solid rgba(255,198,90,.34);',
+    'background:var(--panel);border:1px solid var(--edge);',
     'box-shadow:0 14px 34px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,240,200,.08);color:#fff0c8;font-size:13px;line-height:1.42;pointer-events:auto;',
     'transition:opacity .17s cubic-bezier(.4,0,.2,1),filter .17s;will-change:left,top,opacity}',
     '#sdTut.in{animation:sdTutIn .34s cubic-bezier(.2,.9,.25,1)}@keyframes sdTutIn{0%{opacity:0;transform:translateY(8px) scale(.97)}60%{opacity:1}100%{opacity:1;transform:none}}',
@@ -125,12 +125,12 @@
     '#sdTut .who{font-size:10.5px;font-weight:800;letter-spacing:.18em;color:' + GOLD + ';margin:2px 0 3px}#sdTut .who i{font-style:normal;color:#a39a8a;font-weight:600}',
     '#sdTut .tx{color:#fff8e6;font-size:15px;font-weight:600;line-height:1.34}#sdTut .tx .un{visibility:hidden}',
     '#sdTut .rv{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 1px}',
-    '#sdTut .rv span{font-size:10.5px;font-weight:700;letter-spacing:.12em;padding:3px 7px;border-radius:7px;color:#1c1712;background:' + GOLD + '}',
+    '#sdTut .rv span{font-size:10.5px;font-weight:700;letter-spacing:.12em;padding:3px 7px;border-radius:7px;color:' + GOLD + ';background:rgba(255,198,90,.12);box-shadow:inset 0 0 0 1px rgba(255,198,90,.3)}',
     '#sdTut .tap{font-size:10.5px;font-weight:800;letter-spacing:.2em;color:' + GOLD + ';padding:6px 2px 4px;animation:sdBlink 1.3s ease-in-out infinite}',
     '@keyframes sdBlink{0%,100%{opacity:.45}50%{opacity:1}}#sdTut.typing .tap{visibility:hidden}',
     '#sdTut .tb{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}',
     '#sdTut .tb button.go{min-height:40px;padding:0 16px;font-size:12px;font-weight:700;letter-spacing:.16em;border-radius:11px;border:1px solid ' + GOLD + ';',
-    'background:linear-gradient(180deg,rgba(255,198,90,.32),rgba(255,198,90,.1));color:#fff0c8;box-shadow:0 0 14px rgba(255,198,90,.18)}',
+    'background:var(--goldfill);color:#1d1710;box-shadow:0 0 14px rgba(255,198,90,.22),inset 0 1px 0 rgba(255,250,230,.6)}',
     '#sdTut .tb .sk{min-height:36px;padding:0 4px;border:0;background:transparent;color:#a39a8a;font-size:11px;letter-spacing:.06em;text-decoration:underline;text-underline-offset:3px}',
     '#sdTut .tb .sp{flex:1}',
     // the spotlight: the cutout's edge is the gold line; the veil is its box-shadow (set per frame, it relaxes after a few seconds)
@@ -144,18 +144,34 @@
     '@keyframes sdBob{0%,100%{transform:translateY(2px)}50%{transform:translateY(-5px)}}',
     '.sdh-calm #sdRing::before,.sdh-calm #sdArrow svg,.sdh-calm #sdTut.in,.sdh-calm #sdTut .pt,.sdh-calm #sdTut .mo,.sdh-calm #sdTut .tap{animation:none !important}'
   ].join('\n');
-  // Lt. Vega: flat portrait in the game's graphite and gold (mouth flaps while a line types on)
-  var FACE = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#24201b"/><circle cx="32" cy="22" r="26" fill="rgba(255,198,90,.10)"/>' +
-    '<path d="M5 66C7 52 18 47 32 47S57 52 59 66Z" fill="#3b3732"/><path d="M23 48.5L32 57l9-8.5" fill="none" stroke="' + GOLD + '" stroke-width="2.2" stroke-linejoin="round"/>' +
-    '<circle cx="14" cy="56" r="1.6" fill="' + GOLD + '"/><circle cx="50" cy="56" r="1.6" fill="' + GOLD + '"/><path d="M27 40h10v9H27z" fill="#c28563"/>' +
-    '<ellipse cx="32" cy="31" rx="10.6" ry="12.6" fill="#e2a780"/><path d="M21 30C19.5 18 26 12.5 33 12.5S45.5 18.5 44 29c-2.5-6-8-8.6-14-7.6-4.2.8-7.2 3.8-9 8.6Z" fill="#2a1c15"/>' +
-    '<path d="M25.6 27.6l4.4-.7M34 26.9l4.4.7" stroke="#2a1c15" stroke-width="1.5" stroke-linecap="round"/>' +
-    '<ellipse cx="28" cy="31.2" rx="1.3" ry="1.7" fill="#1b1410"/><ellipse cx="36" cy="31.2" rx="1.3" ry="1.7" fill="#1b1410"/>' +
-    '<path d="M31.4 33.5l-.9 2.3h2" fill="none" stroke="#b97a5b" stroke-width="1" stroke-linecap="round"/>' +
-    '<ellipse class="mo" cx="32" cy="38.8" rx="2.7" ry="1.1" fill="#7a3b33"/>' +
-    '<path d="M20.3 30C20.3 15.5 43.7 15.5 43.7 30" fill="none" stroke="' + GOLD + '" stroke-width="2.2"/>' +
-    '<rect x="18.2" y="27.8" width="4.4" height="7.4" rx="1.6" fill="#3b3732" stroke="' + GOLD + '" stroke-width="1.2"/>' +
-    '<path d="M20.6 35c.8 4.6 3.6 6 7 5.6" fill="none" stroke="' + GOLD + '" stroke-width="1.5" stroke-linecap="round"/><circle cx="28.2" cy="40.5" r="1.4" fill="' + GOLD + '"/></svg>';
+  // Lt. Vega: a shaded portrait lit from the upper left like the planet, graphite and gold (class mo = the mouth, it flaps while a line types on)
+  var FACE = '<svg viewBox="7 5 50 50" aria-hidden="true"><defs>' +
+    '<radialGradient id="vgB" cx=".34" cy=".26" r=".95"><stop offset="0" stop-color="#5a4a33"/><stop offset=".5" stop-color="#2a241d"/><stop offset="1" stop-color="#100e0c"/></radialGradient>' +
+    '<linearGradient id="vgS" x1=".12" y1=".1" x2=".95" y2=".75"><stop offset="0" stop-color="#f3c39c"/><stop offset=".45" stop-color="#d99a72"/><stop offset=".8" stop-color="#a3664a"/><stop offset="1" stop-color="#6d4031"/></linearGradient>' +
+    '<linearGradient id="vgN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b3f2f"/><stop offset="1" stop-color="#b27a5a"/></linearGradient>' +
+    '<linearGradient id="vgH" x1=".1" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#6a4731"/><stop offset=".4" stop-color="#35211a"/><stop offset="1" stop-color="#140d0b"/></linearGradient>' +
+    '<linearGradient id="vgU" x1=".1" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#5b554d"/><stop offset=".5" stop-color="#35312c"/><stop offset="1" stop-color="#171512"/></linearGradient>' +
+    '<linearGradient id="vgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe3a4"/><stop offset=".45" stop-color="' + GOLD + '"/><stop offset="1" stop-color="#8d6524"/></linearGradient></defs>' +
+    '<rect width="64" height="64" fill="url(#vgB)"/><path d="M17.6 31C15.4 15.5 24 8.6 33 8.8c9.6.2 15.6 8 13.6 21.6-.5 4-1.2 8-2.6 11.400H20.400c-1.4-3-2.3-7-2.8-10.800Z" fill="url(#vgH)"/>' +
+    '<path d="M3 66C5 54.5 15 51.4 25.5 48.600h13C49 51.4 59 54.5 61 66Z" fill="url(#vgU)"/><path d="M26.2 39.500h11.800v8.600c-1.5 4.4-4 6.9-5.9 7.9-2-1-4.5-3.5-5.9-7.900Z" fill="url(#vgN)"/>' +
+    '<path d="M25.6 46.4 32.1 56l6.5-9.6 3.9 3L33.6 63h-3L21.7 49.400Z" fill="#1d1a16"/><path d="M24.3 47.6 32.1 58.800l7.8-11.2" fill="none" stroke="url(#vgG)" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M9 57.800l8.5-3.300M55.2 57.800l-8.5-3.3" stroke="url(#vgG)" stroke-width="1.7" stroke-linecap="round"/>' +
+    '<path d="M21.3 26C21.3 17.5 26 14.2 32.2 14.200S43 17.5 43 26c0 7.6-2 11.8-5 15-1.9 2-3.8 3-5.8 3s-4-1-5.9-3c-3-3.2-5-7.4-5-15Z" fill="url(#vgS)"/>' +
+    '<path d="M43 24c.2 8.6-1.9 13.7-5 17-1.9 2-3.8 3-5.8 3 4-3.4 6.3-7.5 7-12.5.5-3.5.4-6 1-8.500Z" fill="#4e2a22" opacity=".34"/>' +
+    '<path d="M23 35c1 3.5 3 6.2 5 7.7" fill="none" stroke="#ffe0c0" stroke-width=".6" opacity=".3" stroke-linecap="round"/>' +
+    '<path d="M24.3 26.300c1.5-1.5 3.7-1.8 5.9-.5M34.2 25.800c2.2-1.3 4.4-1 5.9.5" fill="none" stroke="#2a1912" stroke-width="1.150" stroke-linecap="round"/>' +
+    '<path d="M25.2 29.700c1.2-1.5 3.6-1.5 4.9.2-1.3 1.1-3.6 1.2-4.9-.2ZM34.3 29.900c1.3-1.7 3.7-1.7 4.9-.2-1.3 1.4-3.6 1.3-4.9.2Z" fill="#f4ebe0"/>' +
+    '<circle cx="27.9" cy="29.6" r="1.150" fill="#3b2415"/><circle cx="36.6" cy="29.6" r="1.150" fill="#3b2415"/><circle cx="27.5" cy="29.2" r=".35" fill="#fff"/><circle cx="36.2" cy="29.2" r=".35" fill="#fff"/>' +
+    '<path d="M24.9 29.600c1.3-1.9 4-1.9 5.4.2M34.1 29.800c1.4-2.1 4.1-2.1 5.4-.2" fill="none" stroke="#1f120d" stroke-width=".9" stroke-linecap="round"/>' +
+    '<path d="M33.2 29.500c.4 2 .9 3.3 1.1 4.3-.5.7-1.3.9-2.1.9s-1.4-.2-1.8-.6" fill="none" stroke="#8c523c" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<ellipse class="mo" cx="32.2" cy="38.3" rx="2.9" ry="1" fill="#7c3430"/>' +
+    '<path d="M28.7 37.700c1.9 1.1 5.2 1.1 7.1-.1M30.7 40.800c1 .3 2 .3 3 0" fill="none" stroke="#8c523c" stroke-width=".55" stroke-linecap="round" opacity=".7"/>' +
+    '<path d="M20.4 30.500C18.8 18.5 24 11.4 33 11.600c8 .2 12.2 6.4 11 18.4-.9-1.6-1.3-3.4-1.5-5.4-3.7-.6-7.6-2.5-10-5.6-2 3.3-5.3 5.2-9.9 6-.4 1.9-1 3.8-2.2 5.500Z" fill="url(#vgH)"/>' +
+    '<path d="M23.5 20.500c1.8-4 5-6.3 9-6.600M26 21.500c1.9-1 3.6-2.6 4.7-4.6" fill="none" stroke="#a3744f" stroke-width=".7" stroke-linecap="round" opacity=".6"/>' +
+    '<path d="M19.8 28.500C18.6 3.8 45.8 3.8 44.6 28.5" fill="none" stroke="#1a1612" stroke-width="3"/><path d="M19.8 28.500C18.6 3.8 45.8 3.8 44.6 28.5" fill="none" stroke="url(#vgG)" stroke-width="1.7"/>' +
+    '<rect x="17" y="26.3" width="5.2" height="9" rx="2.3" fill="url(#vgU)" stroke="url(#vgG)" stroke-width="1"/>' +
+    '<rect x="42.6" y="26.3" width="4.4" height="9" rx="2" fill="#1f1c18" stroke="#8d6524" stroke-width=".9"/><path d="M19.6 35.200c.6 4.2 3.6 6.3 7.3 5.9" fill="none" stroke="#1a1612" stroke-width="2"/>' +
+    '<path d="M19.6 35.200c.6 4.2 3.6 6.3 7.3 5.9" fill="none" stroke="url(#vgG)" stroke-width="1.1" stroke-linecap="round"/><rect x="26" y="39.9" width="3.6" height="2.2" rx="1.1" fill="url(#vgG)"/></svg>';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   var card = el('div', 'hidden'); card.id = 'sdTut'; card.setAttribute('role', 'status'); card.setAttribute('aria-live', 'polite');
   var ring = el('div', 'hidden'); ring.id = 'sdRing';
