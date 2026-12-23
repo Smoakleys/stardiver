@@ -11,13 +11,13 @@ const srv = http.createServer((q, r) => { const f = path.join(root, decodeURICom
 srv.listen(0, async () => {
   fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch();
-  for (const sc of scenes) {
+  await Promise.all(scenes.map(async sc => {
     const p = await b.newPage({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });   // 1206 x 2622
     p.on('pageerror', e => console.log(sc, 'ERROR', e.message));
     await p.goto('http://127.0.0.1:' + srv.address().port + '/index.html');
     console.log(await p.evaluate('(async () => { const SCENE = ' + JSON.stringify(sc) + ';\n' + body + '\n})()'));
     await p.screenshot({ path: path.join(out, sc + '.png') });
     await p.close();
-  }
+  }));
   await b.close(); srv.close();
 });

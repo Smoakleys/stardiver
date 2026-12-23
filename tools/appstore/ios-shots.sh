@@ -22,7 +22,7 @@ check() { echo "$1: $2"; case "$2" in *'"ok":true'*) ;; *) echo "FAILED: $1" >&2
 check "game in the app" "$(run '
   await new Promise(r => setTimeout(r, 4000));
   SDUI.openSettings();
-  const card = document.getElementById("modalCard").innerText, css = getComputedStyle(document.documentElement);
+  const card = document.querySelector("#modal .card").innerText, css = getComputedStyle(document.documentElement);
   const art = await fetch("assets/planet_base.png").then(r => r.status);
   const r = { origin: location.origin, wave: SDUI.state.wave, dev: /DEV/.test(card), privacy: /Privacy/.test(card), spin: !!(window.SDSpin && SDSpin.ok()), art,
     vibrate: navigator.vibrate(10), backup: Object.keys(localStorage).length, w: innerWidth, h: innerHeight };
