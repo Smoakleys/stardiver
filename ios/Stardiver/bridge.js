@@ -50,6 +50,9 @@
     return Promise.resolve(lock);
   } } });
 
+  /* ---------- the app lifts its cover once the game has drawn, not when the page has merely loaded ---------- */
+  (function up() { if (window.SDUI) requestAnimationFrame(function () { requestAnimationFrame(function () { post({ ready: true }); }); }); else setTimeout(up, 30); })();
+
   window.SDNative = { haptic: haptic, restored: restored,
     // Settings row (ui.js openSettings). Apple wants the privacy policy reachable inside the app.
     settingsRow: function () {

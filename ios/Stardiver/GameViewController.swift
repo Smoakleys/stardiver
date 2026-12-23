@@ -56,6 +56,9 @@ final class GameViewController: UIViewController {
         let source = "window.__sdBackup = \(backup.read());\n" + bridge
         let scripts = web.configuration.userContentController
         scripts.removeAllUserScripts()
+        #if DEBUG
+        scripts.addUserScript(TestHook.errorLog)
+        #endif
         scripts.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web.load(URLRequest(url: GameFiles.start))
     }
@@ -63,10 +66,16 @@ final class GameViewController: UIViewController {
 
 extension GameViewController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        UIView.animate(withDuration: 0.35, delay: 0.1) { self.cover.alpha = 0 }
+        // normally the game says it is ready (below); if it never does, don't leave the player on a dark screen
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.uncover() }
         #if DEBUG
         TestHook.run(in: webView)
         #endif
+    }
+
+    private func uncover() {
+        guard cover.alpha > 0 else { return }
+        UIView.animate(withDuration: 0.35) { self.cover.alpha = 0 }
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -85,6 +94,7 @@ extension GameViewController: WKNavigationDelegate {
 extension GameViewController: WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any] else { return }
+        if body["ready"] != nil { uncover() }
         if let entries = body["save"] as? [String: String] { backup.write(entries) }
         if let kind = body["haptic"] as? String { haptics.play(kind) }
         if let awake = body["awake"] as? Bool { UIApplication.shared.isIdleTimerDisabled = awake }
@@ -123,6 +133,11 @@ final class Haptics {
 /// Automated checks and store screenshots: runs the script in the SD_EVAL environment variable once the game is up and
 /// writes what it returns to Documents/eval.json. Not in release builds.
 enum TestHook {
+    static let errorLog = WKUserScript(source: """
+        window.__errors = [];
+        addEventListener('error', function (e) { __errors.push(String(e.message || (e.target && e.target.src))); }, true);
+        """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+
     static func run(in web: WKWebView) {
         guard let script = ProcessInfo.processInfo.environment["SD_EVAL"], !script.isEmpty else { return }
         web.callAsyncJavaScript(script, in: nil, in: .page) { result in

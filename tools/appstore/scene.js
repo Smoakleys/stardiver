@@ -2,7 +2,7 @@
    ios-shots.sh (the real app in the iOS simulator), with SCENE defined before it. Everything shown is the game itself:
    a commander who got to that wave, with the levels the game's own model gives a run at that wave. Returns JSON text. */
 const wait = ms => new Promise(ok => setTimeout(ok, ms));
-for (let i = 0; i < 100 && !(window.SDUI && window.SDSim && window.SDTutorial && window.SDStrike); i++) await wait(100);
+for (let i = 0; i < 600 && !(window.SDUI && window.SDSim && window.SDTutorial && window.SDStrike); i++) await wait(100);
 const Sim = window.SDSim, UI = window.SDUI, D = window.SD_DATA;
 const CFG = {
   battle:   { wave: 24, lv: 9, near: 26 },

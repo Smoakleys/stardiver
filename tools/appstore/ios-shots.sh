@@ -16,17 +16,21 @@ run() {
   [ -f "$data/Documents/eval.json" ] || { echo "no answer from the app" >&2; xcrun simctl io "$SIM" screenshot "$OUT/stuck.png" >&2; return 1; }
   cat "$data/Documents/eval.json"
 }
-check() { echo "$1: $2"; case "$2" in *'"ok":true'*) ;; *) echo "FAILED: $1" >&2; exit 1 ;; esac; }
+check() { echo "$1: $2"; case "$2" in *'"ok":true'*) ;; *) echo "FAILED: $1" >&2; xcrun simctl io "$SIM" screenshot "$OUT/failed.png" >&2; exit 1 ;; esac; }
 
 # 1. the game runs from the bundle, as a release: no developer options, privacy link there, art and WebGL working
 check "game in the app" "$(run '
-  await new Promise(r => setTimeout(r, 4000));
+  const t0 = Date.now();
+  while (!window.SDUI && Date.now() - t0 < 60000) await new Promise(r => setTimeout(r, 100));
+  const up = Date.now() - t0;
+  if (!window.SDUI) return JSON.stringify({ ok: false, errors: __errors, scripts: performance.getEntriesByType("resource").map(e => e.name.split("/").pop() + " " + Math.round(e.responseEnd)) });
+  await new Promise(r => setTimeout(r, 3000));
   SDUI.openSettings();
   const card = document.querySelector("#modal .card").innerText, css = getComputedStyle(document.documentElement);
   const art = await fetch("assets/planet_base.png").then(r => r.status);
-  const r = { origin: location.origin, wave: SDUI.state.wave, dev: /DEV/.test(card), privacy: /Privacy/.test(card), spin: !!(window.SDSpin && SDSpin.ok()), art,
+  const r = { up, errors: __errors, origin: location.origin, wave: SDUI.state.wave, dev: /DEV/.test(card), privacy: /Privacy/.test(card), spin: !!(window.SDSpin && SDSpin.ok()), art,
     vibrate: navigator.vibrate(10), backup: Object.keys(localStorage).length, w: innerWidth, h: innerHeight };
-  r.ok = !r.dev && r.privacy && r.spin && art === 200 && r.vibrate && r.backup > 0;
+  r.ok = !r.dev && r.privacy && r.spin && art === 200 && r.vibrate && r.backup > 0 && !__errors.length;
   localStorage.setItem("stardiver_backup_probe", "kept");
   await new Promise(r => setTimeout(r, 4000));
   return JSON.stringify(r);')"
