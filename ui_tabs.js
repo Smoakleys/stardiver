@@ -432,7 +432,7 @@
       var tb = ev.target.closest ? ev.target.closest('[data-tgt]') : null; if (!tb) return;
       var u = U(), meta = u && u.meta; if (!meta) return;
       var m = tb.getAttribute('data-tgt');
-      if (Sim.setPref(meta, k, m)) { if (u.toast) u.toast(title(k) + ' targets: ' + m + ' first'); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
+      if (Sim.setPref(meta, k, m)) { if (u.toast) u.toast(title(k) + ' target: ' + (TGT[m] ? TGT[m][0] : m)); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
       t._tg = null; refresh();
     });
     // tap the picture or the name: this defense becomes the current one (the camera goes to it) and its details open
@@ -546,7 +546,7 @@
       order = key; listBox.innerHTML = '';
       for (var i = 0; i < list.length; i++) { var t0 = tiles[list[i]] || makeTile(list[i]); t0._k = null; listBox.appendChild(t0.sec);
         if (had && had.indexOf(list[i]) < 0 && t0.sec.animate) t0.sec.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' }); }   // unlocked while the panel is open: it comes in, not pops in
-      if (tz) { lockTile = lockTile || makeLock(); lockTile.tz = tz; lockTile.sec.setAttribute('aria-label', 'Opens at level ' + (tz.wave || 1)); listBox.appendChild(lockTile.sec); }
+      if (tz) { lockTile = lockTile || makeLock(); lockTile.tz = tz; lockTile.sec.setAttribute('aria-label', 'Opens at wave ' + (tz.wave || 1)); listBox.appendChild(lockTile.sec); }
       else lockTile = null;
       listBox.appendChild(padEl);
       sizeSections();
@@ -781,13 +781,13 @@
     } else if (it.kind === 'lock') {
       var tz = it.tz;
       var goal = tz.sp && tz.wave <= (CMD.best(s && s.meta, s) || 0) ? commas(tz.sp) + ' SP' : '';
-      h += headHtml('LEVEL ' + (tz.wave || 1), esc(goal));
+      h += headHtml('WAVE ' + (tz.wave || 1), esc(goal));
       h += '<div class="tx" data-wrap="1">' + esc(CMD.info(tz.k).name || '') + '</div>';
     } else if (it.kind === 'cmd') {
       var n = CMD.next(meta, s);
       if (!n) { h += headHtml('LEVEL ' + CMD.commander(meta, s), 'MAX'); }
       else {
-        h += headHtml('LEVEL ' + Math.max(1, n.wave), n.sp && n.have >= n.wave ? commas(n.sp) + ' SP' : '');
+        h += headHtml('WAVE ' + Math.max(1, n.wave), n.sp && n.have >= n.wave ? commas(n.sp) + ' SP' : '');
         h += '<div class="tx" data-wrap="1">' + n.adds.concat(n.foes).map(function (k2) { return esc(CMD.info(k2).name); }).join(' · ') + '</div>';
       }
     } else h += researchBubble(it, meta);
@@ -801,7 +801,7 @@
     var tb = ev.target.closest ? ev.target.closest('[data-tgt]') : null;
     if (tb && bub.on.kind === 'gun') {
       var wp = bub.on.k, m = tb.getAttribute('data-tgt');
-      if (Sim.setPref(meta, wp, m)) { if (u.toast) u.toast(title(wp) + ' targets: ' + m + ' first'); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
+      if (Sim.setPref(meta, wp, m)) { if (u.toast) u.toast(title(wp) + ' target: ' + (TGT[m] ? TGT[m][0] : m)); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
       renderBubble(); return;
     }
     // BUY in a research node's details (SP is permanent, so the player reads what it does before paying)
@@ -872,7 +872,7 @@
   function permPair(k, lv) {
     var a = permVal(k, lv), b = permVal(k, lv + 1);
     if (k === 'supply') return ['START SCRAP', a === null ? '0' : '+' + a, '+' + b];
-    if (k === 'deploy') return ['BREAK', (a === null ? 6 : a) + ' s', b + ' s'];
+    if (k === 'deploy') return ['WAVE BREAK', (a === null ? 6 : a) + ' s', b + ' s'];
     if (k === 'overdrive') return ['TOP SPEED', a === null ? '2×' : a + '×', b + '×'];
     if (k === 'briefing') { var c = (D.perks && D.perks.choices) || 3; return ['PERK CHOICES', String(c + (a || 0)), String(c + b)]; }
     return ['LEVEL', String(lv), String(lv + 1)];
@@ -891,7 +891,7 @@
         (opts.length > 1 && !tm ? ' off' : '') + '"><em data-wrap="1">' + esc(o.name) + '</em></button>'; }).join('') + '</div>';
       h += '<div class="tx" data-wrap="1">' + esc(opts[pick].desc) + '</div>';
       if (buyable) h += rsBuyHtml(it, meta);
-      else if (!own && it.t > br.tiers) h += '<div class="when">' + svg16('lock') + 'TIER ' + it.t + ' FIRST</div>';
+      else if (!own && it.t > br.tiers) h += '<div class="when">' + svg16('lock') + 'NEEDS TIER ' + it.t + '</div>';
       else if (!tm && !own) h += whenHtml();
     } else if (it.kind === 'mast') {
       var md = Math.round(D.tree.masteryDmg * 100), ml = meta.tree[it.wp].mastery;
@@ -924,7 +924,7 @@
     v.secs.addEventListener('click', function (ev) {
       var b = ev.target.closest ? ev.target.closest('[data-rs-sec]') : null; if (!b) return;
       var id = b.getAttribute('data-rs-sec');
-      if (id === 'lock') { var lv = +b.getAttribute('data-lv'); toggleBubble({ kind: 'cmd' }, cmdLine); if (U() && U().toast && treeMode()) U().toast('Depot and Awards open at level ' + lv); return; }
+      if (id === 'lock') { var lv = +b.getAttribute('data-lv'); toggleBubble({ kind: 'cmd' }, cmdLine); if (U() && U().toast && treeMode()) U().toast('Depot and Awards open at wave ' + lv); return; }
       v.sec = id; closeBubble(); renderView(v);
     });
     v.box.addEventListener('click', function (ev) {
@@ -947,7 +947,7 @@
     if (v.when) setCls(v.when, 'hidden', !open || tm);
     if (!open) {
       var lv = CMD ? CMD.wave(CMD.unlockLv('tree')) : 11;
-      if (v.lockKey !== String(lv)) { v.lockKey = String(lv); v.lock.innerHTML = '<button type="button" class="gb lock" data-rs-lock="' + lv + '" aria-label="Research opens at level ' + lv + '"><span class="lk"><svg viewBox="0 0 22 22">' + G.lock + '</svg></span><span class="ct"><em></em></span></button>';
+      if (v.lockKey !== String(lv)) { v.lockKey = String(lv); v.lock.innerHTML = '<button type="button" class="gb lock" data-rs-lock="' + lv + '" aria-label="Research opens at wave ' + lv + '"><span class="lk"><svg viewBox="0 0 22 22">' + G.lock + '</svg></span><span class="ct"><em></em></span></button>';
         fitText(v.lock.querySelector('.ct em'), String(lv), BTN_W - 2 - 2 * PADX, 15, 11, 0); }
       return;
     }
@@ -960,7 +960,7 @@
         var inner = x.kind === 'branch' ? '<span class="art">' + sprite(x.id, 32) + '</span>' : x.kind === 'lock' ? '<span class="art"><svg viewBox="0 0 16 16">' + I16.lock + '</svg></span><b class="n">' + x.lv + '</b>'
           : '<span class="art"><svg viewBox="0 0 16 16">' + I16[x.id] + '</svg></span>';
         return '<button type="button" class="rs-sec' + (x.kind === 'lock' ? ' lock' : '') + '" data-rs-sec="' + x.id + '"' + (x.lv ? ' data-lv="' + x.lv + '"' : '') +
-          ' aria-label="' + (x.kind === 'lock' ? 'Opens at level ' + x.lv : x.id === 'station' ? 'Drone Station' : x.id.charAt(0).toUpperCase() + x.id.slice(1)) + '">' + inner + '</button>';
+          ' aria-label="' + (x.kind === 'lock' ? 'Opens at wave ' + x.lv : x.id === 'station' ? 'Drone Station' : x.id.charAt(0).toUpperCase() + x.id.slice(1)) + '">' + inner + '</button>';
       }).join('');
     }
     var sb = v.secs.querySelectorAll('[data-rs-sec]'); for (var i = 0; i < sb.length; i++) setCls(sb[i], 'on', sb[i].getAttribute('data-rs-sec') === v.sec);
@@ -1134,7 +1134,7 @@
       setCls(tabRes, 'locked', !open);
       setText(tabRes7, open ? '' : String(CMD ? CMD.wave(CMD.unlockLv('tree')) : 11));
       if (tabResIc._lk !== open) { tabResIc._lk = open; tabResIc.innerHTML = open ? I16.res : I16.lock; }
-      tabRes.setAttribute('aria-label', open ? 'Research' : 'Research opens at level ' + (CMD ? CMD.wave(CMD.unlockLv('tree')) : 11));
+      tabRes.setAttribute('aria-label', open ? 'Research' : 'Research opens at wave ' + (CMD ? CMD.wave(CMD.unlockLv('tree')) : 11));
       if (tab === 'res' && u.screen === 'run') renderView(resView);
       if (treeView && u.screen === 'tree') renderView(treeView);
     }
