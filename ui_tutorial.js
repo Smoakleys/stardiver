@@ -686,7 +686,7 @@
     // "Nice shot!" waits for the first kill (it was said 0.3 s after START, to an empty sky), and for the Mite's intro if one is due
     if (cur.kind === 'main' && MAIN[cur.i].id === 'scrap' && shownT <= 0 && (kills < 1 || (I && I.queue && I.queue.length && enemyOnly(I) && stepT < 14))) { hideCard(); return; }
     // the upgrade step waits, card hidden, until the Mortar's next level is affordable (or bought)
-    if (cur.kind === 'main' && MAIN[cur.i].id === 'upgrade' && s && s.scrap < Sim.upgradeCost(s, 'mortar')) { hideCard(); return; }
+    if (cur.kind === 'main' && MAIN[cur.i].id === 'upgrade' && shownT <= 0 && s && s.scrap < Sim.upgradeCost(s, 'mortar')) { hideCard(); return; }
     // perk coach waits for the offer card; focus waits for an enemy; strike waits for a charge
     // a bonus choice on screen has the player's attention: any other card waits for it (never two asks at once)
     if (screen === 'run' && visible($('sdPerk')) && !(cur.kind === 'coach' && (COACH[cur.key] || {}).act === 'perk')) { hideCard(); return; }
@@ -697,7 +697,8 @@
       if (act === 'perk' && !visible($('sdPerk')) && !visible($('sdPerkPill'))) { if (window.SDPerks && !window.SDPerks.offer(s)) finishCoach(t); hideCard(); return; }
       if (act === 'focus' && !bigBot(s)) { hideCard(); return; }
       // "Tap Defense" waits until the first level is affordable (playtester: it asked with 4 scrap against a price of 40)
-      if (act === 'defense' && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { hideCard(); return; }
+      // (once up it stays up: hiding whenever the scrap was spent made it flash on and off for three waves)
+      if (act === 'defense' && shownT <= 0 && window.SDEnemies2 && window.SDEnemies2.defCost && s.scrap < window.SDEnemies2.defCost(s)) { hideCard(); return; }
       // "You can Prestige now" waits until the button really pays (it came a wave early, pointing at Research)
       if (cur.key === 'tree' && !(Sim.prestigeValue && Sim.prestigeValue(s, false) > 0)) { hideCard(); return; }
       // the numbers and the forecast are for a quiet moment, not the middle of a fight
