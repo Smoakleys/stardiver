@@ -87,7 +87,7 @@
     // stats + pause buttons under the top strip, right edge
     '#sdhRail{position:absolute;right:calc(var(--sar) + 8px);top:100%;margin-top:10px;display:flex;flex-direction:column;gap:8px;pointer-events:none}',
     '#sdhRail button{pointer-events:auto;position:relative;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;border-color:var(--hair2);',
-    'background:var(--glass);color:var(--dim);display:flex;align-items:center;justify-content:center;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}',
+    'background:var(--glass);color:var(--dim);display:flex;align-items:center;justify-content:center}',
     '#sdhRail button::after{content:"";position:absolute;left:-6px;right:-6px;top:-6px;bottom:-6px}',
     '#sdhRail button.on{color:var(--accent);border-color:rgba(143,216,255,.5)}#sdhRail svg{width:16px;height:16px}',
     // paused card
