@@ -28,8 +28,8 @@ var KINDS = {
   dropper:  { name: 'DROPPER', role: 'lands, drills' },
   bulwark:  { name: 'BULWARK', role: 'armored rammer' },
   hive:     { name: 'HIVE', role: 'launches Mites' },
-  boss:     { name: 'WARDEN', role: 'boss, rams the planet' },
-  super:    { name: 'DREADNOUGHT', role: 'super boss' },
+  boss:     { name: 'WARDEN', role: 'rams the planet' },   // not called a boss: one comes almost every wave (blind review 2026-12-23)
+  super:    { name: 'DREADNOUGHT', role: 'boss' },
   gunship:  { name: 'GUNSHIP', role: 'shoots back' },
   aegis:    { name: 'AEGIS', role: 'shields allies' },
   jammer:   { name: 'JAMMER', role: 'knocks out guns' },
