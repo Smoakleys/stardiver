@@ -45,7 +45,7 @@
   function tryBuy(quiet) {
     if (!canBuyNow()) return false;
     var ok = E2.buyDefense(U().state);
-    if (!ok && !quiet) shake();
+    if (!ok && !quiet) { shake(); if (window.SDAudio) window.SDAudio.cue('deny'); if (window.SDHaptics) window.SDHaptics.play('deny'); }
     if (ok && btn) { btn.classList.remove('flash'); void btn.offsetWidth; btn.classList.add('flash'); }
     refresh();
     return ok;

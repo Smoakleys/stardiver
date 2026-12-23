@@ -209,9 +209,12 @@
 
   /* ---------- settings rows (ui.js openSettings appends these) ---------- */
   function calmLabel() { return cfg.calm === 'auto' ? 'AUTO · ' + (sysCalm() ? 'ON' : 'OFF') : cfg.calm.toUpperCase(); }
+  var HP = window.SDHaptics;
   H.settingsRows = function () {
     return '<div class="stat"><span class="dim">Reduce flashes and shake</span><span><button data-hud="calm" class="sdh-opt' + (calmOn() ? ' on' : '') +
       '" aria-label="Reduce flashes and shake: ' + calmLabel() + '">' + calmLabel() + '</button></span></div>' +
+      (HP && HP.available() ? '<div class="stat"><span class="dim">Vibration</span><span><button data-hud="hap" class="sdh-opt' + (HP.on() ? ' on' : '') +
+      '" aria-label="Vibration">' + (HP.on() ? 'ON' : 'OFF') + '</button></span></div>' : '') +
       (statsOpen() ? '<div class="stat"><span class="dim">Battle stats and run history</span><span><button data-hud="stats" class="sdh-opt">OPEN</button></span></div>' : '');
   };
   var modal = $('modal');
@@ -222,6 +225,8 @@
       cfg.calm = cfg.calm === 'auto' ? 'on' : cfg.calm === 'on' ? 'off' : 'auto';
       saveCfg(); applyCalm();
       t.textContent = calmLabel(); t.classList.toggle('on', calmOn()); t.setAttribute('aria-label', 'Reduce flashes and shake: ' + calmLabel());
+    } else if (a === 'hap') {
+      var hn = HP.toggle(); t.textContent = hn ? 'ON' : 'OFF'; t.classList.toggle('on', hn);
     } else if (a === 'stats') {
       var c = modal.querySelector('[data-act="close"]'); if (c) c.click();
       if (window.SDStats) window.SDStats.open();

@@ -456,11 +456,12 @@
   }
 
   /* ---------- buying (tap + press-and-hold) ---------- */
+  function feel(k) { if (A && A.cue) A.cue(k); if (window.SDHaptics) window.SDHaptics.play(k); }
   function tryBuy(wp, quiet) {
     if (!s || screen !== 'run' || s.overrun || s.ended) return false;
     var ok = Sim.buy(s, wp);
     if (ok) hideTip('upgrade');
-    if (!ok && !quiet) shakeUp(wp);
+    if (!ok && !quiet) { shakeUp(wp); feel('deny'); }
     updateHUD();
     return ok;
   }
@@ -548,6 +549,7 @@
     if (window.SDStats) { try { window.SDStats.decorate(ui.modalCard, s, meta, 'prestige'); } catch (e) { logRenderErr(e); } }   // run summary (ui_stats.js)
   });
 
+  var FALL_MS = 1500;   // the planet's last moment plays out (render.js 'overrun') before the card comes up
   function onOverrun(note) {
     if (s.ended) return;
     s.ended = true;
@@ -566,9 +568,14 @@
     // the first losses say what carries over (blind review 2026-12-23: run 2 began with every gun back at level 0 and no word why)
     if ((meta.runs || 0) <= 3) body += '<p>Upgrades and scrap start over next run. Unlocks stay.</p>';
     var treeOn = Sim.cmdHas(meta, 'tree');   // Command Core: before the skill tree opens, the next run starts straight away
+    // the run is already settled and saved below; only the card waits
+    var run = s, show = function () {
+    if (s !== run || screen !== 'overrun') return;
     dialog(note ? 'While you were away' : 'Overrun', body, [treeOn ? { label: 'Spend skill points', cls: 'primary', fn: function () { closeModal(); openTree(); save(); } }
       : { label: 'Launch next run', cls: 'primary', fn: function () { closeModal(); launchRun(); } }], { id: 'overrunCard' });
     if (window.SDStats) { try { window.SDStats.decorate(ui.modalCard, s, meta, 'overrun'); } catch (e) { logRenderErr(e); } }   // run summary (ui_stats.js)
+    };
+    if (note) show(); else setTimeout(show, FALL_MS);
     save();
   }
 
@@ -884,6 +891,7 @@
     var evs = s ? s.events : noEvents;
     if (evs.length) handleEvents(evs);
     if (A && s) { try { A.handle(evs, s); } catch (e) { /* sound never breaks the loop */ } }
+    if (window.SDHaptics && evs.length) window.SDHaptics.handle(evs);
     if (window.SDStats && s) { try { window.SDStats.handle(evs, s, meta); } catch (e) { logRenderErr(e); } }   // stats collector (ui_stats.js)
     if (window.SDLongUI && s) { try { window.SDLongUI.handle(evs, s, meta); } catch (e) { logRenderErr(e); } }   // achievements, readout (ui_long.js)
     if (window.SDArmory && s && evs.length) { try { window.SDArmory.handle(evs); } catch (e) { logRenderErr(e); } }   // Armory panel (ui_armory.js)
