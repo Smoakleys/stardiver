@@ -929,6 +929,9 @@ function waveScrapFull(w) {
   let full = 0; for (const e of list.concat(bt ? [{ type: bt }] : [])) full += D.bots[e.type].scrap * (e.type === 'mite' && D.battle ? D.battle.miteScrapMult : 1);
   return kills + Math.ceil(D.wave.clearBonus * full * rwm(w) * D.wave.perfectMult);
 }
+// scrap for `secs` away from a run at wave w (D.idle: a cap, and what the cap is worth)
+function awayScrap(s, secs) { const I = D.idle; if (!I || !I.payCap || !(secs >= I.welcomeAfter)) return 0;
+  return Math.floor(waveScrapFull(Math.max(1, s.wave)) * I.payWaves * Math.min(secs, I.payCap) / I.payCap); }
 function warpScrap(W) { let t = 0; for (let w = 1; w < W; w++) t += waveScrapFull(w); return Math.floor(t * D.warp.scrapShare); }
 function applyWarp(s, W) {
   s.scrap = warpScrap(W); s.earned = s.scrap; s.warp = W;
@@ -1021,7 +1024,7 @@ const API = { init(d) { D = d; if (CMD) CMD.init(d);
     if (W2) W2.bind(d, Object.assign({ rnd, damage, shootDown, mountSees, clearLine, pref, prefScore, lvlMult, prestigePower, PREF_DEFAULT }, cm));
     if (STK) STK.bind(d, Object.assign({ blast, hpm, damage, shoveOut, shootDown }, cm)); if (PRK) PRK.bind(d, Object.assign({ droneCount, stationPos, w2Available: m => !!(W2 && W2.available && W2.available(m).length) }, cm));
     if (E2) E2.bind(d, Object.assign({ rnd, hpm, eDmg, spawnBot, enemyGun, mountSees, planetHit }, cm)); }, bossType, buildMortar, newMeta, newRun, step, buy, upgradeCost, doPrestige, prestigeValue, spFor, buyTier, tierCost, setPick, has,
-  waveList, upcoming, mortarRange, warpWave, warpScrap, warpCredit, nextPayWave, runSnapshot, saveState, restoreRun, resolveWave, wpMult, prestigePower, hpm, rwm, droneCount, syncDrones, stationPos, layoutMounts, mountCount, nearestMount,
+  waveList, upcoming, mortarRange, warpWave, warpScrap, awayScrap, warpCredit, nextPayWave, runSnapshot, saveState, restoreRun, resolveWave, wpMult, prestigePower, hpm, rwm, droneCount, syncDrones, stationPos, layoutMounts, mountCount, nearestMount,
   mountXY, mountSees, seenBy, clearLine, stationSees, railRange, mortarRate, railEvery, rampCount, rampSpeed, shieldMax, eDmg,
   pref, setPref, cyclePref, PREFS, waveSquads, unlocked, cmdHas, cmdOn, built, levelCap, get CMD() { return CMD; } };
 if (typeof module !== 'undefined') module.exports = API; else root.SDSim = API;

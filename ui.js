@@ -112,7 +112,8 @@
     meta = cleanMeta(data.meta);
     hints = {};
     if (data.hints && typeof data.hints === 'object') Object.keys(data.hints).forEach(function (k) { if (data.hints[k]) hints[k] = 1; });
-    var run = data.run;
+    var run = data.run, idle = Math.max(0, (Date.now() - num(data.meta && data.meta.lastSeen, Date.now())) / 1000);
+    bankAway(idle);
     if (!run || typeof run !== 'object') {
       // saved between runs (skill tree / overrun screen): go back to the tree, or into the next run while the tree is still locked
       if (!Sim.cmdHas(meta, 'tree')) { s = Sim.newRun(meta); screen = 'run'; return { fresh: false }; }
@@ -725,6 +726,7 @@
     s = Sim.newRun(meta, warp);
     screen = 'run';
     acc = 0;
+    var pay = takeAway(); if (pay) toast('+' + fmt(pay) + ' scrap while away');
     closeTree();
     closeModal();
     camCall('recenter');
@@ -829,9 +831,17 @@
 
   /* ---------- visibility / lifecycle ---------- */
   /* the owner's idle rule: while the player is away the wave in progress plays out on its own (no buying), and once it
-     is won or lost play stops and waits for them. No further waves, no auto-buy, no scrap for time away. The clock only
-     decides how much of the current wave has played; no reward depends on it. A run paused by a dialog stays paused. */
+     is won or lost play stops and waits for them. No further waves, no auto-buy. Time away pays capped scrap (takeAway,
+     D.idle), never waves or SP. A run paused by a dialog stays paused. */
   var hiddenAt = 0;
+  // time away waits in meta.away (seconds, capped) until a run stands to be paid into: lost while away, or left between runs
+  function bankAway(secs) { if (secs >= D.idle.welcomeAfter) meta.away = Math.min(D.idle.payCap, num(meta.away, 0) + secs); }
+  function takeAway() {
+    if (!(meta.away > 0) || !s || screen !== 'run' || s.overrun || s.ended || !(s.wave > 0 || meta.runs > 0)) return 0;
+    var pay = Sim.awayScrap(s, meta.away);
+    meta.away = 0; s.scrap += pay; s.earned += pay;
+    return pay;
+  }
   function awayResolve(secs) {
     if (!s || screen !== 'run' || s.overrun || s.ended || s.phase === 'break' || dialogPause) return null;
     var I = D.idle || {}, run = Math.min(secs, I.maxSim || 900);
@@ -847,9 +857,10 @@
     if (r.overrun) onOverrun('Wave ' + w + ' broke through.');
     else if (r.cleared) {
       stopHold();
+      var pay = takeAway();
       dialog('While you were away',
         '<p>Wave ' + w + ' cleared' + (kills ? ', ' + commas(kills) + (kills === 1 ? ' kill' : ' kills') : '') + '.</p>' +
-        '<div class="bigsp">+' + commas(r.bonus) + ' scrap' + (r.perfect ? ' <span class="dim">perfect</span>' : '') + '</div>' +
+        '<div class="bigsp">+' + commas(r.bonus + pay) + ' scrap' + (r.perfect && !pay ? ' <span class="dim">perfect</span>' : '') + '</div>' +
         goalLine(),
         [{ label: 'Continue', cls: 'primary', fn: leaveAway }], { pause: true, out: leaveAway, id: 'awayCard' });
     }
@@ -863,11 +874,16 @@
     return '<p>Next: <b>' + (k ? esc(Sim.CMD.info(k).name) : '+' + g.sp + ' SP') + '</b> at wave ' + g.wave + '.</p>';
   }
   // back after a real break with the run still standing: hold the clock and say where things are, instead of dropping the
-  // player into a wave already on its way. Nothing is earned while away (the owner's idle rule).
+  // player into a wave already on its way. The scrap for the time away is paid here.
   function welcomeBack(secs) {
-    if (!(secs >= (D.idle.welcomeAfter || 900)) || !s || screen !== 'run' || s.overrun || s.ended || dialogPause || !(s.wave > 0)) return;
+    var pay = takeAway(), wv = s && (s.phase === 'break' ? s.wave + 1 : s.wave);
+    if (pay) save();
+    if (!(secs >= D.idle.welcomeAfter) || !s || screen !== 'run' || s.overrun || s.ended || dialogPause || !(s.wave > 0)) {
+      if (pay) toast('+' + fmt(pay) + ' scrap while away');
+      return;
+    }
     stopHold();
-    dialog('Welcome back', '<div class="bigsp">Wave ' + (s.phase === 'break' ? s.wave + 1 : s.wave) + '</div>' + goalLine(),
+    dialog('Welcome back', (pay ? '<p>Wave ' + wv + '</p><div class="bigsp">+' + commas(pay) + ' scrap</div>' : '<div class="bigsp">Wave ' + wv + '</div>') + goalLine(),
       [{ label: 'Continue', cls: 'primary', fn: closeModal }], { pause: true, out: closeModal, id: 'awayCard' });
   }
 
@@ -899,7 +915,7 @@
     if (!hiddenPause) return;
     if (foreign()) { window.location.reload(); return; }   // played on in another tab meanwhile: pick up from there
     hiddenPause = false; asleep = false; last = 0; acc = 0;
-    if (hiddenAt) { var gone = Math.max(0, (Date.now() - hiddenAt) / 1000); awayResolve(gone * speed); welcomeBack(gone); }
+    if (hiddenAt) { var gone = Math.max(0, (Date.now() - hiddenAt) / 1000); bankAway(gone); awayResolve(gone * speed); welcomeBack(gone); }
     hiddenAt = 0;
     if (meta) meta.lastSeen = Date.now();
     save(); syncWake();
