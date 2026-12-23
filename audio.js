@@ -38,9 +38,9 @@
   }
 
   /* ---------- graph ---------- */
-  var ctx = null, master = null, comp = null, sfx = null, verbIn = null, padOut = null, noiseBuf = null, dead = !AC;
+  var ctx = null, master = null, comp = null, sfx = null, hero = null, verbIn = null, padOut = null, noiseBuf = null, dead = !AC;
   var hasPan = false;
-  function masterLevel() { return settings.on ? 0.8 * Math.pow(settings.vol, 1.6) : 0; }
+  function masterLevel() { return settings.on ? 1.8 * Math.pow(settings.vol, 1.6) : 0; }   // the limiter after it keeps full volume clean
 
   function build() {
     if (ctx || dead) return !!ctx;
@@ -54,7 +54,14 @@
       comp = ctx.createDynamicsCompressor();
       comp.threshold.value = -20; comp.knee.value = 14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.28;
       sfx = ctx.createGain(); sfx.gain.value = 1;
-      sfx.connect(comp); comp.connect(tone); tone.connect(master); master.connect(ctx.destination);
+      // everything passes a soft clipper first: it rounds off peaks and gives the low thumps overtones, which is all a phone speaker can play of them
+      var drive = ctx.createWaveShaper(), n = 1025, cu = new Float32Array(n);
+      for (var q = 0; q < n; q++) cu[q] = Math.tanh((q / (n - 1) * 2 - 1) * 2.4) / Math.tanh(2.4);
+      drive.curve = cu;
+      hero = ctx.createGain(); hero.gain.value = 1;   // the big moments skip the sfx bus, which dips under them (duck)
+      var lim = ctx.createDynamicsCompressor();
+      lim.threshold.value = -6; lim.knee.value = 3; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12;
+      sfx.connect(drive); hero.connect(drive); drive.connect(comp); comp.connect(tone); tone.connect(master); master.connect(lim); lim.connect(ctx.destination);
       // shared white-noise buffer (2 s, mono)
       var len = Math.floor(ctx.sampleRate * 2);
       noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -115,11 +122,12 @@
 
   /* ---------- node helpers ---------- */
   // per-sound output: gain -> (pan) -> sfx bus, plus optional reverb send. Disconnected after `life` seconds.
+  var bus = null;   // where the sound being built goes: sfx, or hero for the big moments
   function out(g, pan, wet, life) {
     var gn = ctx.createGain(); gn.gain.value = g;
     var dst = gn;
     if (hasPan && pan) { var pn = ctx.createStereoPanner(); pn.pan.value = clamp(pan, -1, 1); gn.connect(pn); dst = pn; }
-    dst.connect(sfx);
+    dst.connect(bus);
     if (wet > 0 && verbIn) { var w = ctx.createGain(); w.gain.value = wet; dst.connect(w); w.connect(verbIn); }
     setTimeout(function () { try { gn.disconnect(); if (dst !== gn) dst.disconnect(); } catch (e) { /* ignore */ } }, (life + 0.6) * 1000);
     return gn;
@@ -225,7 +233,7 @@
     thump(o, t, 92 * k, 32, 0.5, 0.42);
     hiss(o, t + 0.05, 'bandpass', 2600, 1200, 1.5, 0.01, 0.25, 0.05);   // crackle tail
   } });
-  def('boom', { gap: 0.25, rate: 3, burst: 2, prio: 3, life: 2.2, fn: function (t, g, p, e) {
+  def('boom', { hero: 0.45, gap: 0.25, rate: 3, burst: 2, prio: 3, life: 2.2, fn: function (t, g, p, e) {
     var sup = e && e.type === 'super', o = out(g, p, sup ? 0.5 : 0.42, sup ? 3.2 : 2.2), k = vary(1, 0.05);
     var d = sup ? 2.6 : 1.5;
     thump(o, t, 66 * k, 26, d, 0.62);
@@ -243,7 +251,7 @@
     thump(o, t, 95 * k, 38, heavy ? 0.34 : 0.2, heavy ? 0.42 : 0.24);
     hiss(o, t, 'lowpass', 600, 150, 0.7, 0.003, heavy ? 0.24 : 0.12, heavy ? 0.22 : 0.12);
   } });
-  def('crumble', { gap: 0.4, rate: 2, burst: 2, prio: 3, life: 1.4, fn: function (t, g, p) {
+  def('crumble', { hero: 0.4, gap: 0.4, rate: 2, burst: 2, prio: 3, life: 1.4, fn: function (t, g, p) {
     var o = out(g, p, 0.35, 1.4);
     thump(o, t, 70, 28, 1.0, 0.5);
     hiss(o, t, 'lowpass', 700, 110, 0.7, 0.01, 1.1, 0.36);
@@ -254,7 +262,7 @@
     hiss(o, t, 'bandpass', vary(4200, 0.15), 2600, 2.2, 0.002, 0.14, 0.09);
     for (var i = 0; i < 3; i++) osc('sine', rnd(1700, 3300), 0, t, 0.3, env(o, t, 0.003, 0.03, rnd(0.15, 0.3)));
   } });
-  def('shielddown', { gap: 0.5, rate: 2, burst: 1, prio: 3, life: 1.3, fn: function (t, g) {
+  def('shielddown', { hero: 0.3, gap: 0.5, rate: 2, burst: 1, prio: 3, life: 1.3, fn: function (t, g) {
     var o = out(g, 0, 0.4, 1.3);
     thump(o, t, 150, 38, 0.55, 0.5);
     hiss(o, t, 'lowpass', 1000, 120, 0.7, 0.004, 0.4, 0.3);
@@ -308,7 +316,9 @@
   def('upgrade', { gap: 0.045, rate: 12, burst: 3, prio: 1, life: 0.2, fn: function (t, g) {
     var o = out(g, 0, 0.05, 0.2);
     hiss(o, t, 'highpass', 3200, 0, 0.7, 0.001, 0.02, 0.1);
-    osc('sine', vary(1250, 0.03), 0, t, 0.07, env(o, t, 0.001, 0.05, 0.06));
+    var f = 880 * climb('upgrade', 0.6, 5);   // a buying spree climbs
+    osc('sine', f, 0, t, 0.12, env(o, t, 0.001, 0.1, 0.11));
+    osc('triangle', f * 2, 0, t, 0.06, env(o, t, 0.001, 0.03, 0.05));
   } });
   def('tier', { gap: 0.25, rate: 3, burst: 2, prio: 3, life: 2, fn: function (t, g) {
     var o = out(g, 0, 0.5, 2), n = [783.99, 1174.66, 1567.98];
@@ -401,7 +411,7 @@
     hiss(o, t, 'bandpass', 1800, 700, 1.2, 0.002, 0.09, 0.1);
   } });
   // EMP (strike.js): a quick rising charge, then the release: a sub drop, an electric buzz and a crackle that sweeps out with the front
-  def('emp', { gap: 0.4, rate: 2, burst: 1, prio: 3, life: 1.8, fn: function (t, g) {
+  def('emp', { hero: 0.35, gap: 0.4, rate: 2, burst: 1, prio: 3, life: 1.8, fn: function (t, g) {
     var o = out(g, 0, 0.45, 1.8), k = vary(1, 0.03), r = t + 0.09;
     osc('sine', 180 * k, 520 * k, t, 0.1, env(o, t, 0.06, 0.12, 0.05), 0.09);
     thump(o, r, 95 * k, 32, 0.8, 0.75);
@@ -415,6 +425,36 @@
     var o = out(g, p, 0.05, 0.2), k = vary(1, 0.25);
     hiss(o, t, 'highpass', 5200 * k, 2600 * k, 0.8, 0.001, 0.05, 0.07);
     osc('square', 1700 * k, 600 * k, t, 0.05, filt('bandpass', 2400, 3, env(o, t, 0.001, 0.025, 0.04)), 0.05);
+    osc('triangle', 392 * climb('empzap', 0.3), 0, t, 0.14, env(o, t, 0.001, 0.09, 0.13));   // the catch counts itself up the scale
+  } });
+  // the buttons: a dry tick, a low double knock for no, two rising notes when the EMP is back, a warm chord for a perk
+  def('tap', { gap: 0.04, rate: 12, burst: 3, prio: 2, life: 0.08, fn: function (t, g) {
+    var o = out(g, 0, 0, 0.08);
+    hiss(o, t, 'bandpass', 2600, 1800, 1.5, 0.001, 0.018, 0.12);
+    osc('sine', 720, 520, t, 0.035, env(o, t, 0.001, 0.06, 0.03));
+  } });
+  def('deny', { gap: 0.15, rate: 4, burst: 2, prio: 2, life: 0.25, fn: function (t, g) {
+    var o = out(g, 0, 0, 0.25);
+    for (var i = 0; i < 2; i++) osc('square', 196, 165, t + i * 0.085, 0.06, filt('lowpass', 1100, 0.8, env(o, t + i * 0.085, 0.002, 0.11, 0.055)));
+  } });
+  def('empready', { gap: 1, rate: 1, burst: 1, prio: 3, life: 0.9, fn: function (t, g) {
+    var o = out(g, -0.3, 0.3, 0.9);
+    bell(o, t, 587.33, 0.006, 0.3, 0.1, false); bell(o, t + 0.1, 880, 0.006, 0.6, 0.11, true);
+    hiss(o, t + 0.1, 'bandpass', 3000, 6000, 2, 0.02, 0.2, 0.04);
+  } });
+  def('perk', { gap: 0.3, rate: 2, burst: 1, prio: 3, life: 1.6, fn: function (t, g) {
+    var o = out(g, 0, 0.45, 1.6), n = [392, 587.33, 783.99, 1174.66];
+    thump(o, t, 120, 55, 0.18, 0.25);
+    for (var i = 0; i < n.length; i++) bell(o, t + i * 0.04, n[i], 0.006, 1, 0.07, i > 1);
+  } });
+  // the planet falls: a deep blow, then everything slides down and away
+  def('fall', { hero: 2, gap: 2, rate: 1, burst: 1, prio: 3, life: 3.4, fn: function (t, g) {
+    var o = out(g, 0, 0.6, 3.4), i;
+    thump(o, t, 80, 24, 2, 0.7);
+    hiss(o, t, 'lowpass', 2200, 80, 0.7, 0.005, 2.2, 0.5);
+    for (i = 0; i < 3; i++) { thump(o, t + 0.28 + i * 0.24, 70 - i * 8, 28, 0.6, 0.35); hiss(o, t + 0.28 + i * 0.24, 'lowpass', 1300, 120, 0.7, 0.004, 0.5, 0.25); }
+    var lp = filt('lowpass', 1400, 1, env(o, t + 0.05, 0.03, 0.14, 2.6)); sweep(lp.frequency, t, 1400, 160, 2.4);
+    [220, 261.63, 329.63].forEach(function (f) { osc('sawtooth', f, f / 2, t + 0.05, 2.6, lp); });
   } });
   def('orbital', { gap: 0.3, rate: 2, burst: 1, prio: 2, life: 1, fn: function (t, g, p) {
     var o = out(g, p, 0.35, 1);
@@ -549,6 +589,21 @@
     } catch (e) { /* keep world-x guess */ }
     return { p: clamp(sx * 0.65, -0.75, 0.75), g: Math.abs(sx) > 1.25 ? 0.6 : 1 };   // off-screen sounds sit back a little
   }
+  // the rest of the battle dips to 40% for `hold` s under a big moment, then comes back
+  function duck(t, hold) {
+    try { var p = sfx.gain; p.cancelScheduledValues(t); p.setTargetAtTime(0.4, t, 0.02); p.setTargetAtTime(1, t + hold, 0.25); } catch (e) { /* ignore */ }
+  }
+  // a run of the same thing climbs a pentatonic ladder: each step within `win` s of the last goes one note up
+  var LAD = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], runs = {};
+  function climb(key, win, top) {
+    var r = runs[key] || (runs[key] = { t: -1e9, n: 0 }), now = ctx.currentTime;
+    r.n = now - r.t < win ? r.n + 1 : 0; r.t = now;
+    return Math.pow(2, LAD[Math.min(top || LAD.length - 1, r.n)] / 12);
+  }
+  // the balance, by ear of a phone speaker (loudest 50 ms above 450 Hz): the fight sits close under the big moments, and the
+  // chimes no longer tower 20 dB over it. 1 = as built
+  var LV = { pop: 2, popmid: 1.8, crump: 1.7, mortar: 2, chain: 1.6, thud: 2.4, rhit: 1.5, empzap: 2, wflak: 1.3, wtesla: 1.5, tap: 1.6, emp: 1.5, boom: 1.3,
+    railgun: 0.8, warpin: 0.7, chime: 0.7, sun: 0.5, empready: 0.45, tier: 0.4, perk: 0.4, wave: 0.4, jamcharge: 0.4, shieldup: 0.35, clear: 0.32 };
   var frameN = {};
   function play(key, e, x, y, extra) {
     var d = S[key]; if (!d) return;
@@ -557,8 +612,9 @@
     var now = ctx.currentTime, dg = allow(d, now);
     if (!dg || !voiceOK(d.prio, d.life, now)) { stat.dropped[key] = (stat.dropped[key] || 0) + 1; return; }
     frameN[key] = n + 1;
-    var pp = panOf(x, y), g = dg * pp.g * vary(1, 0.12) * (extra || 1);
+    var pp = panOf(x, y), g = dg * pp.g * vary(1, 0.12) * (extra || 1) * (LV[key] || 1);
     var t = now + 0.008 + (n ? rnd(0.008, 0.03) : rnd(0, 0.006));   // spread same-frame hits so they do not phase
+    bus = d.hero ? hero : sfx; if (d.hero) duck(t, d.hero);
     try { d.fn(t, g, pp.p, e || null); stat.played[key] = (stat.played[key] || 0) + 1; } catch (err) { /* never break the frame */ }
   }
 
@@ -598,13 +654,16 @@
       case 'jam': play('jam', e, e.mx, e.my); break;
       case 'phase': play('phase', e, e.x, e.y); break;
       case 'split': play('split', e, e.x, e.y); break;
+      case 'build': play('tier', e); break;
       case 'mount': play('mount', e); break;
       case 'mountup': play('mountup', e); break;
       case 'hivelaunch': play('hive', e, e.x, e.y); break;
       case 'launch': play('launch', e, e.x, e.y); break;
       case 'dronedie': play('dronedie', e, e.x, e.y); break;
       case 'orbital': play('orbital', e, e.x, e.y); break;
-      case 'emp': play('emp', e); break;
+      case 'emp': runs.empzap = null; play('emp', e); break;
+      case 'strikeready': play('empready', e); break;
+      case 'overrun': play('fall', e); break;
       case 'empzap': play('empzap', e, e.x, e.y); break;
       case 'perkoffer': play('chime', e); break;
       case 'sun': play('sun', e); break;
@@ -666,6 +725,16 @@
       frameN = {}; RL.chime = null; play('chime', null);
     } catch (e) { /* ignore */ }
   }
+
+  // every button answers the finger; buying has its own sound (or the no), and so has the EMP
+  if (root.document) root.document.addEventListener('click', function (ev) {
+    try {
+      var b = ev.target && ev.target.closest && ev.target.closest('button,[role="button"]');
+      if (!b || b.disabled || b.id === 'sdStrike' || b.closest('.buy,.gb,.up,.op,[data-buy],[data-ir^="buy"]')) return;
+      if (running()) { frameN = {}; play('tap', null); }
+      if (root.SDHaptics) root.SDHaptics.play('tap');
+    } catch (e) { /* ignore */ }
+  }, true);
 
   root.SDAudio = {
     handle: handle,

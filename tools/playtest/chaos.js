@@ -40,7 +40,7 @@ async function run(browser, url, w) {
   }, w ? saveAt(w) : null);
   const ready = () => p.waitForFunction(() => window.SDUI, null, { timeout: 15000 });
   await p.goto(url); await ready();
-  const end = Date.now() + SECS * 1000; let lastT = -1, n = 0;
+  const end = Date.now() + SECS * 1000; let lastT = -1, n = 0, lostAt = 0;
   while (Date.now() < end) {
     const r = R(); let a = 'tap';
     try {
@@ -55,7 +55,7 @@ async function run(browser, url, w) {
       const s = await p.evaluate(() => { const U = window.SDUI, s = U.state, modal = !document.getElementById('modal').classList.contains('hidden');
         return { t: s ? s.t : 0, wave: s ? s.wave : 0, scr: U.screen, modal, hold: !!(s && s.hold), nan: !!s && [s.scrap].concat(s.zones, ...s.bots.map(b => [b.x, b.y, b.hp])).some(v => !isFinite(v)) }; });
       if (s.nan) bad.add('broken number in the battle after ' + a);
-      if (s.scr === 'overrun' && !s.modal) bad.add('loss screen with nothing to tap after ' + a);
+      if (s.scr !== 'overrun' || s.modal) lostAt = 0; else if (!lostAt) lostAt = Date.now(); else if (Date.now() - lostAt > 3500) bad.add('loss screen with nothing to tap');   // the planet's fall plays 1.5 s first
       if (a === 'wait' && s.scr === 'run' && !s.modal && !s.hold && s.t === lastT) bad.add('battle frozen at wave ' + s.wave);
       lastT = s.t;
     } catch (e) { bad.add(a + ' failed: ' + e.message.split('\n')[0]); }

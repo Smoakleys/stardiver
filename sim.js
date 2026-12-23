@@ -278,7 +278,7 @@ function hurtZone(s, z, amt) {
     s.events.push({ k: 'zone', z: zi, amt: take, dead: s.zones[zi] <= 0 });
   }
   s.leakedThisWave = true;
-  if (s.zones.every(h => h <= 0)) s.overrun = true;
+  if (!s.overrun && s.zones.every(h => h <= 0)) { s.overrun = true; s.events.push({ k: 'overrun' }); }
 }
 
 /* ---------- damage ---------- */
