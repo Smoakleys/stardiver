@@ -39,10 +39,10 @@
     { id: 'hello', pre: true, line: 'Commander! Good timing. We\'ve got incoming!', tap: true },
     { id: 'planet', pre: true, line: 'That\'s home. Nobody breaks it.', tap: true },
     { id: 'shield', pre: true, line: 'Green ring\'s our shield. It takes the hits.', tap: true },
-    { id: 'mortar', pre: true, line: 'Quick! We need a Mortar. Tap Upgrades.', open: 'Tap Build!' },
+    { id: 'mortar', pre: true, line: 'Quick! We need a Mortar.' },
     { id: 'start', pre: true, line: 'Here they come. Ready when you are.', btn: 'START WAVE 1' },
     { id: 'scrap', line: 'Nice shot! Kills drop scrap.', tap: true },
-    { id: 'upgrade', opt: true, line: 'Let\'s spend it! Tap Upgrades.', open: 'Tap the gold button. More boom.' },
+    { id: 'upgrade', opt: true, line: 'Let\'s spend it. More boom!' },
     { id: 'goal', line: 'That\'s more like it! Clear waves to unlock new gear.', alt: 'Clear waves to unlock new gear.', tap: true }
   ];
   var START_I = 0, FIRST_LIVE = 0;
@@ -70,13 +70,8 @@
   var OPT = { build: 1, defense: 1, strike: 1, pref: 1, focus: 1, perk: 1, stats: 1, guns: 1, treeuse: 1 }, OPT_T = 30;
   // where the action itself is a tap on the battlefield, a tap there never puts the card away
   var FIELD_ACT = { focus: 1 };
-  var PREF_OPEN = 'Tap the Mortar, then pick its target.';
   var GUNS_FROM = 5, GUNS_AT = (D.mounts && D.mounts.mortar && D.mounts.mortar[1]) || 10;
-  function gunsLine() {
-    var A = window.SDRail, open = A && A.tab === 'up';
-    return open ? 'Fill the gold bar for another Mortar. Works for every gun!'
-      : 'Want a second Mortar? Get this one to level ' + GUNS_AT + '.';
-  }
+  function gunsLine() { return 'Mortar level ' + GUNS_AT + ' gets you a second one. Same for every gun.'; }
   // what Vega says for each unlock (the Command data keeps the plain descriptions for the panels)
   var SAY = {
     station: 'Droppers dig in. Drones dig them out.',
@@ -86,9 +81,9 @@
     missile: 'They can run. Missiles chase.',
     lance: 'The big one. It melts armor.',
     defense: 'Let\'s toughen up that shield.',
-    strike: 'EMP\'s ready! Fries anything close. Tap it!',
-    pref: 'You pick who the guns shoot first. Tap Upgrades.',
-    focus: 'Got a big one? Tap it. Every gun piles on.',
+    strike: 'EMP\'s charged. It fries anything close.',
+    pref: 'You pick who the guns shoot first.',
+    focus: 'Got a big one? Every gun piles on.',
     perks: 'Bonus time! Pick one. The fight keeps going.',
     stats: 'Like numbers? Tap the chart.',
     readout: 'I\'ll call out the next wave between fights.',
@@ -105,20 +100,22 @@
      glides from one thing to the next. pointer-events stay off: taps and the battle are never blocked. */
   var GOLD = '#ffc65a';
   var css = [
-    '#sdTut{position:absolute;z-index:29;left:12px;top:0;width:min(352px,calc(100vw - 24px));box-sizing:border-box;padding:10px 12px 8px 10px;border-radius:18px;',
+    '#sdTut{position:absolute;z-index:29;left:0;top:0;width:min(352px,calc(100vw - 24px));box-sizing:border-box;padding:10px 12px 8px 10px;border-radius:18px;',
     'background:linear-gradient(180deg,rgba(48,45,41,.97),rgba(30,27,23,.97));border:1px solid rgba(255,198,90,.34);',
     'box-shadow:0 14px 34px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,240,200,.08);color:#fff0c8;font-size:13px;line-height:1.42;pointer-events:auto;',
-    'transition:opacity .17s cubic-bezier(.4,0,.2,1),filter .17s;will-change:left,top,opacity}',
-    '#sdTut.in{animation:sdTutIn .34s cubic-bezier(.2,.9,.25,1)}@keyframes sdTutIn{0%{opacity:0;transform:translateY(8px) scale(.97)}60%{opacity:1}100%{opacity:1;transform:none}}',
-    '#sdTut.out{opacity:0;filter:blur(1px);pointer-events:none}',
-    '#sdTut::before{content:"";position:absolute;left:var(--nx,50%);width:12px;height:12px;margin-left:-6px;transform:rotate(45deg);display:none;',
+    // every bit of its motion is driven per frame below (opacity, lift, scale, height, words, notch): no CSS transitions or
+    // keyframes on the shell, which used to blink it out and back for every new line and snap its notch on
+    'opacity:var(--o,0);transition:none;will-change:transform,opacity;backface-visibility:hidden}',
+    'html body.sdIntroOn #sdTut{opacity:var(--o,0) !important}#sdTut.gone{pointer-events:none}',
+    '#sdTut .bd{opacity:var(--ca,1)}#sdTut .tb{opacity:var(--fa,1)}',
+    '#sdTut::before{content:"";position:absolute;left:var(--nx,50%);width:12px;height:12px;margin-left:-6px;transform:rotate(45deg);display:none;opacity:var(--na,0);',
     'background:rgba(30,27,23,.97);border:1px solid rgba(255,198,90,.34)}',
     '#sdTut.nDown::before{display:block;bottom:-7px;border-left:0;border-top:0}',
     '#sdTut.nUp::before{display:block;top:-7px;background:rgba(48,45,41,.97);border-right:0;border-bottom:0}',
     '#sdTut .vg{display:flex;gap:11px;align-items:flex-start}',
     '#sdTut .pt{flex:0 0 56px;width:56px;height:56px;border-radius:50%;overflow:hidden;background:#24201b;box-shadow:0 0 0 2px rgba(255,198,90,.6),0 6px 14px rgba(0,0,0,.5)}',
     '#sdTut .pt svg{display:block;width:56px;height:56px}',
-    '#sdTut.pop .pt{animation:sdPop .48s cubic-bezier(.3,1.55,.5,1)}@keyframes sdPop{0%{transform:scale(.35) rotate(-14deg);opacity:0}55%{opacity:1}100%{transform:none;opacity:1}}',
+    '#sdTut.pop .pt{animation:sdPop .5s cubic-bezier(.25,1.3,.5,1) .04s both}@keyframes sdPop{0%{transform:scale(.6);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}',
     '#sdTut .pt .mo{transform-box:fill-box;transform-origin:center}#sdTut.talk .pt .mo{animation:sdTalk .17s steps(2,jump-none) infinite}',
     '@keyframes sdTalk{0%{transform:scaleY(.35)}100%{transform:scaleY(1.6)}}',
     '#sdTut .bd{flex:1;min-width:0}',
@@ -128,6 +125,10 @@
     '#sdTut .rv span{font-size:10.5px;font-weight:700;letter-spacing:.12em;padding:3px 7px;border-radius:7px;color:#1c1712;background:' + GOLD + '}',
     '#sdTut .tap{font-size:10.5px;font-weight:800;letter-spacing:.2em;color:' + GOLD + ';padding:6px 2px 4px;animation:sdBlink 1.3s ease-in-out infinite}',
     '@keyframes sdBlink{0%,100%{opacity:.45}50%{opacity:1}}#sdTut.typing .tap{visibility:hidden}',
+    // the tap the step wants, in the footer: it changes in place as the panel opens (the line itself never retypes)
+    '#sdTut .ask{font-size:10.5px;font-weight:800;letter-spacing:.14em;color:' + GOLD + ';padding:6px 0 4px;white-space:nowrap;transition:opacity .16s}',
+    '#sdTut.typing .ask{opacity:.0}#sdTut .tb .sk,#sdTut .tb button.go{white-space:nowrap}#sdTut .tb .sk{flex:0 0 auto}',
+    '@media (max-width:359px){#sdTut .tb{gap:6px}#sdTut .tb .sk{padding:0 1px;letter-spacing:0}#sdTut .ask{letter-spacing:.05em;font-size:10px}#sdTut .tb button.go{padding:0 11px;letter-spacing:.1em}}',
     '#sdTut .tb{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}',
     '#sdTut .tb button.go{min-height:40px;padding:0 16px;font-size:12px;font-weight:700;letter-spacing:.16em;border-radius:11px;border:1px solid ' + GOLD + ';',
     'background:linear-gradient(180deg,rgba(255,198,90,.32),rgba(255,198,90,.1));color:#fff0c8;box-shadow:0 0 14px rgba(255,198,90,.18)}',
@@ -142,7 +143,7 @@
     '#sdArrow{position:absolute;z-index:30;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;will-change:transform,opacity}',
     '#sdArrow svg{display:block;width:34px;height:34px;overflow:visible;animation:sdBob 1.1s ease-in-out infinite;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}',
     '@keyframes sdBob{0%,100%{transform:translateY(2px)}50%{transform:translateY(-5px)}}',
-    '.sdh-calm #sdRing::before,.sdh-calm #sdArrow svg,.sdh-calm #sdTut.in,.sdh-calm #sdTut .pt,.sdh-calm #sdTut .mo,.sdh-calm #sdTut .tap{animation:none !important}'
+    '.sdh-calm #sdRing::before,.sdh-calm #sdArrow svg,.sdh-calm #sdTut .pt,.sdh-calm #sdTut .mo,.sdh-calm #sdTut .tap{animation:none !important}'
   ].join('\n');
   // Lt. Vega: flat portrait in the game's graphite and gold (mouth flaps while a line types on)
   var FACE = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#24201b"/><circle cx="32" cy="22" r="26" fill="rgba(255,198,90,.10)"/>' +
@@ -165,9 +166,9 @@
   document.body.appendChild(ring); document.body.appendChild(arrow); document.body.appendChild(card);
 
   /* ---------- the frame loop: eases the card, the spotlight and the arrow toward where handle() wants them ---------- */
-  var want = { show: false, html: '', k: '' };    // what handle() asked for this frame
+  var want = { show: false, html: '', foot: '', k: '' };    // what handle() asked for this frame
   var G = null;                                   // spotlight target {x, y, w, h, r, circle, incard, arrow, veil} (screen px)
-  var shownK = '', seenK = '', outAt = -1, stepAt = -1e9, nowT = 0, lastT = 0;
+  var shownK = '', seenK = '', stepAt = -1e9, nowT = 0, lastT = 0;
   var L = { x: 0, y: 0, w: 0, h: 0, r: 0, o: 0, veil: 0, arrow: false, incard: false };   // the light as drawn
   var O = { x: 0, y: 0, w: 0, h: 0, r: 0 }, TP = null, DIM = ['x', 'y', 'w', 'h', 'r'];  // how far the light still is from its target; the target last frame
   var C = { x: 0, y: 0, on: false, side: '' };                                             // the card as drawn
@@ -187,7 +188,7 @@
   var narrow = { on: false, x: 0, k: '' };
   function cardSpot() {
     if (narrow.k !== shownK) { narrow.k = shownK; narrow.on = false; }
-    var B = bounds(), cw = card.offsetWidth || Math.min(340, B.W - 24), ch = card.offsetHeight || 96, x = (B.W - cw) / 2, y, side = '';
+    var B = bounds(), cw = card.offsetWidth || Math.min(340, B.W - 24), ch = K.ht || card.offsetHeight || 96, x = (B.W - cw) / 2, y, side = '';
     var u = U(), tree = u && u.screen === 'tree';
     if (G && G.moving) {   // a moving enemy: the card parks for the step (opposite half of the screen from where the enemy was), no notch
       if (pin.y === null) pin.y = G.y > (B.top + B.low) / 2 ? 'top' : 'low';
@@ -242,12 +243,13 @@
   // the line types on (about 62 letters a second, Vega's mouth moving); a tap finishes it at once. The untyped rest is already in
   // place (hidden), so the bubble never grows or reflows while it types.
   var CPS = 62, TY = { full: '', at: 0, done: true };
-  function typeSync(now, still) {
+  function typeSync(now, still, hold, dt) {
     var tx = card.querySelector('.tx'); if (!tx) { setCls(card, 'typing', false); setCls(card, 'talk', false); return; }
     var full = tx.getAttribute('data-full') || '';
     if (full !== TY.full) {   // a line that only changes its ending (Tap Upgrades -> Tap Build) types just the new part
       var same = 0; while (same < full.length && full[same] === TY.full[same]) same++;
       TY.full = full; TY.at = now - (same > 8 ? same * 1000 / CPS : 0); TY.done = false; }
+    if (hold && !TY.done) TY.at += (dt || 0) * 1000;   // the words are faded out (a swap): typing waits for them
     var n = still || TY.done ? full.length : Math.max(0, Math.floor((now - TY.at) * CPS / 1000));
     if (n >= full.length) { n = full.length; TY.done = true; }
     if (tx._n !== n) { tx._n = n; var a = tx.firstChild, b = tx.lastChild; if (a && b && a !== b) { a.textContent = full.slice(0, n); b.textContent = full.slice(n); } }
@@ -257,25 +259,78 @@
   function finishTyping() { TY.done = true; }
   function px(v) { return (Math.round(v * 10) / 10) + 'px'; }   // tenth-pixel steps: no visible stair-stepping as things settle
   var W_LIGHT = 15, W_CARD = 13;
+  // the card as drawn: o shell opacity, ly lift (px), sc scale, h height, ht the height it is heading for, ca the words'
+  // opacity, fa the footer's, na the notch's (on side nside). mode: off | on | swap (words out) | grow (new height) | hop | leave
+  var K = { o: 0, ly: 0, sc: 1, h: 0, ht: 0, ca: 1, fa: 1, na: 0, nside: '', mode: 'off', body: '', foot: '', hidAt: -1e9 };
+  var W_IN = 17, W_OUT = 28, W_H = 24, PADV = 0;
+  var cx = el('div', 'cx'), cxb = el('div', 'cxb'), tbx = el('div', 'tb'); cx.appendChild(cxb); cx.appendChild(tbx); card.appendChild(cx);
+  function setBody(h) { K.body = h; cxb.innerHTML = h; }
+  function setFoot(h) { K.foot = h; tbx.innerHTML = h; }
+  // the height the words need (the untyped rest is already laid out, hidden, so this never changes while a line types on)
+  function natural() {
+    if (!PADV) { var cs = window.getComputedStyle(card); PADV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0); }
+    return cx.offsetHeight + PADV;
+  }
   function frame(now) {
     window.requestAnimationFrame(frame);
     var dt = lastT ? Math.max(0, Math.min(0.1, (now - lastT) / 1000)) : 0; lastT = now; nowT = now;
     var still = calm();
-    // --- the card: shown, swapped (it dips out, the text changes, it rises back in), or faded away
+    // --- the card. It rises in once (fade, a 10 px lift, a breath of scale) and then stays: a new line fades its words out,
+    // the shell glides to the new height, the words fade back in and type on. The footer (the tap it wants, LATER, TAP)
+    // crossfades in place. Only a move too far to glide (FAR) or a goodbye fades the whole shell.
     var hid = card.classList.contains('hidden');
-    if (want.show) {
-      if (hid) { setHtml(card, want.html); shownK = want.k; seenK = want.k; stepAt = now; outAt = -1; card.classList.remove('out'); setCls(card, 'hidden', false);
-        card.classList.remove('in'); card.classList.remove('pop'); void card.offsetWidth; if (!still) { card.classList.add('in'); card.classList.add('pop'); } C.on = false; }
-      else if (want.k !== shownK || want.html !== card._h || moveCard) {   // new words, or a new place too far to slide to: one dip does both
-        if (outAt < 0) { outAt = now; card.classList.remove('in'); card.classList.add('out'); }
-        if (now - outAt >= SWAP || still) { setHtml(card, want.html); if (want.k !== shownK) stepAt = now; shownK = want.k; seenK = want.k; outAt = -1; moveCard = false; C.on = false; card.classList.remove('out');
-          card.classList.remove('in'); void card.offsetWidth; if (!still) card.classList.add('in'); }
-      } else if (outAt >= 0) { outAt = -1; card.classList.remove('out'); }
-    } else if (!hid) {
-      if (outAt < 0) { outAt = now; card.classList.remove('in'); card.classList.add('out'); }
-      else if (now - outAt >= FADE_OUT || still) { setCls(card, 'hidden', true); card.classList.remove('out'); outAt = -1; moveCard = false; shownK = ''; C.on = false; }
+    if (want.show && hid) {
+      setBody(want.html); setFoot(want.foot); shownK = want.k; seenK = want.k; stepAt = now;
+      setCls(card, 'hidden', false); setCls(card, 'gone', false); K.mode = 'on'; K.o = 0; K.ly = still ? 0 : 10; K.sc = still ? 1 : 0.965;
+      K.vo = K.vly = K.vsc = 0; K.ca = 1; K.fa = 1; K.ht = K.h = natural(); K.vh = 0; K.na = 0; K.nside = ''; C.on = false; moveCard = false;
+      card.classList.remove('pop'); void card.offsetWidth; if (!still) card.classList.add('pop');
+      hid = false;
     }
-    if (!card.classList.contains('hidden')) typeSync(now, still);
+    if (!hid) {
+      if (!want.show) { if (K.mode !== 'leave') { K.mode = 'leave'; setCls(card, 'gone', true); } }
+      else {
+        if (K.mode === 'leave') { K.mode = 'on'; setCls(card, 'gone', false); }
+        if (moveCard && K.mode !== 'hop') K.mode = 'hop';
+        else if (K.mode === 'on' && want.html !== K.body) K.mode = 'swap';
+      }
+      var m = K.mode;
+      if (m === 'leave' || m === 'hop') {
+        if (still) K.o = 0; else { spring(K, 'o', 0, W_OUT, dt); spring(K, 'ly', m === 'leave' ? 6 : 0, W_OUT, dt); spring(K, 'sc', 0.985, W_OUT, dt); }
+        if (K.o < 0.02) {
+          if (m === 'leave') { setCls(card, 'hidden', true); setCls(card, 'gone', false); K.mode = 'off'; K.o = 0; K.hidAt = now; shownK = ''; C.on = false; moveCard = false; hid = true; }
+          else {   // hop: put away here, back in at the new spot (with the new words if there are any)
+            if (want.html !== K.body) { setBody(want.html); if (want.k !== shownK) stepAt = now; shownK = seenK = want.k; }
+            if (want.foot !== K.foot) setFoot(want.foot);
+            K.ht = K.h = natural(); K.vh = 0; K.ly = still ? 0 : 8; K.sc = still ? 1 : 0.975; K.vly = K.vsc = 0; K.ca = 1; K.fa = 1; K.na = 0; K.nside = ''; C.on = false; moveCard = false; K.mode = 'on';
+          }
+        }
+      } else {
+        if (still) { K.o = 1; K.ly = 0; K.sc = 1; } else { spring(K, 'o', 1, W_IN, dt); spring(K, 'ly', 0, W_IN, dt); spring(K, 'sc', 1, W_IN, dt); }
+        if (m === 'swap') {
+          K.ca = still ? 0 : Math.max(0, K.ca - dt / 0.09);
+          if (K.ca <= 0) {
+            setBody(want.html);
+            if (want.k !== shownK) stepAt = now; shownK = seenK = want.k;
+            K.ht = natural(); K.mode = 'grow';
+          }
+        } else {
+          if (K.mode === 'on') K.ht = natural();
+          if (K.mode === 'grow' && (Math.abs(K.h - K.ht) < 3 || still)) K.mode = 'on';
+          if (K.mode === 'on') K.ca = still ? 1 : Math.min(1, K.ca + dt / 0.16);
+        }
+        // the footer on its own: out, swapped, back in (the same footer stays put through a new line)
+        if (want.foot !== K.foot) { K.fa = still ? 0 : Math.max(0, K.fa - dt / 0.08); if (K.fa <= 0) setFoot(want.foot); }
+        else K.fa = still ? 1 : Math.min(1, K.fa + dt / 0.14);
+        if (still) { K.h = K.ht; K.vh = 0; } else spring(K, 'h', K.ht, W_H, dt);
+      }
+      if (!hid) {
+        card.style.setProperty('--o', K.o.toFixed(3));
+        var cav = K.ca * K.ca * (3 - 2 * K.ca), fav = K.fa * K.fa * (3 - 2 * K.fa);
+        card.style.setProperty('--ca', cav.toFixed(3)); card.style.setProperty('--fa', fav.toFixed(3));
+        var hs0 = px(K.h); if (card.style.height !== hs0) card.style.height = hs0;
+        typeSync(now, still, K.mode !== 'on' || K.ca < 0.5 || K.o < 0.6, dt);
+      }
+    }
     // --- the light: waits a beat after a new card, glides from where it was, grows in from a little larger when it appears
     // (a glide once begun is never held up: the beat used to start when the new card came in, which froze the light half way)
     var go = !!G && (still || (L.o > 0.01 && L.key === G.key) || (now - stepAt >= BEAT && (shownK === want.k || !want.show)));
@@ -313,23 +368,31 @@
     if (!card.classList.contains('hidden')) {
       var sp = cardSpot();
       if (!C.on || still) { C.x = sp.x; C.y = sp.y; C.vx = C.vy = 0; C.on = true; }
-      else if (outAt >= 0) { /* on its way out: it fades where it is */ }
+      else if (K.mode === 'leave' || K.mode === 'hop') { /* on its way out: it fades where it is */ }
       else if (!sp.fits || Math.hypot(sp.x - C.x, sp.y - C.y) > FAR) moveCard = true;
       else { spring(C, 'x', sp.x, W_CARD, dt); spring(C, 'y', sp.y, W_CARD, dt); }
       // gliding must never drag the card across the middle of what the light is on (the camera easing back after Upgrades
       // closes moved the planet under it): if it would, it dips out and comes back at its spot instead
-      if (C.on && outAt < 0 && Math.hypot(sp.x - C.x, sp.y - C.y) > 8 && G && !G.incard && !G.moving && L.o > 0.01) {
-        var cw0 = card.offsetWidth || 340, ch0 = card.offsetHeight || 96, inC = function (px0, py0) { return px0 > C.x && px0 < C.x + cw0 && py0 > C.y && py0 < C.y + ch0; };
+      if (C.on && K.mode !== 'leave' && K.mode !== 'hop' && Math.hypot(sp.x - C.x, sp.y - C.y) > 8 && G && !G.incard && !G.moving && L.o > 0.01) {
+        var cw0 = card.offsetWidth || 340, ch0 = K.ht || 96, inC = function (px0, py0) { return px0 > C.x && px0 < C.x + cw0 && py0 > C.y && py0 < C.y + ch0; };
         if ((inC(L.x, L.y) || inC(G.x, G.y)) && !(sp.y < G.y && sp.y + ch0 > G.y)) moveCard = true;
       }
-      var cl = px(C.x), ct = px(C.y); if (card.style.left !== cl) card.style.left = cl; if (card.style.top !== ct) card.style.top = ct;
-      var near = Math.abs(C.y - sp.y) < 3 && L.o > 0.6;
-      setCls(card, 'nDown', near && sp.side === 'down'); setCls(card, 'nUp', near && sp.side === 'up');
+      // placed by transform (the compositor moves it; left/top repainted the shell and its shadow every frame on a phone),
+      // grown from the side its notch is on
+      var tf = 'translate3d(' + px(C.x) + ',' + px(C.y + K.ly) + ',0)' + (K.sc !== 1 ? ' scale(' + K.sc.toFixed(4) + ')' : '');
+      if (card._tf !== tf) { card._tf = tf; card.style.transform = tf; }
+      var tor = K.nside === 'down' ? '50% 100%' : K.nside === 'up' ? '50% 0%' : '50% 40%'; if (card._to !== tor) { card._to = tor; card.style.transformOrigin = tor; }
+      // the notch fades in once the card and the light have settled, and fades off one edge before it shows on the other
+      var near = Math.abs(C.y - sp.y) < 3 && L.o > 0.6 && K.mode === 'on' && K.o > 0.9, nWant = near ? sp.side : '';
+      if (K.nside !== nWant) { K.na = still ? 0 : Math.max(0, K.na - dt / 0.12); if (K.na <= 0) K.nside = nWant; }
+      else K.na = still ? (nWant ? 1 : 0) : nWant ? Math.min(1, K.na + dt / 0.2) : 0;
+      setCls(card, 'nDown', K.nside === 'down'); setCls(card, 'nUp', K.nside === 'up');
+      var nav = (K.na * K.na * (3 - 2 * K.na)).toFixed(2); if (card._na !== nav) { card._na = nav; card.style.setProperty('--na', nav); }
       if (C.nx !== undefined) { var nx = Math.round(C.nx) + 'px'; if (card._nx !== nx) { card._nx = nx; card.style.setProperty('--nx', nx); } }
     }
     // --- the arrow: outside the light, on the card's side, pointing in
     // (it comes in once the light has nearly landed; changing sides, it fades off one and in on the other; it used to flip across in one frame)
-    var showA = L.arrow && L.o > 0.01, cy = C.on ? C.y + (card.offsetHeight || 96) / 2 : 0, wantSide = L.incard ? 'left' : (C.on && cy > L.y ? 'bottom' : 'top');
+    var showA = L.arrow && L.o > 0.01, cy = C.on ? C.y + (K.ht || 96) / 2 : 0, wantSide = L.incard ? 'left' : (C.on && cy > L.y ? 'bottom' : 'top');
     if (AR.o <= 0.01) AR.side = wantSide;
     if (showA && AR.side === wantSide && Math.abs(O.x) + Math.abs(O.y) < 40) AR.o = still ? 1 : Math.min(1, AR.o + dt * 1000 / 180); else AR.o = still ? 0 : Math.max(0, AR.o - dt * 1000 / 120);
     if (AR.o > 0.01 && L.o > 0.01) {
@@ -359,10 +422,8 @@
   // cur = { kind: 'main', i } | { kind: 'coach', key, lv, adds, foes, j } ; null = nothing on screen
   var cur = null, curMeta = null, lastS = null, stepT = 0, shownT = 0, kills = 0, prefAt = null, armedSeen = false, autoT = 0, gunsOpenT = 0;
   function line(k) {
-    var c = COACH[k], l = (c && c.line) || SAY[k] || CMD.info(k).do || '';
-    if (!c || (c.act !== 'build' && c.act !== 'defense')) return l;
-    // the ask names what the arrow points at: the Upgrades button first, then the button in the open panel
-    return l + (window.SDRail && window.SDRail.tab === 'up' ? (c.act === 'build' ? ' Tap Build.' : ' Tap Defense.') : ' Tap Upgrades.');
+    var c = COACH[k];
+    return (c && c.line) || SAY[k] || CMD.info(k).do || '';   // the tap it wants is said in the footer (ask)
   }
   function where(k) { var c = COACH[k]; return (c && c.where) || 'run'; }
 
@@ -379,7 +440,7 @@
     var t = T(meta), btn = null, tx = '', who = WHO, chips = '', skipLink = !t.skip;
     if (cur.kind === 'main') {
       var m = MAIN[cur.i];
-      tx = m.open && window.SDRail && window.SDRail.tab === 'up' ? m.open : (m.alt && t.upLater ? m.alt : m.line);
+      tx = m.alt && t.upLater ? m.alt : m.line;
       btn = m.btn || (m.opt && !t.skip ? 'LATER' : null);
     } else {
       var k = cur.key;
@@ -388,7 +449,7 @@
         // a new Command level: the things it opened, as gold chips (new enemy types get their own intro when they first spawn)
         (cur.adds || []).forEach(function (a) { if (a === 'treeuse') return; chips += '<span>' + esc(String(CMD.info(a).name || a).toUpperCase()) + '</span>'; });
       }
-      tx = k === 'guns' ? gunsLine() : k === 'pref' && window.SDRail && window.SDRail.tab === 'up' ? PREF_OPEN : k === 'treeuse' && !document.querySelector('#rsTree .gb.can') ? COACH.treeuse.poor : line(k);
+      tx = k === 'guns' ? gunsLine() : k === 'treeuse' && !document.querySelector('#rsTree .gb.can') ? COACH.treeuse.poor : line(k);
       var act = (COACH[k] || {}).act;
       if (OPT[act] && !t.skip && !tapOK(meta)) btn = 'LATER';
     }
@@ -396,11 +457,31 @@
     var h = '<div class="vg"><div class="pt">' + FACE + '</div><div class="bd"><div class="who">' + who + '</div>' +
       '<div class="tx" data-full="' + esc(tx) + '"><span class="ty"></span><span class="un">' + esc(tx) + '</span></div>' +
       (chips ? '<div class="rv">' + chips + '</div>' : '') + '</div></div>';
-    h += '<div class="tb">' + (skipLink ? '<button class="sk" data-tut="skip" type="button">Skip tutorial</button>' : '<span></span>') + '<span class="sp"></span>' +
-      (btn ? '<button class="go" data-tut="go" type="button">' + esc(btn) + '</button>' : tap ? '<span class="tap">TAP \u25b8</span>' : '') + '</div>';
-    want.show = true; want.html = h; want.k = cur.kind === 'main' ? 'm' + cur.i : 'c' + cur.key;
+    var ak = ask(t);
+    var f = (skipLink ? '<button class="sk" data-tut="skip" type="button">Skip tutorial</button>' : '<span></span>') + '<span class="sp"></span>' +
+      (ak ? '<span class="ask">' + esc(ak) + '</span>' : '') +
+      (btn ? '<button class="go" data-tut="go" type="button">' + esc(btn) + '</button>' : tap ? '<span class="tap">TAP \u25b8</span>' : '');
+    want.show = true; want.html = h; want.foot = f; want.k = cur.kind === 'main' ? 'm' + cur.i : 'c' + cur.key;
   }
   function hideCard() { want.show = false; G = null; }
+  // the one tap the step is asking for, as a small gold line in the footer. It follows the panel (Upgrades, then the button
+  // inside it) without retyping Vega's line: the line used to flip between "Tap Upgrades" and "Tap Build" and blink the card
+  function ask(t) {
+    if (!cur || t.skip) return '';
+    var up = !!(window.SDRail && window.SDRail.tab === 'up');
+    if (cur.kind === 'main') { var id = MAIN[cur.i].id;
+      if (id === 'mortar') return up ? 'TAP BUILD' : 'TAP UPGRADES';
+      if (id === 'upgrade') return up ? 'TAP TO UPGRADE' : 'TAP UPGRADES';
+      return ''; }
+    var a = (COACH[cur.key] || {}).act;
+    if (a === 'build') return up ? 'TAP BUILD' : 'TAP UPGRADES';
+    if (a === 'defense') return up ? 'TAP DEFENSE' : 'TAP UPGRADES';
+    if (a === 'pref') return up ? 'TAP THE MORTAR' : 'TAP UPGRADES';
+    if (a === 'strike') return window.SDInRunUI && window.SDInRunUI.armed ? 'TAP THE SWARM' : 'TAP EMP';
+    if (a === 'focus') return 'TAP IT';
+    if (a === 'guns') return up ? '' : 'TAP UPGRADES';
+    return '';
+  }
 
   /* ---------- ring targets ---------- */
   function view() { var R = window.SDRender; return R && R.worldToScreen ? R : null; }
@@ -655,7 +736,7 @@
   }
 
   /* ---------- per frame (ui.js tick) ---------- */
-  var lastNow = 0, wasScreen = null, treeUsed = false;
+  var lastNow = 0, wasScreen = null, treeUsed = false, bannerAt = -1e9, GAP = 700;
   function handle(evs, s, meta) {
     var u = U(); if (!u || !meta) return;
     // step timers run on game time (the sim clock), so they never race ahead of play at any speed
@@ -730,10 +811,16 @@
       if ((act === 'stats' || cur.key === 'readout') && s.phase !== 'break' && shownT <= 0) { hideCard(); return; }
       // a new enemy (a boss above all) is on screen and its intro is due: an optional card the player isn't acting on steps aside and comes back after
       if (shownT <= 0 && bossComing(meta, s)) { hideCard(); return; }
+      // "Tap Build" waits until the gun can be paid for (the playtester tapped a 5-scrap Build seven times with 2 in the bank)
+      if (act === 'build' && shownT <= 0 && s.scrap < Sim.upgradeCost(s, cur.key)) { hideCard(); return; }
       if (act === 'strike' && window.SDStrike && (!window.SDStrike.ready(s) || (shownT <= 0 && !swarmNear(s)))) { hideCard(); return; }
     }
     if (screen === 'tree' && cur && cur.kind === 'coach' && t.skip) { autoT += dt; if (autoT > 7) finishCoach(t); }
     if (!cur) { hideCard(); return; }
+    // one thing at a time: a card that is not up yet waits for a wave banner to finish (they used to land on each other) and
+    // leaves a breath after the last card went away, so two cards never read as one flickering card
+    var pn = performance.now(); if (document.querySelector('#fx .banner')) bannerAt = pn;
+    if (card.classList.contains('hidden') && screen === 'run' && s && s.wave > 0 && (pn - bannerAt < 450 || pn - K.hidAt < GAP)) { hideCard(); return; }
     var rn = performance.now(), rdt = Math.max(0, Math.min(0.25, (rn - (handle._rn || rn)) / 1000)); handle._rn = rn;
     if (!card.classList.contains('hidden') && want.show) shownT += rdt;   // real seconds on screen: reading time doesn't halve at 2x speed
     renderCard(meta, s);

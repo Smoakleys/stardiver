@@ -248,6 +248,15 @@
     b.appendChild(el('div', 'big', esc(big)));
     if (small) b.appendChild(el('div', 'small', esc(small)));
     ui.fx.appendChild(b);
+    // a tutorial card up where the banner flies (27% down): the banner passes just below it, or above if there's no room
+    var tc = document.getElementById('sdTut');
+    if (tc && !tc.classList.contains('hidden')) {
+      var cr = tc.getBoundingClientRect(), br = b.getBoundingClientRect(), fr = ui.fx.getBoundingClientRect(), H = window.innerHeight || 844;
+      if (cr.height > 0 && br.bottom > cr.top - 8 && br.top < cr.bottom + 8) {
+        var y = cr.bottom + 14 + br.height < H * 0.7 ? cr.bottom + 14 : cr.top - 14 - br.height;
+        b.style.top = Math.round(y - fr.top) + 'px';
+      }
+    }
     setTimeout(function () { b.remove(); }, 1250);
   }
   // wave 50, the first time ever: the payoff of the 1-50 arc (owner, 2026-12-16: "get up to wave 50 ... finished up and perfect")
