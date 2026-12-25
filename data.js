@@ -6,7 +6,8 @@ const soft = w => w <= 30 ? w : 30 + (w - 30) / 2;
 const D = {
   version: 1,
   world: { planetR: 56, orbitR: 90, arenaR: 196, spawnR: 210, zones: 8, zoneHP: 100,
-           warnTime: 0.75, landR: 62 },
+           warnTime: 0.75, landR: 62,
+           spinT: 60, spinLead: 6 },   // the planet turns once a minute, clockwise, and every gun and zone rides it (Bridger 2026-12-25)
   wave: { spawnWindow: 27,
           // the spawn window tightens from wave 11 to 20, so the middle of a run keeps pushing instead of coasting (balance/pacing.js)
           tighten: { from: 10, to: 20, window: 16 },
