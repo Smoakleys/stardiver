@@ -53,7 +53,8 @@ class Tour {
       else if (q.card && q.go) { await this.step(60); await this.tap('#sdTut [data-tut="go"]'); await this.step(60); }
       else if (q.card && q.tapOn) { await this.step(60); await this.tap('#sdTut .vg'); await this.step(3); await this.tap('#sdTut .vg'); await this.step(60); }
       else if (q.card && q.ring) { await this.step(60); const g = await this.p.evaluate(() => { const r = document.getElementById('sdRing'); return [+r.dataset.cx, +r.dataset.cy]; }); await this.at(g[0], g[1]); await this.step(50); }
-      else if (q.perk) await this.tap('#sdPerk .op');
+      else if (q.perk) { await this.step(40); await this.tap('#sdPerk .op'); }
+      else if (await this.js(() => { const p = document.getElementById('sdPerkPill'); return p && !p.classList.contains('hidden'); })) { await this.tap('#sdPerkPill'); await this.step(50); }
       else { await this.step(45); if (i % 6 === 5) await this.p.evaluate(() => { const s = SDUI.state; ['mortar', 'station', 'railgun'].forEach(k => { if (s.levels[k] > 0) SDSim.buy(s, k); }); }); }
     }
   }
@@ -88,10 +89,10 @@ class Tour {
     await T('gun card open', async () => { await this.js(() => SDInRunUI.openGun && SDInRunUI.openGun('mortar')); await this.step(40); });
     await T('gun card to another gun', async () => { await this.js(() => SDInRunUI.openGun && SDInRunUI.openGun('station')); await this.step(40); });
     await T('gun card close', async () => { await this.js(() => SDInRunUI.closeCard()); await this.step(40); });
-    await T('perk offered', async () => { await this.js(() => SDRail.closeSheet()); await this.js(() => { const s = SDUI.state; SDPerks.ensure(s); s.pk.offers.push({ w: 3, ids: SDPerks.list().slice(0, 3).map(p => p.id || p) }); s.pk.offers.push({ w: 6, ids: SDPerks.list().slice(3, 6).map(p => p.id || p) }); }); await this.step(60); });
+    await T('perk offered', async () => { await this.js(() => SDRail.closeSheet()); await this.js(() => { const s = SDUI.state; SDPerks.ensure(s); s.pk.offers.push({ w: 3, ids: SDPerks.list().slice(0, 3).map(p => p.id || p) }); s.pk.offers.push({ w: 6, ids: SDPerks.list().slice(3, 6).map(p => p.id || p) }); }); await this.step(60); await this.tap('#sdPerkPill'); await this.step(60); });
     await T('perk card with upgrades opening under it', async () => { await this.tap('#tabUp'); await this.step(50); await this.tap('#tabUp'); await this.step(80); });
     await T('perk hidden to a pill and back', async () => { await this.tap('#sdPerk .hide'); await this.step(40); await this.tap('#sdPerkPill'); await this.step(40); });
-    await T('perk picked, next one waiting', async () => { await this.tap('#sdPerk .op'); await this.step(60); });
+    await T('perk picked, next one waiting', async () => { await this.step(40); await this.tap('#sdPerk .op'); await this.step(60); });
     await T('last perk picked', async () => { await this.tap('#sdPerk .op'); await this.step(60); });
     await T('EMP', async () => { await this.tap('#sdStrike'); await this.step(50); });
     await T('three toasts, one leaving at a time', async () => { for (const t of ['One', 'Two', 'Three']) { await this.js(x => SDUI.toast(x), t); await this.step(25); } await this.step(190); });

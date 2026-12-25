@@ -245,7 +245,7 @@
   });
 
   /* ---------- perk card ---------- */
-  var shownOffer = null, hiddenOffer = null, lastOffer = null;
+  var shownOffer = null, lastOffer = null;
   function perkHtml(s, o) {
     var h = '<div class="hd"><div><b>PICK A PERK</b><br><span>Lasts this run.' +
       (s.pk.offers.length > 1 ? ' ' + (s.pk.offers.length - 1) + ' more after this.' : '') + '</span></div><button class="hide" data-pk="hide">HIDE</button></div>';
@@ -257,40 +257,45 @@
     var dock = $('dock'), b = dock ? dock.getBoundingClientRect().top : window.innerHeight - 90;
     if (!(b > 100)) b = window.innerHeight - 90;
     var A = window.SDRail, lt = A && A.lowTop ? A.lowTop() : 0; if (lt > 100) b = Math.min(b, lt);   // above the Upgrades / Research panel while it is open
+    if (e === pill) { var tp = document.getElementById('tip'); if (tp) { var tr = tp.getBoundingClientRect(); if (tr.height > 0 && tr.top > 100) b = Math.min(b, tr.top - 4); } }   // above a dock hint ("Prestige ready") instead of under it
     if (overPerk && !perk.classList.contains('hidden')) { var pt = perk.getBoundingClientRect().top; if (pt > 100) b = Math.min(b, pt); }   // the EMP stays in reach while a perk is being chosen
     e.style.bottom = Math.round(window.innerHeight - b + 10) + 'px';
   }
-  var restUntil = 0;
+  var openPerk = false;
   function updatePerk() {
     var s = cur(), o = perksOn() && live() ? PK.offer(s) : null;
     if (o) lastOffer = o;
     // one thing at a time: while the player has a details bubble open, the choice waits (it comes back the moment it closes)
     var A = window.SDRail, bubOpen = !!(A && A.bubble);
-    var show = !!o && !modalOpen() && !bubOpen && !(performance.now() < restUntil);
+    var show = !!o && !modalOpen() && !bubOpen;
     if (!show) { setCls(perk, 'hidden', true); setCls(pill, 'hidden', true); shownOffer = null; return; }
-    var folded = hiddenOffer === o || !!(A && A.isOpen);   // over an open panel the choice is just its pill: card, panel and EMP don't fit a phone together
+    // a choice arrives as its pill and opens only when the player taps it (frame film 2026-12-25, both rounds: popping up at wave
+    // end it took taps meant for EMP or the field, pushed the EMP button away every wave, and covered the planet until picked).
+    // Over an open panel it stays the pill: card, panel and EMP don't fit a phone together.
+    var folded = !openPerk || !!(A && A.isOpen);
     if (!folded && shownOffer !== o) { if (window.SDMotion) window.SDMotion.swap(perk); setHtml(perk, perkHtml(s, o)); shownOffer = o; }
     setCls(perk, 'hidden', folded); setCls(pill, 'hidden', !folded);
+    var n = s.pk && s.pk.offers ? s.pk.offers.length : 1; setText(pill, 'PICK A PERK' + (n > 1 ? ' \u00b7 ' + n : ''));
     placeLow(folded ? pill : perk);
   }
   perk.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
   perk.addEventListener('click', function (ev) {
     var t = ev.target.closest ? ev.target.closest('[data-pk]') : null; if (!t) return;
     var a = t.getAttribute('data-pk'), s = cur(); if (!s || !live()) return;
-    if (a === 'hide') { hiddenOffer = PK.offer(s); updatePerk(); return; }
+    if (a === 'hide') { openPerk = false; updatePerk(); return; }
     var p = PK.pick(s, +a);
     if (p) { if (window.SDAudio) window.SDAudio.cue('perk'); if (window.SDHaptics) window.SDHaptics.play('good'); }
-    if (p) { toast(p.name + ' added'); shownOffer = null; var u = U(); if (u && u.save) u.save(); if (PK.offer(s)) restUntil = performance.now() + 420; }   // the next choice leaves and comes back: a clear beat, and a double tap can't take two
+    if (p) { toast(p.name + ' added'); shownOffer = null; var u = U(); if (u && u.save) u.save(); openPerk = !!PK.offer(s); }   // the next waiting choice takes its place (the card settles a moment first: ui_motion.js)
     updatePerk();
   });
-  pill.addEventListener('click', function () { var A = window.SDRail; if (A && A.isOpen) A.close(); hiddenOffer = null; shownOffer = null; updatePerk(); });
+  pill.addEventListener('click', function () { var A = window.SDRail; if (A && A.isOpen) A.close(); openPerk = true; shownOffer = null; updatePerk(); });
 
   /* ---------- per frame ---------- */
   var nextT = 0, lastS = null;
   function frame(now) {
     requestAnimationFrame(frame);
     var s = cur(), on = live();
-    if (s !== lastS) { lastS = s; closeCard(); hiddenOffer = null; shownOffer = null; lastOffer = null; waves.length = 0; haul = null; }
+    if (s !== lastS) { lastS = s; closeCard(); openPerk = false; shownOffer = null; lastOffer = null; waves.length = 0; haul = null; }
     if (!on) { setCls(btn, 'hidden', true); if (sel) closeCard(); updatePerk(); return; }
     if (now < nextT) return;
     nextT = now + 100;

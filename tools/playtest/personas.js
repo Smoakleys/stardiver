@@ -87,7 +87,7 @@ class Player {
   // do what the prompt on screen asks
   async comply(sample) {
     const card = this.tutCard(sample) || sample.surfaces.find(s => s.key === '#sdPerk');
-    if (!card) return false;
+    if (!card) { const pill = sample.surfaces.find(s => s.key === '#sdPerkPill'); if (pill && pill.rect) { await this.tapRect(pill.rect, 'comply'); return true; } return false; }
     const P = this.prompt[card.key] || (this.prompt[card.key] = { since: Date.now(), tries: 0, last: 0, pick: 0 });
     if (Date.now() - P.since < 1400 || Date.now() - P.last < 1100) return true;   // reading it
     P.last = Date.now(); P.tries++;
