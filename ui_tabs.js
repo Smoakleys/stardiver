@@ -171,6 +171,8 @@
     '.gb .lv{position:absolute;right:' + PADX + 'px;top:6px;height:22px;line-height:22px;font-weight:600;white-space:nowrap;text-align:right;pointer-events:none}',
     '.gb .lv svg{width:20px;height:20px;margin-top:2px;stroke-width:2.2;color:var(--rg);fill:none;stroke:currentColor;stroke-linecap:round}',
     '.gb.wide .art{opacity:.35}',
+    '.gb .tn{position:absolute;left:' + PADX + 'px;right:' + PADX + 'px;top:6px;font-size:11px;line-height:12.5px;font-weight:600;color:var(--ww);white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;pointer-events:none;hyphens:auto}',
+    '.gb .tn~.lv{display:none}.gb:has(.tn) .art{display:none}.gb.far .tn{color:var(--wd)}.gb.own .tn{color:var(--em)}',
     '.gb .ct{position:absolute;left:' + PADX + 'px;right:' + PADX + 'px;bottom:7px;height:20px;display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--rg);white-space:nowrap;pointer-events:none}',
     '.gb .ct .mk{flex:none;display:inline-block;width:7px;height:7px;margin-right:6px;background:var(--rg);transform:rotate(45deg)}',
     '.gb .ct .mk.sp{transform:none;width:8px;height:9px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}',
@@ -267,6 +269,7 @@
     '#cmdLine .hex{display:none}',   // one number (owner 2026-12-16): the wave IS the level, so the line only shows the next unlock
     '#cmdLine .cbar{flex:1;height:4px;border-radius:2px;background:rgba(255,198,90,.18);overflow:hidden}#cmdLine .cbar i{display:block;height:100%;background:#ffc65a;transform-origin:left center}',
     '#cmdLine .cgoal{font-size:11px;font-weight:600;letter-spacing:.1em;white-space:nowrap;font-variant-numeric:tabular-nums}',
+    '#cmdLine.foe .cgoal{color:#ff8a9b}',
     '#cmdLine .crew{position:relative;width:22px;height:22px;flex:none;border-radius:50%;border:1px dashed rgba(255,198,90,.6);color:#ffc65a;overflow:hidden}',
     '#cmdLine .crew i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background-size:800% 400%;background-repeat:no-repeat}',
     '#cmdLine .crew svg{position:absolute;inset:3px;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}',
@@ -385,9 +388,12 @@
   function statLines(s, k) {
     var out = [], ir = IR();
     if (k === 'defense') {
-      var L = s.defense || 0, rep0 = E2.repairOf(s), sh0 = Sim.shieldMax ? Sim.shieldMax(s) : 0, sh1, rep1;
-      s.defense = L + 1; try { rep1 = E2.repairOf(s); sh1 = Sim.shieldMax ? Sim.shieldMax(s) : 0; } finally { s.defense = L; }
-      if (Math.round(sh1) !== Math.round(sh0)) out.push(['Shield', commas(Math.round(sh0)), commas(Math.round(sh1))]);
+      // the shield as Defense's own boost: the shield itself also grows with the guns and the wave and refills as it is hit, so
+      // "64 -> 80" drifted with no buy (round 3: three testers thought it was a bug)
+      var L = s.defense || 0, rep0 = E2.repairOf(s), sh0 = E2.shieldMult(s), sh1, rep1;
+      s.defense = L + 1; try { rep1 = E2.repairOf(s); sh1 = E2.shieldMult(s); } finally { s.defense = L; }
+      var pc = function (m) { return '+' + Math.round((m - 1) * 100) + '%'; };
+      if (pc(sh1) !== pc(sh0)) out.push(['Shield', pc(sh0), pc(sh1)]);
       out.push(['Repair per wave', String(rep0), String(rep1)]);
       return out;
     }
@@ -410,6 +416,13 @@
       if (g > bg + 1e-6) { bg = g; best = ls[i]; }
     }
     return best;
+  }
+  // a row keeps naming the same stat while that stat still changes (round 3: the Mortar's line flipped RATE / DAMAGE / GUNS
+  // between levels and buy amounts, and players could not tell what they were buying); a new gun or drone still wins
+  function sticky(t, ls) {
+    for (var i = 0; i < ls.length; i++) if (ls[i][0] === 'Guns' || ls[i][0] === 'Drones') return ls[i];
+    if (t._lab) for (var j = 0; j < ls.length; j++) if (ls[j][0] === t._lab) return ls[j];
+    var b = biggest(ls); if (b) t._lab = b[0]; return b;
   }
   // the stats n levels from now (what a ×10 / MAX press gives), exact
   function statLinesAt(s, k, n) {
@@ -605,7 +618,7 @@
         if (ns && ns.rows[0]) rows = oneRow(ns.rows[0][0], trimNum(ns.rows[0][1]), R.row, 13);
       } else {
         var ls = pl.n > 1 ? statLinesAt(s, k, pl.n) : statLines(s, k);
-        var bl = k === 'defense' ? ls[0] : biggest(ls); if (bl) rows = rowHtml(bl[0], bl[1], bl[2], R.row, 13);
+        var bl = k === 'defense' ? ls[0] : sticky(t, ls); if (bl) rows = rowHtml(bl[0], bl[1], bl[2], R.row, 13);
       }
       setHtml(t.st, rows);
       if (t._tg !== '') { t._tg = ''; setHtml(t.tg, ''); }
@@ -766,7 +779,7 @@
     var rroom = BUB_IN - (nm ? measure(nm, np, 0.14) + 8 : 0);
     return '<div class="r1"><b style="font-size:' + (np || 11) + 'px" data-room="' + room + '" data-ls="0.14">' + esc(nm) + '</b><span style="font-size:' + rightPx + 'px" data-room="' + rroom + '">' + right + '</span></div>';
   }
-  function whenHtml() { return '<div class="when">' + svg16('flag') + '<span style="font-size:11px" data-room="' + (BUB_IN - 18) + '" data-ls="0.14">AFTER THIS RUN</span></div>'; }
+  function whenHtml() { return '<div class="when">' + svg16('flag') + '<span style="font-size:11px" data-room="' + (BUB_IN - 18) + '" data-ls="0.14">BUY BETWEEN RUNS</span></div>'; }
   function renderBubble() {
     var it = bub.on; if (!it) return;
     var u = U(), s = u && u.state, meta = u && u.meta, h = '';
@@ -930,7 +943,7 @@
   // one research view: section chips, SP, and the buttons in a grid (the Research panel in a run, the tree screen between runs)
   function RView(root, inTree) {
     var grid = true, v = { root: root, grid: grid, tree: !!inTree, sec: 'mortar', key: '', btns: {}, lockKey: '' };
-    root.innerHTML = (inTree ? '' : '<div class="rs-when hidden">' + svg16('flag') + '<span style="font-size:11px" data-room="300" data-ls="0.14">AFTER THIS RUN</span></div>') +
+    root.innerHTML = (inTree ? '' : '<div class="rs-when hidden">' + svg16('flag') + '<span style="font-size:11px" data-room="300" data-ls="0.14">BUY BETWEEN RUNS</span></div>') +
       '<div class="rs-top"><div class="rs-secs" style="display:flex;gap:6px"></div><span class="rs-sp"><i class="mk"></i><em></em></span></div>' +
       '<div class="' + (grid ? 'rs-grid' : 'rs-rail') + '"></div><div class="rs-lock hidden"></div>';
     v.when = root.querySelector('.rs-when'); v.secs = root.querySelector('.rs-secs'); v.sp = root.querySelector('.rs-sp em'); v.spBox = root.querySelector('.rs-sp');
@@ -951,7 +964,7 @@
   }
   function rsBtnHtml(it) {
     var glyph = it.kind === 'tier' ? (it.fork ? (it.pick ? 'node2b' : 'node2a') : (it.own ? 'node1f' : 'node1')) : it.kind === 'mast' ? 'star' : it.kind === 'perm' ? it.k : 'trophy';
-    return artHtml('_', glyph) + '<b class="lv"></b><span class="ct"><i class="mk sp"></i><em></em></span>';
+    return artHtml('_', glyph) + (it.kind === 'tier' ? '<span class="tn"></span>' : '') + '<b class="lv"></b><span class="ct"><i class="mk sp"></i><em></em></span>';
   }
   function renderView(v) {
     var u = U(), meta = u && u.meta; if (!meta) return;
@@ -990,7 +1003,10 @@
       var b = v.btns[it.id]; if (!b) return; b._it = it;
       var lvE = b.querySelector('.lv'), ct = b.querySelector('.ct em'), mk = b.querySelector('.ct .mk'), art = b.querySelector('.art svg');
       var can = rsCan(meta, it), own = false, far = false, mx = false, top = '', bot = '', tick = false;
-      if (it.kind === 'tier') { own = it.own; far = !it.own && !it.next; top = String(it.t + 1); bot = own ? '' : commas(it.cost); tick = own;
+      if (it.kind === 'tier') { own = it.own; far = !it.own && !it.next; top = ''; bot = own ? '' : commas(it.cost); tick = own;
+        // the node's name on the tile (round 3: every tester called the grid of numbered dots wordless)
+        var ops = D.tree.branches[it.wp][it.t], tnE = b.querySelector('.tn'), tnm = it.fork && !(own && it.pick !== undefined) ? ops.map(function (o) { return o.name; }).join(' or ') : ops[it.pick || 0].name;
+        if (tnE && tnE._t !== tnm) { tnE._t = tnm; tnE.textContent = tnm; }
         var g = it.fork ? (it.pick ? 'node2b' : 'node2a') : (own ? 'node1f' : 'node1'); if (art && art._g !== g) { art._g = g; art.innerHTML = G[g]; } }
       else if (it.kind === 'mast') { top = String(it.lv); bot = commas(it.cost); }
       else if (it.kind === 'perm') { mx = it.lv >= it.max; top = String(it.lv); bot = mx ? 'MAX' : commas(it.cost); }
@@ -1132,13 +1148,14 @@
     var meta = s.meta, g = CMD.goal(meta, s), n = g.next, f = 1, goal = '';
     fitText(cLv, String(CMD.commander(meta, s)), 20, 12, 9, 0);
     if (n) {
-      if (n.sp && n.have >= n.wave) { goal = commas(n.sp) + ' SP'; f = Math.max(0, Math.min(1, n.haveSp / n.sp)); }
-      else { var nk = n.adds[0] || n.foes[0]; goal = (nk ? String(CMD.info(nk).name).toUpperCase() + ' \u00b7 ' : '') + 'WAVE ' + g.wave; f = Math.max(0, Math.min(1, (Math.min(g.have, g.wave) - g.base) / Math.max(1, g.wave - g.base))); }
+      if (n.sp && n.have >= n.wave) { setCls(cmdLine, 'foe', false); goal = commas(n.sp) + ' SP'; f = Math.max(0, Math.min(1, n.haveSp / n.sp)); }
+      else { var nk = n.adds[0] || n.foes[0], foe = !n.adds[0] && !!n.foes[0];   // a threat reads as one (round 3: testers hunted the shop for a Warden to buy)
+        goal = (nk ? String(CMD.info(nk).name).toUpperCase() + (foe ? ' ATTACKS' : '') + ' \u00b7 ' : '') + 'WAVE ' + g.wave; setCls(cmdLine, 'foe', foe); f = Math.max(0, Math.min(1, (Math.min(g.have, g.wave) - g.base) / Math.max(1, g.wave - g.base))); }
       var k = n.adds[0] || n.foes[0] || '', rk = k + '|' + n.lv;
       if (cRew._k !== rk) { cRew._k = rk; if (window.SDMotion) window.SDMotion.swap(cRew); cRew.innerHTML = SPR[k] ? sprite(k, 22) : '<svg viewBox="0 0 16 16">' + (I16[k] || I16.pref) + '</svg>'; }
       cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s) + ', next unlock at ' + goal.toLowerCase() + ': ' + n.adds.map(function (x) { return CMD.info(x).name; }).join(', '));
     } else {
-      goal = '+' + g.sp + ' SP \u00b7 WAVE ' + g.wave; f = Math.max(0, Math.min(1, (g.have - g.base) / Math.max(1, g.wave - g.base)));
+      setCls(cmdLine, 'foe', false); goal = '+' + g.sp + ' SP \u00b7 WAVE ' + g.wave; f = Math.max(0, Math.min(1, (g.have - g.base) / Math.max(1, g.wave - g.base)));
       if (cRew._k !== 'award') { cRew._k = 'award'; cRew.innerHTML = '<svg viewBox="0 0 20 20">' + I16.awards + '</svg>'; }
       cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s) + ', clear wave ' + g.wave + ' for ' + g.sp + ' SP');
     }

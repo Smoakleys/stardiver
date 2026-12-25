@@ -67,6 +67,8 @@
     '#pips,#sndBtn,#spacer{display:none !important}',
     // planet health: number over the health bar, the shield bar under it
     '#sdhHpRow{display:flex;align-items:center;gap:6px;height:16px}',
+    // named, like WAVE in the middle (round 3: four of five testers read the bare 800 as money, or could not tell the two bars apart)
+    '#sdhLbl{font-size:10px;letter-spacing:.24em;line-height:1;color:var(--dim);margin-bottom:3px;white-space:nowrap}#sdhLbl i{font-style:normal;color:rgba(120,200,255,.9)}',
     '#sdhHpRow svg{width:13px;height:13px;flex:none;fill:none;stroke:var(--dim);stroke-width:1.5}',
     '#sdhHp{font-size:15px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:nowrap;transition:color .3s}',
     '#sdhHp.low{color:var(--crimson)}#sdhHp.hit{color:#ff8a9b}',
@@ -74,7 +76,9 @@
     '#sdhHpBar{height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}',
     '#sdhHpBar i{display:block;height:100%;background:rgba(233,238,246,.85);transform-origin:left center;transition:transform .25s linear,background .3s}',
     '#sdhHpBar.low i{background:var(--crimson)}',
-    '#hudL #shield{position:static;height:3px;display:block}#hudL #shield b{display:none}#hudL #shield .tr{height:3px;border-radius:2px}',
+    '#hudL #shield{position:static;height:3px;display:block}#hudL #shield b{display:none}#hudL #shield .tr{height:3px;border-radius:2px;background:rgba(120,200,255,.14)}',
+    '#hudL #shield .tr i{background:rgba(120,200,255,.9);box-shadow:0 0 6px rgba(120,200,255,.5)}',
+    '#hudL #shield.down .tr{background:rgba(226,52,79,.16)}#hudL #shield.hit .tr i{background:#e6f6ff}',
     // scrap over SP, right-aligned
     '#hudR #res{flex-direction:column;align-items:flex-end;gap:3px;padding-top:0}',
     '#hudR #scrapVal{font-size:15px;line-height:16px}#hudR #spBox{font-size:11px;letter-spacing:.1em}',
@@ -124,6 +128,7 @@
     var bars = el('div'); bars.id = 'sdhBars';
     hpBar = el('div'); hpBar.id = 'sdhHpBar'; hpBar.appendChild(el('i')); bars.appendChild(hpBar);
     var shEl = $('shield'); if (shEl) bars.appendChild(shEl);
+    var lb = el('div'); lb.id = 'sdhLbl'; lb.innerHTML = 'PLANET <i>\u00b7 SHIELD</i>'; L.appendChild(lb);
     L.appendChild(hr); L.appendChild(bars);
     C.appendChild(waveLbl); var pg = $('prog'); if (pg) C.appendChild(pg);
     var res = $('res'), gear = $('gearBtn'); if (res) R.appendChild(res); if (gear) R.appendChild(gear);

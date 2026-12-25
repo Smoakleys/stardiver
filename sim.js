@@ -1036,8 +1036,8 @@ function holdReplay(s) {
   if (STK && r.strike) STK.restore(s, r.strike);
   if (c || s.t >= r.to - 1e-6) s.replay = null;
 }
-function resolveWave(s, maxT, dt, onEvents) {
-  const out = { ran: 0, cleared: false, overrun: false, w: s.wave, bonus: 0, perfect: false };
+function resolveWave(s, maxT, dt, onEvents, stopIf) {
+  const out = { ran: 0, cleared: false, overrun: false, held: false, w: s.wave, bonus: 0, perfect: false };
   if (s.overrun || s.phase === 'break') return out;
   dt = dt || 1 / 30;
   while (out.ran < maxT) {
@@ -1048,6 +1048,7 @@ function resolveWave(s, maxT, dt, onEvents) {
     s.events.length = 0;
     if (s.overrun) { out.overrun = true; break; }
     if (out.cleared) break;
+    if (stopIf && stopIf(s)) { out.held = true; break; }   // the caller stops it here (away play: the planet nearly lost)
   }
   s.replay = null;
   return out;

@@ -160,7 +160,7 @@ function noteStart() {
 // A boss is the exception (blind review 2026-12-23: the first Warden came and died unannounced, its intro played on the next
 // wave's): it goes ahead of other enemies and waits only BOSS_GAP s after the last intro. A held intro moves on by itself
 // after HOLD_MAX s without a tap, so an unattended phone never sits in slow motion while the planet is hit.
-var BREATHE = 6, DEF_GAP = 1, BOSS_GAP = 2, HOLD_MAX = 6, STALE = 40, zFor = null, zMax = 0;
+var BREATHE = 6, DEF_GAP = 1, BOSS_GAP = 2, HOLD_MAX = 6, STALE = 40, GUN2_LATE = 2.5, zFor = null, zMax = 0;
 function isBoss(q) { return !q.def && !!q.bot && (q.bot.boss || q.bot.type === 'super' || q.key === 'boss' || q.key === 'super'); }
 function rank(q) { return q.key === 'def:mortar' ? -1 : q.def ? 0 : isBoss(q) ? 0.5 : 1; }
 // mode: 'def' = only the player's own buys, 'pri' = buys and bosses, falsy = anything
@@ -254,7 +254,7 @@ function handle(evs, s, meta, dtReal) {
     var was = gunN[gw], n = cnt[gw] || 0, gk = 'gun2:' + gw;
     if (was !== undefined && n >= 2 && was < 2 && !s.overrun && !s.ended && !seen(meta, gk) && !queued(gk)) {
       var bonus = Math.round(100 * (((root.SD_DATA || {}).gunBonus) || 0));
-      queue.unshift({ key: gk, def: true, wp: gw, tag: { name: 'SECOND ' + GUN_NAMES[gw], role: bonus ? '+' + bonus + '% fire rate' : 'more coverage' } });
+      queue.unshift({ key: gk, def: true, wp: gw, age: 0, gun2: 1, tag: { name: 'SECOND ' + GUN_NAMES[gw], role: 'two guns now' } }); boughtAt = nowS();   // it answers the buy: plays on it, like a build
     }
     gunN[gw] = n;
   }
@@ -284,6 +284,10 @@ function handle(evs, s, meta, dtReal) {
   var zs = 0; for (var zi = 0; zi < (s.zones || []).length; zi++) zs += Math.max(0, +s.zones[zi] || 0);
   if (s !== zFor) { zFor = s; zMax = 0; } if (zs > zMax) zMax = zs;
   var dire = zMax > 0 && zs < zMax * 0.2;
+  // a second gun that could not play on its buy (round 3: "Second Railgun" landed 5-7 s later, over whatever came next, once
+  // over a boss's arrival) is said in a line instead of taking the screen late
+  for (var gi = queue.length - 1; gi >= 0; gi--) { var gq = queue[gi]; if (!gq.gun2) continue; gq.age = (gq.age || 0) + dt;
+    if (gq.age > GUN2_LATE) { seenMap(meta)[gq.key] = 1; queue.splice(gi, 1); var Ut = root.SDUI; if (Ut && Ut.toast) { try { Ut.toast(gq.tag.name.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }) + ' \u00b7 two guns now'); } catch (e) { /* never breaks the intro */ } } } }
   for (var qi = queue.length - 1; qi >= 0; qi--) { var qq = queue[qi]; if (qq.def) continue; qq.age = (qq.age || 0) + dt; if (qq.age > STALE) { seenMap(meta)[qq.key] = 1; queue.splice(qi, 1); } }
   if (dire && !defWaiting()) { hudSync(); return; }
   if (!cur && gapOK() && queue.length && nowS() - lastDown < TAP_CALM) calmWait += dt; else if (cur || !queue.length) calmWait = 0;
