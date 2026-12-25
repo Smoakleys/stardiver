@@ -149,7 +149,7 @@
     '.ds .buy.poor{color:rgba(255,198,90,.55)}.ds .buy.poor .sv{opacity:1}',
     '.ds .buy.max{border-style:dashed;border-color:rgba(255,240,200,.2);background:transparent;color:var(--wd)}.ds .buy.max .mk,.ds .buy.max svg{display:none}',
     '.ds .buy.held{filter:brightness(1.12)}',
-    '.ds .buy.flash{animation:gbFlash .6s ease-out}.ds .buy.shake{animation:shake .25s}',
+    '.ds .buy.flash{animation:gbFlash .6s ease-out}.ds .buy.shake{animation:shake .25s}.ds .pop.need{color:#ffb4a0;white-space:nowrap;font-size:12px !important}',
     '.ds .pop{position:absolute;right:' + Math.round(BUYW / 2) + 'px;top:8px;transform:translateX(50%);font-weight:800;font-size:15px;color:var(--ww);text-shadow:0 0 8px rgba(255,198,90,.9);pointer-events:none;animation:dsPop .7s ease-out forwards}',
     '@keyframes dsPop{0%{opacity:0;transform:translate(50%,8px) scale(.7)}20%{opacity:1;transform:translate(50%,0) scale(1.15)}100%{opacity:0;transform:translate(50%,-18px) scale(1)}}',
     '.ds.lock{justify-content:center;gap:10px;height:' + LOCK_H + 'px;border-style:dashed;border-color:rgba(255,240,200,.22);background:transparent;color:var(--wd)}',
@@ -340,7 +340,9 @@
     var out = [];
     if (!s || !s.levels) return out;
     for (var i = 0; i < ALLW.length; i++) if (wOpen(s, ALLW[i])) out.push(ALLW[i]);
-    if (defOn() && E2.defOpen(s)) out.push('defense');
+    // Defense keeps one place (third, where it opens), and each new gun joins at the end: rows never move down under the
+    // thumb (2026-12-25 review: five testers pressed where Defense had been and bought the gun inserted above it)
+    if (defOn() && E2.defOpen(s)) out.splice(Math.min(2, out.length), 0, 'defense');
     return out;
   }
   function isBuilt(s, k) {
@@ -497,7 +499,9 @@
   }
   function anim(b, c) { b.classList.remove(c); void b.offsetWidth; b.classList.add(c); }
   // buy amount: x1, x10 or as many as you can afford (MAX); one tap buys that many, or nothing if x10 is not affordable yet
-  var MULT = [1, 10, 'max'], multI = 0;
+  var MULT = [1, 10, 'max'], MUL_KEY = 'stardiver_pd_buymul', multI = 0;   // the buy amount is the player's setting: kept across runs and app restarts
+  try { multI = Math.max(0, Math.min(MULT.length - 1, +localStorage.getItem(MUL_KEY) || 0)); } catch (e) { multI = 0; }
+  function keepMul() { try { localStorage.setItem(MUL_KEY, String(multI)); } catch (e) { /* storage blocked */ } }
   function setLv(s, k, L) { if (k === 'defense') s.defense = L; else s.levels[k] = L; }
   // what one press buys now: n levels for cost (exact), and whether it can
   function plan(s, k) {
@@ -520,15 +524,17 @@
     var pl = plan(s, k), got = 0;
     if (pl.can) for (var i = 0; i < pl.n; i++) { if (!buy1(s, k)) break; got++; }
     var ok = got > 0, t = tiles[k];
-    if (t) { if (ok) { anim(t.btn, 'flash'); popLv(t, got); } else if (!quiet) anim(t.btn, 'shake'); }
+    if (t) { if (ok) { anim(t.btn, 'flash'); popLv(t, got); }
+      else if (!quiet) { anim(t.btn, 'shake'); if (!maxed(s, k)) popLv(t, 0, Math.max(1, Math.ceil(pl.cost - s.scrap)));   // can't pay: say how much more, at the finger
+        if (window.SDAudio) window.SDAudio.cue('deny'); if (window.SDHaptics) window.SDHaptics.play('deny'); } }
     if (ok) seenNew[k] = 1;
     refresh();
     return ok;
   }
   // "+1" / "+10" rises off the button
-  function popLv(t, n) {
-    if (document.body.classList.contains('sdh-calm')) return;
-    var p = el('i', 'pop', '+' + n); p.style.fontSize = '15px'; p.setAttribute('data-room', String(BUYW)); t.sec.appendChild(p);
+  function popLv(t, n, need) {
+    if (document.body.classList.contains('sdh-calm') && !need) return;
+    var p = el('i', 'pop' + (need ? ' need' : ''), need ? '\u25c6 ' + fmt(need) + ' more' : '+' + n); p.style.fontSize = '15px'; p.setAttribute('data-room', String(BUYW)); t.sec.appendChild(p);
     setTimeout(function () { if (p.parentNode) p.parentNode.removeChild(p); }, 750);
   }
 
@@ -1062,7 +1068,7 @@
   function paintMul() { var m = MULT[multI]; setHtml(mulBtn, '<small>BUY</small>' + (m === 'max' ? 'MAX' : '×' + m)); mulBtn.setAttribute('aria-label', 'Buy amount ' + (m === 'max' ? 'max' : m)); }
   paintMul();
   mulBtn.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
-  mulBtn.addEventListener('click', function (ev) { ev.stopPropagation(); multI = (multI + 1) % MULT.length; paintMul(); refresh(); });
+  mulBtn.addEventListener('click', function (ev) { ev.stopPropagation(); multI = (multI + 1) % MULT.length; keepMul(); paintMul(); refresh(); });
   shX.addEventListener('click', function (ev) { ev.stopPropagation(); closeSheet(); });
   // the grab handle: swipe down (or tap) closes; a short pull springs back
   var drag = null, SWIPE_PX = 60;
@@ -1219,7 +1225,7 @@
     btnEl: function (k) { var t = tiles[k]; return t && t.sec.parentNode === listBox ? t.btn : (lockTile && lockTile.tz && (lockTile.tz.k === k || k === 'lock') ? lockTile.sec : null); },
     infoEl: function (k) { var t = tiles[k]; return t && t.sec.parentNode === listBox ? t.sec : null; },
     chipsEl: function (k) { k = k || curK; return tab === 'up' && bub.on && bub.on.kind === 'gun' && bub.on.k === k ? bubEl.querySelector('.tsel') : null; },
-    get mult() { return MULT[multI]; }, setMult: function (i) { multI = Math.max(0, Math.min(MULT.length - 1, i | 0)); paintMul(); refresh(); }, mulEl: function () { return mulBtn; }, plan: function (k) { var u = U(), s = u && u.state; return s && s.levels ? plan(s, k) : null; },
+    get mult() { return MULT[multI]; }, setMult: function (i) { multI = Math.max(0, Math.min(MULT.length - 1, i | 0)); keepMul(); paintMul(); refresh(); }, mulEl: function () { return mulBtn; }, plan: function (k) { var u = U(), s = u && u.state; return s && s.levels ? plan(s, k) : null; },
     lockEl: function () { return lockTile ? lockTile.sec : null; },
     // where the strike button and the perk card sit: above the panel while it is open
     lowTop: function () { return tab ? LY.top : 0; },

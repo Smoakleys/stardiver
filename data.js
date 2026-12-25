@@ -228,7 +228,9 @@ const D = {
   // away pay (owner, 2026-12-23: "Yes, scrap with a cap"): scrap for time away, from welcomeAfter s on. payCap s away (8 h) pays `payWaves`
   // full wave's scrap at the run's current wave, less time pays its share; no waves won, no SP. With no run standing the time is kept
   // (meta.away) and paid into the next run.
-  idle: { maxSim: 900, dt: 1 / 30, minAway: 2, welcomeAfter: 900, payCap: 8 * 3600, payWaves: 1 },
+  idle: { maxSim: 900, dt: 1 / 30, minAway: 2, welcomeAfter: 900, payCap: 8 * 3600, payWaves: 1,
+          awayRate: 0.5, awayWavesPerHour: 4 },   // away pay = this share of the run's live scrap per second, per second away (to payCap), capped at
+          // what the next (awayWavesPerHour x hours) waves pay. THE knobs for away pay (coordinator's pick 2026-12-25; uncapped, 3 h bought 30x a run's scrap)
   // ---- enemies and defense (#8, #12): enemies2.js. on = master switch; each feature has its own switch (A/B measurement) ----
   // The new types join D.bots at sim init.
   enemies2: {
