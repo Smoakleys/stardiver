@@ -55,7 +55,8 @@ const D = {
   shield: { base: 60, perLevel: 4, perWave: 0.5, regen: 0.05, regenDelay: 2.5, downDelay: 4, r: 61,
             dmgAt: w => 1 + 0.05 * (soft(w) - 1),   // enemy shot damage to the shield: x(1 + 0.05(w-1)) to wave 30, then half that slope
             zoneMult: 1.2,                            // shield down: a zone takes gun.dmg x zoneMult (wave-1 value, no wave growth, like a leak)
-            mountR: 10, down: [1, 2], hitFlash: 0.3, noKnock: ['needle'] },  // shield down: mounts within mountR pt of an impact go offline this many s (needles only flash)
+            mountR: 10, down: [1, 2], hitFlash: 0.3, noKnock: ['needle'],   // shield down: mounts within mountR pt of an impact go offline this many s (needles only flash)
+            ram: { mite: 1.5, any: 1 } },   // a rammer hitting the shield costs it leak x this (x dmgAt); Droppers and bosses go through
   // squads and fronts: a wave arrives as organized squads from several directions at once. Squads warp in and mass
   // in a staging band just past every gun's reach, then go in together on an assault order. On the way in Mites fly
   // in formation; at skirmish range they break off, hold and trade fire for a few seconds, then dive.
@@ -271,9 +272,9 @@ const D = {
       from: { boss: 8, super: 30 },   // first wave whose Warden / Dreadnought has phases
       boss:  [{ at: 0.5, name: 'firing faster', rof: 1.4 }, { at: 0.25, name: 'calling Mites', mites: 3 }],
       super: [{ at: 0.6, name: 'launching more Mites', launch: 1.3 }, { at: 0.3, name: 'heavy bombing', salvo: 2 }] },
-    // Defense (#12), bought with scrap in the run from wave `from`: each level +shield of the shield's max, and at every wave clear each
+    // Defense (#12), bought with scrap in the run from wave `from`: level L adds shield x L^curve of the shield's max, and at every wave clear each
     // zone still standing is repaired by repair x level HP. No top level. cost = costBase x costGrowth^level
-    def: { from: 6, costBase: 25, costGrowth: 1.45, shield: 0.05, repair: 2 },   // no level cap (owner, 2026-12-15); the price curve is the limit
+    def: { from: 2, costBase: 5, costGrowth: 1.6, shield: 0.25, curve: 0.4, repair: 2 },   // no level cap (owner, 2026-12-15); the price curve is the limit
     // shield down: heavy rounds knock the guns they hit offline for `down` s (other rounds keep D.shield.down)
     knockout: { heavy: ['slug', 'torpedo', 'bomb', 'bolt'], down: [2, 3.2] }
   },
@@ -327,18 +328,18 @@ const D = {
   // early: spawn window (s) of waves 1-3 for a commander below Command Core earlyBelow (shorter, quicker first wins).
   command: {
     on: true, name: 'Command Core',
-    early: [16, 20, 24], earlyBelow: 4,   // the short first waves are for Command Core levels 1-3 only
+    early: [16, 20, 24], earlyBelow: 5,   // the short first waves are for Command Core levels 1-4 only (a commander who hasn't reached wave 5)
     // waves 1-50 (owner, 2026-12-16: one number, the level IS the wave; plan 1-50 with no dead stretch): something new every 2-4
     // waves to 44, every weapon by 34, every enemy by 44. No SP gates (a level is a wave reached, nothing else).
     levels: [
       { lv: 1, wave: 0, adds: ['mortar'], foes: ['mite'], mounts: { mortar: 99, railgun: 99 }, fronts: 1 },   // guns come from level milestones now, not from Command levels
-      { lv: 2, wave: 3, adds: ['station'], foes: ['dropper'], fronts: 2 },
+      // Defense the wave after the first: wave 1 shows Mites slipping past one Mortar and ramming the shield, so the answer
+      // (a stronger shield) opens as soon as the player has felt the problem (Bridger 2026-12-25: teach upgrades through felt problems)
+      { lv: 2, wave: 2, adds: ['defense'] },
+      { lv: 3, wave: 3, adds: ['station'], foes: ['dropper'], fronts: 2 },
       // the EMP a wave before the first Warden: it is learned on a swarm, and the Warden gets a wave to itself
-      { lv: 3, wave: 4, adds: ['strike'] },
-      { lv: 4, wave: 5, foes: ['boss'] },
-      // Defense at wave 6, a wave after the first Warden rams (blind review 2026-12-23: bosses rammed for 100 a hit from wave 5 and
-      // the only way to toughen the planet opened at 15, with 63 of 800 health left). Stats stays at 15.
-      { lv: 5, wave: 6, adds: ['defense'] },
+      { lv: 4, wave: 4, adds: ['strike'] },
+      { lv: 5, wave: 5, foes: ['boss'] },
       { lv: 6, wave: 7, adds: ['railgun'], foes: ['bulwark'], fronts: 3 },
       { lv: 7, wave: 9, adds: ['pref', 'focus'], fronts: 0 },
       { lv: 8, wave: 10, adds: ['perks'], foes: ['hive', 'super'] },

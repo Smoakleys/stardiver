@@ -554,7 +554,7 @@
   function renderSections(s) {
     var list = items(s), tz = teaser(s), key = list.join(',') + '|' + (tz ? tz.k + tz.lv : '') + '|' + LY.secIn;
     if (key !== order) {
-      var had = lastRows; lastRows = list.slice();
+      var had = lastRows, keepY = listBox.scrollTop || 0; lastRows = list.slice();
       order = key; listBox.innerHTML = '';
       for (var i = 0; i < list.length; i++) { var t0 = tiles[list[i]] || makeTile(list[i]); t0._k = null; listBox.appendChild(t0.sec);
         if (had && had.indexOf(list[i]) < 0 && t0.sec.animate) t0.sec.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' }); }   // unlocked while the panel is open: it comes in, not pops in
@@ -562,6 +562,7 @@
       else lockTile = null;
       listBox.appendChild(padEl);
       sizeSections();
+      if (keepY && listBox.scrollTop !== keepY) listBox.scrollTop = keepY;   // emptying the list reset its scroll: the rows jumped under the finger when something unlocked with the panel open
       if (bub.on && bub.on.kind === 'lock' && !tz) closeBubble();
     }
     var R = secRooms();

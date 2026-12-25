@@ -54,7 +54,7 @@ class Player {
   // spend scrap like a sensible player would, once the opening lessons are done
   async autobuy(sample, build) {
     if (Date.now() - this.lastBuy < 1500 || sample.screen !== 'run' || sample.ended) return;
-    const t = sample.tut || {}; if (!(t.skip || t.main >= 8)) return;
+    const t = sample.tut || {}; if (!(t.skip || t.main >= 6)) return;   // 6 opening steps (ui_tutorial MAIN)
     this.lastBuy = Date.now();
     await this.page.evaluate(build => {
       const u = window.SDUI, s = u.state, Sim = window.SDSim; if (!s) return;

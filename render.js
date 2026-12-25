@@ -3244,7 +3244,7 @@ function frame(s, events, dtReal) {
   drawIntroBars();   // letterbox bars and the name tag go over everything
 }
 
-Object.assign(API, { init, resize, frame, addTrauma, worldToScreen, screenToWorld, fmt, timeScaleHint: 1, assetsReady: 0,
+Object.assign(API, { init, resize, frame, addTrauma, slowBeat, worldToScreen, screenToWorld, fmt, timeScaleHint: 1, assetsReady: 0,
   getView: () => ({ x: camX, y: camY, zoom, K, cx, cy }), _mounts: () => MST,
   perf: () => ({ dpr, deviceDpr: reqDpr, w: canvas ? canvas.width : 0, h: canvas ? canvas.height : 0, steppedDown: resI, sky: bgHeld }), _gov: gov });
 root.SDRender = API;
