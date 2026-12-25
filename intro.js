@@ -115,7 +115,7 @@ function startDef(s, meta, q) {
   }
   var k = q.tag || DEFS[q.wp];
   cur = { key: q.key, def: q.wp, bot: null, type: 'def', t: 0, tag: { name: k.name, role: k.role, text: k.name + ' \u00b7 ' + k.role }, prev: prev, sx: sx, sy: sy,
-    ended: false, endT: 0, took: g ? g.took : 0, returned: false, rel: Infinity, wait: 0, tapA0: 0, x: p.x, y: p.y, size: 16, elite: false, zoom: z, slow: calm() ? SLOW_CALM : SLOW };
+    ended: false, endT: 0, took: g ? g.took : 0, returned: false, rel: Infinity, wait: 0, tapA0: 0, meta: meta, q: q, x: p.x, y: p.y, size: 16, elite: false, zoom: z, slow: calm() ? SLOW_CALM : SLOW };
   played++; noteStart();
   var A = root.SDAudio; if (A && typeof A.cue === 'function') { try { A.cue('intro', p.x, p.y); } catch (e) { /* sound never breaks this */ } }
   return true;
@@ -136,7 +136,7 @@ function start(s, meta, q) {
     C.pinTo(b.x, b.y, sx, sy, bz, PUNCH, 'intro', 'out');
     var np = C.get().pin; if (np) { sx = np.sx; sy = np.sy; }   // the resolved screen point, so per-frame re-pins keep the same key
   }
-  cur = { key: q.key, bot: b, type: b.type, t: 0, tag: label(b, q.key), prev: prev, sx: sx, sy: sy, ended: false, endT: 0, took: g ? g.took : 0, returned: false, rel: Infinity, wait: 0, tapA0: 0,
+  cur = { key: q.key, bot: b, type: b.type, t: 0, tag: label(b, q.key), prev: prev, sx: sx, sy: sy, ended: false, endT: 0, took: g ? g.took : 0, returned: false, rel: Infinity, wait: 0, tapA0: 0, meta: meta, q: q,
     x: b.x, y: b.y, size: b.size || 6, elite: q.key === 'elite', zoom: bz, slow: calm() ? SLOW_CALM : SLOW };
   b.spot = true;   // shown: it takes no damage until the player taps on (sim.js damage)
   played++; noteStart();
@@ -339,8 +339,22 @@ function play(key) {
 var tapEat = 0;
 function hudSync() {
   var d = root.document; if (!d || !d.body) return;
-  var on = !!cur && !cur.ended && cur.t < (isFinite(cur.rel) ? cur.rel + 0.15 : 1e9);
+  var on = !!cur && !cur.ended && cur.t < (isFinite(cur.rel) ? cur.rel + 0.15 : 1e9), lock = on && cur.t >= YIELD;
   if (d.body._sdIntroOn !== on) { d.body._sdIntroOn = on; d.body.classList.toggle('sdIntroOn', on); }
+  if (d.body._sdIntroLock !== lock) { d.body._sdIntroLock = lock; d.body.classList.toggle('sdIntroLock', lock); }
+}
+/* A tap in an intro's first YIELD s was aimed at the screen the player saw before it began (a thumb takes about half a second
+   from seeing to landing): live-play review 2026-12-25, five of six testers had an Upgrades or buy tap eaten by an enemy or
+   gun intro that started just as they tapped. Such a tap goes where it was aimed, and the intro steps back to wait its turn
+   (unseen, so it plays in full later). The HUD only stops taking taps once YIELD has passed (sdIntroLock). */
+var YIELD = 0.45;
+function yieldTo() {
+  var c = cur; if (!c || c.ended || isFinite(c.rel) || !(c.t < YIELD) || (c.q && c.q.yields >= 2)) return false;   // (twice at most: a player who never stops tapping still meets it)
+  if (c.q) c.q.yields = (c.q.yields || 0) + 1;
+  unspot(); giveBack();
+  if (c.meta) { delete seenMap(c.meta)[c.key]; if (c.key === 'splitter') delete seenMap(c.meta).splinter; }
+  cur = null; if (c.q && !queued(c.key)) queue.unshift(c.q);
+  lastDown = nowS(); hudSync(); return true;
 }
 if (root.document && root.addEventListener) {
   var st = root.document.createElement('style');
@@ -351,13 +365,16 @@ if (root.document && root.addEventListener) {
     'body #sheet{transition:opacity .28s cubic-bezier(.4,0,.2,1),transform .22s var(--ease)}body #sheet.drag{transition:none}' +
     'body #sdStrike{transition:opacity .28s cubic-bezier(.4,0,.2,1),color .2s,border-color .2s,box-shadow .2s}' +
     'body.sdIntroOn #top,body.sdIntroOn #dock,body.sdIntroOn #sheet,body.sdIntroOn #stack,body.sdIntroOn #fx,body.sdIntroOn #sdTut,' +
-    'body.sdIntroOn #sdStrike,body.sdIntroOn #sdPerk,body.sdIntroOn #sdPerkPill{opacity:0 !important;pointer-events:none !important}';
+    'body.sdIntroOn #sdStrike,body.sdIntroOn #sdPerk,body.sdIntroOn #sdPerkPill{opacity:0 !important}' +
+    'body.sdIntroLock #top,body.sdIntroLock #dock,body.sdIntroLock #sheet,body.sdIntroLock #stack,body.sdIntroLock #fx,body.sdIntroLock #sdTut,' +
+    'body.sdIntroLock #sdStrike,body.sdIntroLock #sdPerk,body.sdIntroLock #sdPerkPill{pointer-events:none !important}';
   (root.document.head || root.document.documentElement).appendChild(st);
   // every tap during an intro is the intro's (never a focus-fire tap, a pan or a button under the faded HUD)
   // once moved on, the HUD is back within ~0.3 s: taps go to it from then (they were eaten for the whole 0.8 s fade-out)
   var holding = function () { return active() && !(isFinite(cur.rel) && cur.t > cur.rel + 0.3); };
   var eat = function (ev) { if (holding() || root.performance && root.performance.now() < tapEat) { ev.stopPropagation(); if (ev.cancelable) ev.preventDefault(); return true; } return false; };
   root.addEventListener('pointerdown', function (ev) {
+    if (yieldTo()) return;   // aimed at what was there a moment ago: let it through
     lastDown = nowS();
     // next() takes it only once TAP TO CONTINUE shows; from then any tap goes on (round 2: a player who had been tapping needed three)
     if (holding()) { next(); tapEat = (root.performance ? root.performance.now() : 0) + 300; }

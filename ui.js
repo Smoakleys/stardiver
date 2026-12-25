@@ -466,7 +466,8 @@
     setCls(ui.dock, 'ready', ready > 0);
     setText(ui.badge, ready + (ready === 1 ? ' UPGRADE READY' : ' UPGRADES READY'));
     // prestige (Command Core: shown once the skill tree is open)
-    setCls(ui.prestige, 'hidden', !Sim.unlocked(s, 'tree'));
+    var preOn = Sim.unlocked(s, 'tree'); if (ui.prestige.classList.contains('hidden') === preOn && preOn && window.SDMotion && window.SDMotion.hold) window.SDMotion.hold(ui.prestige.parentElement, 600);   // the speed button slides aside for it
+    setCls(ui.prestige, 'hidden', !preOn);
     var pv = Sim.prestigeValue(s, false);   // exactly what the button pays now
     if (pv > 0) {
       setText(ui.prestigePv, '+' + commas(pv));
@@ -536,9 +537,17 @@
     dialogPause = false; menuPause = false;
   }
   var modalActions = {}, modalOut = null;   // modalOut: what a tap outside the card does (null: the card needs an answer)
+  // a no-undo answer (Reset, Prestige) takes only a finger that came down ON it: the browser's touch adjustment snaps a tap in
+  // the card's padding to the nearest button, which wiped a tester's save (2026-12-25 review)
+  var modalTouch = null;
+  ui.modal.addEventListener('touchstart', function (ev) { var p = ev.touches && ev.touches[0]; if (p) modalTouch = { x: p.clientX, y: p.clientY, t: Date.now() }; }, { passive: true, capture: true });
   ui.modal.addEventListener('click', function (ev) {
     var t = ev.target.closest ? ev.target.closest('[data-act]') : null;
     if (!t) { if (ev.target === ui.modal && modalOut) modalOut(); return; }
+    if (t.hasAttribute('data-strict') && modalTouch && Date.now() - modalTouch.t < 1500) {
+      var r = t.getBoundingClientRect();
+      if (modalTouch.x < r.left - 2 || modalTouch.x > r.right + 2 || modalTouch.y < r.top - 2 || modalTouch.y > r.bottom + 2) return;
+    }
     var fn = modalActions[t.getAttribute('data-act')];
     if (fn) fn();
   });
@@ -547,12 +556,13 @@
     var bh = buttons.map(function (b, i) {
       var key = 'b' + i;
       modalActions[key] = b.fn;
-      return '<button data-act="' + key + '" class="' + (b.cls || '') + '">' + esc(b.label) + '</button>';
+      return '<button data-act="' + key + '"' + (b.strict ? ' data-strict' : '') + ' class="' + (b.cls || '') + '">' + esc(b.label) + '</button>';
     }).join('');
     openModal('<h2>' + esc(title) + '</h2>' + bodyHtml + '<div class="btns">' + bh + '</div>', opts && opts.id);
     if (opts && opts.out) modalOut = opts.out;
-    // no pause, ever: only the away card (shown on coming back) holds the clock
-    dialogPause = !!(opts && opts.pause && opts.id === 'awayCard');
+    // a question that covers the field holds the battle until it is answered (2026-12-25 review: a planet fell behind an open
+    // Prestige? card, and the wave-50 card hid six waves of fighting)
+    dialogPause = !!(opts && opts.pause);
   }
 
   /* ---------- prestige / overrun ---------- */
@@ -567,7 +577,7 @@
       (s.warp > 1 ? '<p class="dim">SP counts from wave ' + s.warp + ', where you warped in.</p>' : '') +
       '<p class="dim">Ends this run. Guns and scrap reset, unlocks stay.</p>',
       [{ label: 'Keep playing', fn: closeModal },
-       { label: 'Prestige', cls: 'primary', fn: function () {
+       { label: 'Prestige', cls: 'primary', strict: true, fn: function () {
           closeModal();
           if (!s || s.ended || s.overrun) return;
           s.ended = true;
@@ -800,7 +810,7 @@
       close: closeModal,
       reset: function () {
         dialog('Reset progress?', '<p>Wipes your runs, unlocks, skill points and Research. No undo.</p>',
-          [{ label: 'Cancel', fn: openSettings }, { label: 'Reset', cls: 'danger', fn: resetSave }], { pause: true, out: closeModal });
+          [{ label: 'Cancel', fn: openSettings }, { label: 'Reset', cls: 'danger', strict: true, fn: resetSave }], { pause: true, out: closeModal });
       }
     };
     SND_LV.forEach(function (v, i) { modalActions['sndV' + i] = function () { if (A) { if (A.isMuted()) A.setMuted(false); A.setVolume(v); A.preview(); } updateSnd(); }; });

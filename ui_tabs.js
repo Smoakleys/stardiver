@@ -564,10 +564,13 @@
       sizeSections();
       if (keepY && listBox.scrollTop !== keepY) listBox.scrollTop = keepY;   // emptying the list reset its scroll: the rows jumped under the finger when something unlocked with the panel open
       if (bub.on && bub.on.kind === 'lock' && !tz) closeBubble();
+      if (had && window.SDMotion && window.SDMotion.hold) window.SDMotion.hold(listBox, 500);   // rows moved: a tap aimed at the old row lands on nothing
     }
     var R = secRooms();
     for (var j = 0; j < list.length; j++) {
       var k = list[j], t = tiles[k], b = isBuilt(s, k), mx = maxed(s, k), pl = plan(s, k), c = pl.cost, can = pl.can, L = levelOf(s, k), cp = capOf(s, k), fin = isFinite(cp) && cp < 1e8;
+      if (t._b === false && b && window.SDMotion && window.SDMotion.hold) window.SDMotion.hold(t.sec, 500);   // BUILD just became a buy (maybe ×10 or MAX): not for the double tap
+      t._b = b;
       // level / cap on the right of the first line, the name in what is left (short name if the long one does not fit)
       var lvRoom = Math.min(70, Math.floor(R.mid * 0.42));
       if (b) lvlHtml(t.lvl, L >= 10000 ? fmt(L) : L, fin ? cp : 0, lvRoom); else { setHtml(t.lvl, '<svg viewBox="0 0 16 16">' + I16.plus + '</svg>'); t.lvl.removeAttribute('data-room'); }
@@ -800,6 +803,9 @@
   bubEl.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
   bubEl.addEventListener('click', function (ev) {
     var u = U(), meta = u && u.meta; if (!meta || !bub.on) return;
+    // a tap on the bubble's words (not one of its buttons) puts it away: it can sit over a buy button, and taps on it used to do
+    // nothing at all until the player found empty space (2026-12-25 review, first minute of play)
+    if (ev.target.closest && !ev.target.closest('button,[data-tgt],[data-pick],[data-title],.rsbuy')) { closeBubble(); return; }
     var tb = ev.target.closest ? ev.target.closest('[data-tgt]') : null;
     if (tb && bub.on.kind === 'gun') {
       var wp = bub.on.k, m = tb.getAttribute('data-tgt');
