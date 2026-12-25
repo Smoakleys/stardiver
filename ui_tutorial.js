@@ -185,7 +185,7 @@
     return { top: top, low: low, H: H, W: window.innerWidth || 390 };
   }
   // where the card sits: beside its target with a notch pointing at it, never over it, the Upgrades sheet or the tab bar
-  var narrow = { on: false, x: 0, k: '' };
+  var narrow = { on: false, x: 0, k: '', side: 'l' };
   function cardSpot() {
     if (narrow.k !== shownK) { narrow.k = shownK; narrow.on = false; }
     var B = bounds(), cw = card.offsetWidth || Math.min(340, B.W - 24), ch = K.ht || card.offsetHeight || 96, x = (B.W - cw) / 2, y, side = '';
@@ -225,11 +225,15 @@
       if (best !== y) { y = best; side = ''; if (tgt && G && !G.moving) { if (y + ch <= tgt.t && tgt.t - (y + ch) < gp + 30) side = 'down'; else if (y >= tgt.b && y - tgt.b < gp + 30) side = 'up'; } }
       // still on something at the screen's left edge (the EMP button when the free space is short): the card slims down and
       // stands beside it. Once slim it stays slim for this card (no flip-flop as its height changes).
-      if (bestA > 0 && !narrow.on) obs.forEach(function (o) { if (o.l < 40 && o.r < B.W * 0.35 && Math.min(y + ch, o.b) - Math.max(y, o.t) > 0) { narrow.on = true; narrow.x = o.r + 6; } });
+      // (the EMP button lives at the RIGHT edge since PR #13: frame film 2026-12-25, with Upgrades open the "TAP EMP" card sat on
+      // the button's top half and its arrow on LATER. A right-edge obstacle: the card stands to its left, the arrow between them.)
+      if (bestA > 0 && !narrow.on) obs.forEach(function (o) { if (Math.min(y + ch, o.b) - Math.max(y, o.t) <= 0 || narrow.on) return;
+        if (o.l < 40 && o.r < B.W * 0.35) { narrow.on = true; narrow.side = 'l'; narrow.x = o.r + 6; }
+        else if (o.r > B.W - 40 && o.l > B.W * 0.65) { narrow.on = true; narrow.side = 'r'; narrow.x = o.l - (G && G.arrow ? 50 : 8); } });
     }
-    var nw = narrow.on ? Math.round(Math.max(240, B.W - narrow.x - 12)) + 'px' : '', fits = card.style.width === nw;
+    var nw = narrow.on ? Math.round(narrow.side === 'r' ? Math.max(220, narrow.x - 12) : Math.max(240, B.W - narrow.x - 12)) + 'px' : '', fits = card.style.width === nw;
     if (!fits && !C.on) { card.style.width = nw; if (card.style.width === nw) return cardSpot(); }   // resized only while it is out of sight, then placed at its new height
-    if (narrow.on) { x = Math.max(12, B.W - 12 - (card.offsetWidth || 260)); C.nx = Math.max(20, Math.min((card.offsetWidth || 260) - 20, (G ? G.x : 0) - x)); }
+    if (narrow.on) { x = narrow.side === 'r' ? 12 : Math.max(12, B.W - 12 - (card.offsetWidth || 260)); C.nx = Math.max(20, Math.min((card.offsetWidth || 260) - 20, (G ? G.x : 0) - x)); }
     return { x: x, y: y, side: side, fits: fits };
   }
   function ease(a, b, k) { return a + (b - a) * k; }
@@ -392,7 +396,8 @@
     }
     // --- the arrow: outside the light, on the card's side, pointing in
     // (it comes in once the light has nearly landed; changing sides, it fades off one and in on the other; it used to flip across in one frame)
-    var showA = L.arrow && L.o > 0.01, cy = C.on ? C.y + (K.ht || 96) / 2 : 0, wantSide = L.incard ? 'left' : (C.on && cy > L.y ? 'bottom' : 'top');
+    var showA = L.arrow && L.o > 0.01, cy = C.on ? C.y + (K.ht || 96) / 2 : 0, beside = narrow.on && narrow.side === 'r' && C.on && L.y > C.y && L.y < C.y + (K.ht || 96),
+      wantSide = L.incard || beside ? 'left' : (C.on && cy > L.y ? 'bottom' : 'top');
     if (AR.o <= 0.01) AR.side = wantSide;
     if (showA && AR.side === wantSide && Math.abs(O.x) + Math.abs(O.y) < 40) AR.o = still ? 1 : Math.min(1, AR.o + dt * 1000 / 180); else AR.o = still ? 0 : Math.max(0, AR.o - dt * 1000 / 120);
     if (AR.o > 0.01 && L.o > 0.01) {
@@ -504,7 +509,7 @@
     var box = e.closest ? e.closest('#upList,#resPane,#treeBody') : null, bb = box && box !== e ? box.getBoundingClientRect() : null, my = r.top + r.height / 2;
     if (bb && bb.height > 0 && (my < bb.top || my > bb.bottom)) { noRing(); return true; }
     ringAt(r.left + r.width / 2, r.top + r.height / 2, 0, true, r.width + 2 * pad, r.height + 2 * pad, radiusOf(e) + pad, card.contains(e));
-    if (G) G.tid = 'e' + (e._sdTid || (e._sdTid = ++tidN));
+    if (G) { G.tid = 'e' + (e._sdTid || (e._sdTid = ++tidN)); G.poor = !!(e.classList && e.classList.contains('poor')); }
     return true;
   }
   var tidN = 0;   // what the light is on (a new target: it glides over; the same one: it stays glued on)
@@ -542,7 +547,8 @@
     var t = T(meta);
     if (t.skip) { noRing(); return; }
     placeTarget(meta, s);
-    if (G) { var tap = tapStep(); G.arrow = tap; G.veil = G.incard || G.moving ? 0 : tap ? 0.42 : 0.34; G.key = pinKey() + ':' + (G.tid || 'w'); }
+    if (G) { var tap = tapStep() && !G.poor;   // a buy it can't afford yet gets the light, not the "tap here" arrow (it pointed at BUILD with 3 scrap)
+      G.arrow = tap; G.veil = G.incard || G.moving ? 0 : tap ? 0.42 : 0.34; G.key = pinKey() + ':' + (G.tid || 'w'); }
   }
   // steps where something is to be tapped get the arrow; "look at this" steps get the light alone
   function tapStep() {
@@ -635,18 +641,24 @@
   card.addEventListener('click', function (ev) {
     var b = ev.target.closest ? ev.target.closest('[data-tut]') : null;
     var u = U(), meta = u && u.meta; if (!meta || !cur) return;
-    if (b && b.getAttribute('data-tut') === 'skip') { skip(meta); return; }
+    if (performance.now() - stepAt < SETTLE) return;   // it only just arrived (on its own): that tap was meant for something else
+    if (b && b.getAttribute('data-tut') === 'skip') {   // one stray tap used to end the whole tutorial: it asks once
+      if (performance.now() - (b._sure || -1e9) < 3000) { skip(meta); return; }
+      b._sure = performance.now(); b.textContent = 'Tap again to skip';
+      setTimeout(function () { if (b.isConnected) b.textContent = 'Skip tutorial'; }, 3000); return; }
+    if (b) { finishTyping(); go(meta); return; }   // a button does what it says at once, typing or not (START WAVE 1 tapped mid-line did nothing)
     if (!typed()) { finishTyping(); return; }   // the first tap finishes the line, the next one moves on
-    if (b || tapOK(meta)) go(meta);
+    if (tapOK(meta)) go(meta);
   });
   // a tap anywhere on the battlefield does the same for "tap to go on" cards (never on the HUD, the panel or a menu)
-  var downAt = null, lastTapAt = -1e9, ENGAGED_IDLE = 8000;
+  var downAt = null, lastTapAt = -1e9, ENGAGED_IDLE = 8000, SETTLE = 300;
   document.addEventListener('pointerdown', function (ev) { downAt = { x: ev.clientX, y: ev.clientY }; lastTapAt = performance.now(); }, true);
   document.addEventListener('pointerup', function (ev) {
     var d = downAt; downAt = null; if (!d || !cur || card.classList.contains('hidden') || !want.show) return;
     if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 12) return;   // a drag or pan, not a tap
     var tg = ev.target; if (tg && tg.closest && tg.closest('#sdTut,#top,#dock,#sheet,#modal,#tree,#stack,#gbBub,#sdStrike,#sdPerk,#sdPerkPill,button')) return;
     if (window.SDIntro && window.SDIntro.active && window.SDIntro.active()) return;
+    if (performance.now() - stepAt < SETTLE * 2) return;   // a card that just turned up isn't put away by the battle tap already under way (tips lasted half a second)
     var u = U(), meta = u && u.meta; if (!meta) return;
     if (!tapOK(meta) && !(optNow() && !(cur.kind === 'coach' && FIELD_ACT[(COACH[cur.key] || {}).act]))) return;
     if (window.SDCamera && window.SDCamera.tapSpent) window.SDCamera.tapSpent();

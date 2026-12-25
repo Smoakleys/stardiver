@@ -260,12 +260,13 @@
     if (overPerk && !perk.classList.contains('hidden')) { var pt = perk.getBoundingClientRect().top; if (pt > 100) b = Math.min(b, pt); }   // the EMP stays in reach while a perk is being chosen
     e.style.bottom = Math.round(window.innerHeight - b + 10) + 'px';
   }
+  var restUntil = 0;
   function updatePerk() {
     var s = cur(), o = perksOn() && live() ? PK.offer(s) : null;
     if (o) lastOffer = o;
     // one thing at a time: while the player has a details bubble open, the choice waits (it comes back the moment it closes)
     var A = window.SDRail, bubOpen = !!(A && A.bubble);
-    var show = !!o && !modalOpen() && !bubOpen;
+    var show = !!o && !modalOpen() && !bubOpen && !(performance.now() < restUntil);
     if (!show) { setCls(perk, 'hidden', true); setCls(pill, 'hidden', true); shownOffer = null; return; }
     var folded = hiddenOffer === o || !!(A && A.isOpen);   // over an open panel the choice is just its pill: card, panel and EMP don't fit a phone together
     if (!folded && shownOffer !== o) { if (window.SDMotion) window.SDMotion.swap(perk); setHtml(perk, perkHtml(s, o)); shownOffer = o; }
@@ -279,7 +280,7 @@
     if (a === 'hide') { hiddenOffer = PK.offer(s); updatePerk(); return; }
     var p = PK.pick(s, +a);
     if (p) { if (window.SDAudio) window.SDAudio.cue('perk'); if (window.SDHaptics) window.SDHaptics.play('good'); }
-    if (p) { toast(p.name + ' added'); shownOffer = null; var u = U(); if (u && u.save) u.save(); }
+    if (p) { toast(p.name + ' added'); shownOffer = null; var u = U(); if (u && u.save) u.save(); if (PK.offer(s)) restUntil = performance.now() + 420; }   // the next choice leaves and comes back: a clear beat, and a double tap can't take two
     updatePerk();
   });
   pill.addEventListener('click', function () { var A = window.SDRail; if (A && A.isOpen) A.close(); hiddenOffer = null; shownOffer = null; updatePerk(); });

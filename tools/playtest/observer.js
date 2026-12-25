@@ -109,7 +109,7 @@
   }
 
   // ---- the canvas cinematics (intro.js draws them; the DOM can't see them)
-  var intro = null, TAP_MIN = 1.15;
+  var intro = null, TAP_MIN = 1.3;
   function introScan() {
     var I = window.SDIntro; if (!I || !I.active) return;
     var on = I.active(), v = on && I.view ? I.view() : null;

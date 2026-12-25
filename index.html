@@ -290,11 +290,12 @@ svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-wid
   </div>
 
   <div id="stack">
+    <button id="recenter" class="hidden" aria-label="Recenter"><svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/></svg>RECENTER</button>
+    <!-- recenter first: the boss bar arriving used to push it down under the finger, and the tap landed on "follow the boss" -->
     <div id="boss" class="hidden" role="button" aria-label="Follow the boss">
       <div id="bossHead"><span id="bossName">WARDEN</span><span id="bossTag">100%</span></div>
       <div id="bossTrack"><div id="bossFill"></div></div>
     </div>
-    <button id="recenter" class="hidden" aria-label="Recenter"><svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/></svg>RECENTER</button>
   </div>
 
   <!-- the Upgrades / Research panel (ui_tabs.js): a sheet over the lower part of the battle, above the tab bar -->

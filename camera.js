@@ -25,7 +25,7 @@ let x = 0, y = 0, z = 1;
 let vx = 0, vy = 0;           // inertia, screen px / s
 let spx = 0, spy = 0;         // recenter spring velocity, world / s
 let anim = null;              // eased move
-let followBot = null;
+let followBot = null, homeT = 0;
 let pin = null;               // offset centre {wx, wy, sx, sy, z, key}: world point held at a screen point
 let took = 0;                 // counts the player's own camera moves (pinch, drag, wheel, double tap, follow)
 const ptrs = new Map();       // pointerId -> {x, y, t0, x0, y0}
@@ -89,10 +89,10 @@ function focus(fx, fy, fz) {
   vx = vy = 0;
 }
 function follow(b) {
-  followBot = b || null; if (followBot) { pin = null; took++; }
+  followBot = b || null; homeT = 0; if (followBot) { pin = null; took++; }
   if (followBot) { vx = vy = 0; if (z < 2.2) anim = { kind: 'move', x0: x, y0: y, x1: fin(b.x, x), y1: fin(b.y, y), z0: z, z1: 2.6, t: 0, T: 0.8, track: true }; }
 }
-function recenter() { followBot = null; pin = null; vx = vy = 0; anim = { kind: 'move', x0: x, y0: y, x1: 0, y1: 0, z0: z, z1: 1, t: 0, T: 0.8 }; }
+function recenter() { homeT = 0; followBot = null; pin = null; vx = vy = 0; anim = { kind: 'move', x0: x, y0: y, x1: 0, y1: 0, z0: z, z1: 1, t: 0, T: 0.8 }; }
 function get() { return { x, y, zoom: z, following: !!followBot, pinned: !!pin, took, pin: pin ? { wx: pin.wx, wy: pin.wy, sx: pin.sx, sy: pin.sy, z: pin.z, key: pin.key } : null }; }
 function onChange(fn) { if (typeof fn === 'function') listeners.push(fn); }
 function isInteracting() { return ptrs.size > 0; }
@@ -102,7 +102,7 @@ function local(e) {
   const r = attached && attached.getBoundingClientRect ? attached.getBoundingClientRect() : { left: 0, top: 0 };
   return { x: e.clientX - (r.left || 0), y: e.clientY - (r.top || 0) };
 }
-function userTookOver() { anim = null; followBot = null; spx = spy = 0; pin = null; took++; }
+function userTookOver() { homeT = 0; anim = null; followBot = null; spx = spy = 0; pin = null; took++; }
 function startPinch() {
   const a = [...ptrs.values()];
   const mx = (a[0].x + a[1].x) / 2, my = (a[0].y + a[1].y) / 2;
@@ -227,8 +227,9 @@ function update(dt, s) {
   // follow target
   if (followBot) {
     const alive = followBot.hp > 0 && (!s || !s.bots || s.bots.indexOf(followBot) >= 0);
-    if (!alive) followBot = null;
+    if (!alive) { followBot = null; homeT = 1.0; }   // what we followed is gone: a beat to see it go, then back to the planet
   }
+  if (homeT > 0 && !touching && !pin) { homeT -= dt; if (homeT <= 0) recenter(); }   // (frame film 2026-12-25: the camera sat on empty smoke while the planet took hits)
   if (anim) {
     anim.t += dt;
     const p = (anim.ease === 'out' ? easeOut : easeIO)(Math.min(1, anim.t / anim.T));

@@ -637,7 +637,7 @@
   window.addEventListener('resize', function () { layout(); if (tab === 'up') { camKey = ''; pickCur(true); } });
 
   /* ---------- the current section: the one at the top of the scroll view (worked out from the known section height) ---------- */
-  var curK = '', camKey = '', tookAt = -1, camOwn = false, revealed = '', revealAt = 0;
+  var curK = '', camKey = '', tookAt = -1, camOwn = false, revealed = '', revealAt = 0, listTapAt = -1e9, LIST_BUSY = 2500;
   function inView(k) { var i = upKeys().indexOf(k), top = i * stride(), y = listBox.scrollTop || 0; return i < 0 || (top >= y - 2 && top + RH <= y + (listBox.clientHeight || LY.view) + 2); }
   function stride() { return RH + RGAP; }
   function upKeys() { var u = U(), s = u && u.state; return s && s.levels ? items(s) : []; }
@@ -675,7 +675,7 @@
     if (tapK && nowMs() > progUntil && Math.abs((listBox.scrollTop || 0) - scrollFrom) > RH * 0.6) tapK = '';
     pickCur();
   }, { passive: true });
-  listBox.addEventListener('pointerdown', function () { revealAt = 0; }, { passive: true });
+  listBox.addEventListener('pointerdown', function () { revealAt = 0; listTapAt = nowMs(); }, { passive: true });
   // the list scrolls on a phone (the page blocks touchmove otherwise)
   listBox.addEventListener('touchmove', function (e) { if (!(e.touches && e.touches.length > 1)) e.stopPropagation(); }, { passive: true });
 
@@ -1043,7 +1043,12 @@
   // the same tab again closes the panel
   var mulBtn = el('button'); mulBtn.type = 'button'; mulBtn.id = 'shMul'; shHead.appendChild(mulBtn);
   tabUp.addEventListener('click', function () { if (tab === 'up') closeSheet(); else setTab('up'); });
-  tabRes.addEventListener('click', function () { if (tab === 'res') closeSheet(); else setTab('res'); });
+  tabRes.addEventListener('click', function () {
+    var u = U(), meta = u && u.meta;
+    if (tab !== 'res' && meta && !treeOpen(meta)) {   // locked: say when, and leave the Upgrades panel where it is (it used to swap for an empty padlock page)
+      if (u.toast) u.toast('Research opens at wave ' + (CMD ? CMD.wave(CMD.unlockLv('tree')) : 11));
+      if (window.SDAudio) window.SDAudio.cue('deny'); return; }
+    if (tab === 'res') closeSheet(); else setTab('res'); });
   // the X
   shX.innerHTML = '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
   // buy amount, top left of the panel: tap to cycle ×1 → ×10 → MAX
@@ -1194,6 +1199,7 @@
       if (tab !== 'up') return;
       var n = nowMs(); if (revealed === k && (!revealAt || n - revealAt < 600)) return;
       if (revealed === k && inView(k)) { revealAt = 0; return; }
+      if (n - listTapAt < LIST_BUSY && !inView(k)) return;   // the player is buying down the list: it doesn't move under their thumb (frame film 2026-12-25: taps bought Mortar after a prompt scrolled to it); it comes once they pause
       revealed = k; revealAt = n; showSec(k);
     },
     // is row k (its buy button's middle) inside the visible part of the list, and bring it back if not

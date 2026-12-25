@@ -20,7 +20,8 @@
 (function (root) {
 'use strict';
 
-var T = 2.9, HOLD = 1.7, TAP_MIN = 1.15, OUT = 0.8, SLOW_HOLD = 0.05, GAP = 0.6, CHAIN_GAP = 1.5, BAR_IN = 0.3, BAR_OUT = 0.4, RETURN_AT = 2.1, END_FAST = 0.25;
+// TAP_SEEN: a tap moves on only once "tap to continue" is half in (a tap 0.15 s after the name landed skipped it unread)
+var TAP_SEEN = 0.15, T = 2.9, HOLD = 1.7, TAP_MIN = 1.15, OUT = 0.8, SLOW_HOLD = 0.05, GAP = 0.6, CHAIN_GAP = 1.5, BAR_IN = 0.3, BAR_OUT = 0.4, RETURN_AT = 2.1, END_FAST = 0.25;
 var PUNCH = 0.55, SLOW = 0.1, SLOW_CALM = 0.3, SLOW_IN = 0.25, SLOW_OUT = 0.4, TAG_AT = 1.0, BACK_T = 0.8;
 // name, role (2-3 words): what the tag shows
 var KINDS = {
@@ -120,6 +121,7 @@ function startDef(s, meta, q) {
   return true;
 }
 function start(s, meta, q) {
+  var U = root.SDUI; if (U && U.stopHold) U.stopHold();   // a held buy button's release is the intro's tap now: let go of it first
   if (q.def) return startDef(s, meta, q);
   var C = Cam(), g = C ? C.get() : null;
   var b = alive(s, q.bot) && !nearPlanet(q.bot) ? q.bot : freshest(s, q.key, null);
@@ -179,7 +181,9 @@ function bossDue() { return due() && bossWaiting(); }
 // so TUT_WAIT is only a safety net. And a new enemy never cuts into the player's shopping: while the Upgrades panel is open
 // and they tapped in the last SHOP_CALM s, only what they just bought may play (a 1.2 s gap between upgrades was enough
 // for an enemy intro to yank the camera away mid-upgrade).
-var TUT_WAIT = 60, TAP_CALM = 0.9, TAP_BURST = 0.6, SHOP_CALM = 4, heldT = 0, lastDown = -1e9;
+// What the player just built is the answer to their tap, so it plays on that tap (frame film 2026-12-25: a showcase that came
+// a second after the buy, once the taps paused, landed on the next buy tap, which it ate or was skipped by).
+var TUT_WAIT = 60, TAP_CALM = 1.4, TAP_BURST = 0.6, SHOP_CALM = 4, BUY_NOW = 0.35, heldT = 0, lastDown = -1e9, boughtAt = -1e9;
 function nowS() { return root.performance ? root.performance.now() / 1000 : Date.now() / 1000; }
 function tutUp() { var Tu = root.SDTutorial; return !!(Tu && Tu.busy && Tu.busy()); }
 function blocked() {
@@ -187,7 +191,7 @@ function blocked() {
   var m = d.getElementById('modal'); if (m && !m.classList.contains('hidden')) return true;
   var S = root.SDStats; if (S && S.isOpen) return true;
   var pk = d.getElementById('sdPerk'); if (pk && !pk.classList.contains('hidden') && pk.style.display !== 'none' && pk.getBoundingClientRect().height > 0) return true;   // a perk choice is an ask on screen too (playtester: a second-gun intro landed on it)
-  if (nowS() - lastDown < TAP_CALM) return true;
+  if (nowS() - lastDown < TAP_CALM && !(nowS() - boughtAt < BUY_NOW && defWaiting())) return true;
   if (tutUp() && heldT < TUT_WAIT) return true;
   return false;
 }
@@ -239,7 +243,7 @@ function handle(evs, s, meta, dtReal) {
   }
   for (var j = 0; j < (evs ? evs.length : 0); j++) {
     var e = evs[j]; if (!e || !DEFS[e.wp] || !(e.k === 'build' || (e.k === 'upgrade' && e.L === 1 && e.wp !== 'station' && e.wp !== 'railgun'))) continue;   // weapons 4-7 are built by their first level
-    var dk = 'def:' + e.wp; if (!seen(meta, dk) && !queued(dk)) { queue.unshift({ key: dk, def: true, wp: e.wp }); }   // the player just built it: shown DEF_GAP s after anything before it (defGo)
+    var dk = 'def:' + e.wp; if (!seen(meta, dk) && !queued(dk)) { queue.unshift({ key: dk, def: true, wp: e.wp }); boughtAt = nowS(); }   // the player just built it: shown DEF_GAP s after anything before it (defGo)
   }
   // the first Mortar: the tutorial asks for it (play('def:mortar')); a skipped tutorial gets it as wave 1 starts
   if (s.wave >= 1 && !s.overrun && !s.ended && !seen(meta, 'def:mortar') && !queued('def:mortar') && defPoint(s, 'mortar')) queue.unshift({ key: 'def:mortar', def: true, wp: 'mortar' });
@@ -296,7 +300,7 @@ function view() {
   if (cur.ended) { var k = 1 - Math.min(1, cur.endT / END_FAST); bars = smooth(0, BAR_IN, t) * k; tagA = smooth(TAG_AT, TAG_AT + 0.1, t) * (isFinite(rel) ? 1 - smooth(rel, rel + 0.3, t) : 1) * k; tagS = 1; tapA = cur.tapA0 * k; }
   else { bars = Math.min(smooth(0, BAR_IN, t), 1 - smooth(end - BAR_OUT, end, t)); tagA = smooth(TAG_AT, TAG_AT + 0.1, t) * (isFinite(rel) ? 1 - smooth(rel, rel + 0.3, t) : 1);
     tagS = 1 + 0.4 * (1 - smooth(TAG_AT, TAG_AT + 0.16, t));   // the tag slams in: 1.4x down to 1x in 0.16 s
-    tapA = isFinite(rel) ? cur.tapA0 * (1 - smooth(rel, rel + 0.2, t)) : (cur.tapA0 = smooth(TAP_MIN + 0.1, TAP_MIN + 0.45, t)); }
+    tapA = isFinite(rel) ? cur.tapA0 * (1 - smooth(rel, rel + 0.2, t)) : (cur.tapA0 = smooth(TAP_MIN, TAP_MIN + 0.3, t)); }
   return { key: cur.key, type: cur.type, def: cur.def || null, elite: cur.elite, x: cur.x, y: cur.y, size: cur.size, t: t, T: end, bars: bars,
     tapA: tapA, wait: cur.wait, held: !isFinite(rel),
     charge: smooth(0, 0.95, t), burst: t >= 0.95 && t < 1.6 ? 1 - (t - 0.95) / 0.65 : 0, fx: cur.ended ? 0 : 1, bot: cur.bot || null,
@@ -322,7 +326,7 @@ function reset() { unspot(); cur = null; queue.length = 0; gapT = 0; lastS = nul
 
 // the player's tap: moves off the intro once the name is up (earlier taps are swallowed and do nothing)
 function next() {
-  if (!cur || cur.ended || isFinite(cur.rel) || cur.t < TAP_MIN) return false;
+  if (!cur || cur.ended || isFinite(cur.rel) || cur.t < TAP_MIN + TAP_SEEN) return false;
   cur.rel = cur.t; return true;
 }
 // the tutorial asks for an intro by key (only def:<wp> for now); it plays first
@@ -348,10 +352,12 @@ if (root.document && root.addEventListener) {
     'body.sdIntroOn #sdStrike,body.sdIntroOn #sdPerk,body.sdIntroOn #sdPerkPill{opacity:0 !important;pointer-events:none !important}';
   (root.document.head || root.document.documentElement).appendChild(st);
   // every tap during an intro is the intro's (never a focus-fire tap, a pan or a button under the faded HUD)
-  var eat = function (ev) { if (active() || root.performance && root.performance.now() < tapEat) { ev.stopPropagation(); if (ev.cancelable) ev.preventDefault(); return true; } return false; };
+  // once moved on, the HUD is back within ~0.3 s: taps go to it from then (they were eaten for the whole 0.8 s fade-out)
+  var holding = function () { return active() && !(isFinite(cur.rel) && cur.t > cur.rel + 0.3); };
+  var eat = function (ev) { if (holding() || root.performance && root.performance.now() < tapEat) { ev.stopPropagation(); if (ev.cancelable) ev.preventDefault(); return true; } return false; };
   root.addEventListener('pointerdown', function (ev) {
     var tn = nowS(), burst = tn - lastDown < TAP_BURST; lastDown = tn;
-    if (active()) { if (!burst || (cur && cur.t >= HOLD)) next(); tapEat = (root.performance ? root.performance.now() : 0) + 400; }
+    if (holding()) { if (!burst || (cur && cur.t >= HOLD)) next(); tapEat = (root.performance ? root.performance.now() : 0) + 300; }
     eat(ev);
   }, true);
   ['pointerup', 'pointermove', 'click', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'wheel'].forEach(function (n) { root.addEventListener(n, eat, { capture: true, passive: false }); });
