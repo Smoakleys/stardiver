@@ -198,7 +198,7 @@ function enterPhase(s, b, n, ph) {
   }
   if (ph.salvo) {
     const B = D.bots[b.type], P = D.world.planetR, a0 = Math.atan2(b.y, b.x), dz = TAU / D.world.zones;
-    for (let i = 0; i < ph.salvo; i++) { const a = a0 + (i - (ph.salvo - 1) / 2) * dz, z = Math.floor((((a % TAU) + TAU) % TAU) / dz) % D.world.zones;
+    for (let i = 0; i < ph.salvo; i++) { const a = a0 + (i - (ph.salvo - 1) / 2) * dz, z = H.zoneAt(a, s);
       s.events.push({ k: 'bomb', x: b.x, y: b.y, z });
       H.planetHit(s, 'bomb', Math.cos(a) * P, Math.sin(a) * P, (B.bombDmg || 20) * H.eDmg(s), null, b.id, undefined, undefined, B.bombDmg || 20); }
   }

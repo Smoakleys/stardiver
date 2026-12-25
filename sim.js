@@ -189,9 +189,9 @@ function startWave(s) {
   let nF = BT.fronts(s.wave), rot = rnd(s) * TAU; const n = list.length;
   // Command Core: early on a wave comes from fewer directions, each one aimed at one of the planet's guns
   const fc = cmdOn() ? CMD.fronts(s.meta) : 0;
-  if (fc > 0) { if (!s.mounts || !s.mounts.length) layoutMounts(s); const ms = s.mounts.filter(m => m.wp === 'mortar'); nF = Math.max(1, Math.min(nF, fc, ms.length || 1)); if (ms.length) rot = ms[0].ang + (rnd(s) - 0.5) * 0.3; }
+  if (fc > 0) { if (!s.mounts || !s.mounts.length) layoutMounts(s); const ms = s.mounts.filter(m => m.wp === 'mortar'); nF = Math.max(1, Math.min(nF, fc, ms.length || 1)); if (ms.length) rot = ms[0].base + (rnd(s) - 0.5) * 0.3; }
   list.forEach((q, i) => { const big = q.kind !== 'wing'; q.at = (big ? 0.7 : 0.85) * (s.win || D.wave.spawnWindow) * (i + rnd(s)) / n;
-    q.ang = rot + (i % nF) * TAU / nF + (rnd(s) - 0.5) * 2 * BT.frontJitter * (fc > 0 ? 0.5 : 1); q.type = q.members[0].type; });
+    q.ang = rot + (i % nF) * TAU / nF + (rnd(s) - 0.5) * 2 * BT.frontJitter * (fc > 0 ? 0.5 : 1); q.type = q.members[0].type; q.gnd = fc > 0; });
   list.sort((a, b) => a.at - b.at);
   s.queue = list; s.queueBots = list.reduce((a, q) => a + q.members.length, 0); s.squads = s.squads || []; s.pulseCd = BT.pulseFirst;
   s.fronts = { n: nF, rot, aim: fc > 0 };
@@ -270,7 +270,10 @@ function spawnBot(s, type, elite, ang, x, y) {
 }
 
 /* ---------- zones ---------- */
-function zoneAt(a) { return Math.floor(a / (TAU / D.world.zones)) % D.world.zones; }
+// the planet turns (D.world.spinT s a turn, clockwise on screen); guns and zones are fixed to the ground, so their
+// world angle is their ground angle plus spinOf(s). It follows the run clock, so a reload or a replay lands on the same turn.
+function spinOf(s) { const T = D.world.spinT; return T > 0 ? ((s.t || 0) % T) * TAU / T : 0; }
+function zoneAt(a, s) { const n = D.world.zones; let q = ((a - (s ? spinOf(s) : 0)) % TAU + TAU) % TAU; return Math.floor(q / (TAU / n)) % n; }
 function hurtZone(s, z, amt) {
   let left = amt, tries = 0;
   while (left > 0 && tries < D.world.zones) {
@@ -460,8 +463,16 @@ function layEase(ms, ks) {
       ms[i].ang = ideal[i] + Math.max(-lim, Math.min(lim, ms[i].ang + push[i] - ideal[i])); }
   }
 }
+// lays guns out on the ground (m.base, planet frame); m.ang is where that spot is right now
 function layoutMounts(s) {
   if (!s.mounts) s.mounts = [];
+  for (const m of s.mounts) if (isFinite(m.base)) m.ang = m.base;
+  layoutGround(s);
+  const sp = spinOf(s);
+  for (const m of s.mounts) { m.base = m.ang; m.ang = m.base + sp; }
+}
+function spinMounts(s) { const sp = spinOf(s); for (const m of s.mounts || []) if (isFinite(m.base)) m.ang = m.base + sp; }
+function layoutGround(s) {
   // weapons 4-7 (weapons2.js) join the same layout once built
   const kinds = W2 ? ['mortar', 'railgun'].concat(W2.LIST) : ['mortar', 'railgun'], want = {}, have = {};
   let changed = false, n = 0;
@@ -737,7 +748,7 @@ function stepBots(s, dt) {
         if (b.type === 'mite') { b.wob += dt * 5; const w = Math.cos(b.wob) * 4 * dt * 5; b.x += -uy * w; b.y += ux * w; }
         const contact = P + b.size * 0.35;
         if (Math.hypot(b.x, b.y) <= contact) {
-          const z = zoneAt(angOf(b.x, b.y));
+          const z = zoneAt(angOf(b.x, b.y), s);
           if (b.type === 'dropper') { b.state = 'landed'; b.zone = z; const a = angOf(b.x, b.y); b.x = Math.cos(a) * (P + 8); b.y = Math.sin(a) * (P + 8); s.events.push({ k: 'land', z }); }
           else { hurtZone(s, z, D.bots[b.type].leak); b.hp = 0; b.leaked = true; if (b === s.boss) s.boss = null; s.events.push({ k: 'impact', x: b.x, y: b.y, type: b.type }); }
         }
@@ -760,7 +771,7 @@ function stepBots(s, dt) {
           const m = spawnBot(s, 'mite', false, 0, Math.cos(fa) * fr, Math.sin(fa) * fr); m.fromHive = true;
           if (D.battle) { const H = D.battle.hiveSkirm; m.skR = rr - 6 - 8 * rnd(s); m.skT = H[0] + (H[1] - H[0]) * rnd(s); m.skDir = rnd(s) < 0.5 ? -1 : 1; } }
         s.events.push({ k: 'hivelaunch', x: b.x, y: b.y, type: b.type }); }
-      if (B.bombEvery) { b.bombCd -= dt; if (b.bombCd <= 0) { b.bombCd = B.bombEvery; const z = zoneAt(a);
+      if (B.bombEvery) { b.bombCd -= dt; if (b.bombCd <= 0) { b.bombCd = B.bombEvery; const z = zoneAt(a, s);
         s.events.push({ k: 'bomb', x: b.x, y: b.y, z }); const P = D.world.planetR;
         planetHit(s, 'bomb', Math.cos(a) * P, Math.sin(a) * P, B.bombDmg * eDmg(s), null, b.id, undefined, undefined, B.bombDmg); } }
     }
@@ -821,7 +832,7 @@ function planetHit(s, type, x, y, dmg, mountId, src, hx, hy, zdmg) {
     return;
   }
   if (sh) sh.cd = S ? (sh.hp <= 0 ? Math.max(sh.cd, S.regenDelay) : S.regenDelay) : 0;
-  const z = zoneAt(angOf(x, y)); let hitMount = 0;
+  const z = zoneAt(angOf(x, y), s); let hitMount = 0;
   hurtZone(s, z, (zdmg !== undefined ? zdmg : dmg) * (S ? S.zoneMult : 1));
   if (S) { const P = D.world.planetR;
     for (const m of s.mounts || []) { const mx = Math.cos(m.ang) * P, my = Math.sin(m.ang) * P;
@@ -857,21 +868,24 @@ function restoreShield(s) { const sh = s.shield; if (!sh || !D.shield) return; s
   if (was <= 0) s.events.push({ k: 'shieldup' }); }
 
 /* ---------- main step ---------- */
+// a front aimed at a gun is kept on the ground (it turns with the planet) and led by spinLead s, so the squad arrives
+// where that gun will be rather than where it was when the wave began
+function qAng(s, q) { return q.gnd ? q.ang + spinOf(s) + (D.world.spinT > 0 ? (D.world.spinLead || 0) * TAU / D.world.spinT : 0) : q.ang; }
 function step(s, dt) {
   if (s.overrun) return;
-  s.t += dt;
+  s.t += dt; spinMounts(s);
   // hold: only before wave 1 (nothing is attacking yet), so the tutorial can wait for the player's tap. Once a wave has
   // started the clock never waits for anything (the owner's rule: no pause, ever).
   if (s.phase === 'break') { if (!(s.hold && s.wave === 0)) s.phaseT -= dt; if (s.phaseT <= 0) startWave(s); }
   else {
     s.phaseT -= dt;
     const W = s.win || D.wave.spawnWindow, el = W - s.phaseT;
-    while (s.queue.length && s.queue[0].at <= el) { const q = s.queue.shift(); if (q.members) { spawnSquad(s, q); s.queueBots -= q.members.length; } else spawnBot(s, q.type, q.elite, q.ang); }
+    while (s.queue.length && s.queue[0].at <= el) { const q = s.queue.shift(); q.ang = qAng(s, q); q.gnd = false; if (q.members) { spawnSquad(s, q); s.queueBots -= q.members.length; } else spawnBot(s, q.type, q.elite, q.ang); }
     // the boss warps in at bossAt of the spawn window, or early once the last regular bot has spawned and the rest are dead
     if (!s.bossOut && (el >= (D.wave.bossAt || 1) * W || (!s.queue.length && !s.bots.length))) {
       s.bossOut = true; const bt = bossType(s.wave);
       if (bt) {
-      const F = s.fronts, ba = F && F.aim ? F.rot + Math.floor(rnd(s) * F.n) * TAU / F.n + (rnd(s) - 0.5) * 0.3 : rnd(s) * TAU;   // Command Core: aimed at a gun early on
+      const F = s.fronts, ba = F && F.aim ? qAng(s, { gnd: true, ang: F.rot + Math.floor(rnd(s) * F.n) * TAU / F.n + (rnd(s) - 0.5) * 0.3 }) : rnd(s) * TAU;   // Command Core: aimed at a gun early on
       if (D.battle) { const r = spawnSquad(s, Object.assign(bossSquad(s.wave, bt), { ang: ba })); s.boss = r.lead; } else s.boss = spawnBot(s, bt, false, rnd(s) * TAU);
       s.events.push({ k: 'boss', type: bt, name: D.bots[bt].name, w: s.wave });
       }
@@ -913,7 +927,7 @@ function cmdClear(s) {
 function upcoming(s) { // warp-in warnings
   if (s.phase !== 'spawning') return [];
   const el = (s.win || D.wave.spawnWindow) - s.phaseT;
-  return s.queue.filter(q => q.at - el < D.world.warnTime).map(q => ({ ang: q.ang, type: q.type, p: 1 - (q.at - el) / D.world.warnTime }));
+  return s.queue.filter(q => q.at - el < D.world.warnTime).map(q => ({ ang: qAng(s, q), type: q.type, p: 1 - (q.at - el) / D.world.warnTime }));
 }
 
 /* ---------- warp start: skip the waves you already crush ----------
@@ -1023,9 +1037,9 @@ const API = { init(d) { D = d; if (CMD) CMD.init(d);
     const cm = { unlocked, cmdOn, cmdHas, cmdMounts: (meta, wp) => cmdOn() ? CMD.mounts(meta, wp) : Infinity };
     if (W2) W2.bind(d, Object.assign({ rnd, damage, shootDown, mountSees, clearLine, pref, prefScore, lvlMult, prestigePower, PREF_DEFAULT }, cm));
     if (STK) STK.bind(d, Object.assign({ blast, hpm, damage, shoveOut, shootDown }, cm)); if (PRK) PRK.bind(d, Object.assign({ droneCount, stationPos, w2Available: m => !!(W2 && W2.available && W2.available(m).length) }, cm));
-    if (E2) E2.bind(d, Object.assign({ rnd, hpm, eDmg, spawnBot, enemyGun, mountSees, planetHit }, cm)); }, bossType, buildMortar, newMeta, newRun, step, buy, upgradeCost, doPrestige, prestigeValue, spFor, buyTier, tierCost, setPick, has,
+    if (E2) E2.bind(d, Object.assign({ rnd, hpm, eDmg, spawnBot, enemyGun, mountSees, planetHit, zoneAt }, cm)); }, bossType, buildMortar, newMeta, newRun, step, buy, upgradeCost, doPrestige, prestigeValue, spFor, buyTier, tierCost, setPick, has,
   waveList, upcoming, mortarRange, warpWave, warpScrap, awayScrap, warpCredit, nextPayWave, runSnapshot, saveState, restoreRun, resolveWave, wpMult, prestigePower, hpm, rwm, droneCount, syncDrones, stationPos, layoutMounts, mountCount, nearestMount,
-  mountXY, mountSees, seenBy, clearLine, stationSees, railRange, mortarRate, railEvery, rampCount, rampSpeed, shieldMax, eDmg,
+  mountXY, mountSees, seenBy, spinOf, zoneAt, clearLine, stationSees, railRange, mortarRate, railEvery, rampCount, rampSpeed, shieldMax, eDmg,
   pref, setPref, cyclePref, PREFS, waveSquads, unlocked, cmdHas, cmdOn, built, levelCap, get CMD() { return CMD; } };
 if (typeof module !== 'undefined') module.exports = API; else root.SDSim = API;
 })(this);

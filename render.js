@@ -70,9 +70,12 @@ let gBody = null, gTerm = null, gAtmo = null, gRim = null, gVignette = null, gDa
 let bgCan = null, bgW = 0, bgH = 0, surfCan = null;
 let city = [];
 let planetDirty = true, planetCan = null, lightsCan = null, planetKey = '', planetLv = null;
-// the slow spin (planet_spin.js): the land turns once in SPIN_G seconds, the clouds a little quicker; sun and night side stay put
-const SPIN_G = 720, SPIN_C = 480, SPIN0 = (Date.now() / 1000) % (SPIN_G * SPIN_C);   // each launch picks up mid-turn
-let spinG = 0, spinC = 0, spinDrawnG = NaN, spinCan = null, cloudLv = null;
+// the spin (planet_spin.js): the land turns with the sim (D.world.spinT s a turn), the clouds a little quicker; sun and night side stay put
+// The turn itself is the sim's (Sim.spinOf: guns and zones ride the ground), so land, craters, lights, fires and guns
+// move as one. ZR = how far the ground has turned this frame. The land picture starts at a random spot each launch.
+const SPIN_G0 = Math.random() * TAU, SPIN_CX = 0.2;   // clouds drift a fifth faster than the ground
+const SPIN_HZ = 15;
+let ZR = 0, zrDrawn = NaN, spinAt = -1, spinG = 0, spinC = 0, spinDrawnG = NaN, spinCan = null, cloudLv = null;
 const zoneFlash = new Float32Array(16);
 const fx = new WeakMap();
 const seenShells = new WeakSet();
@@ -878,7 +881,7 @@ function resize(w, h, ratio, insets) {
 function addTrauma(v, cap) { trauma = Math.max(trauma, Math.min(cap || 1, trauma + v)); }
 // a beat of slow motion: the game drops to `to` speed and eases back over T real seconds (a deeper one under way wins)
 function slowBeat(T, to) { if (slowT > 0 && slowTo < to) return; slowT = slowLen = T; slowTo = to; }
-function zoneCenter(z) { const a = (z + 0.5) * TAU / NZ; return { x: Math.cos(a) * P, y: Math.sin(a) * P, a }; }
+function zoneCenter(z) { const a = (z + 0.5) * TAU / NZ + ZR; return { x: Math.cos(a) * P, y: Math.sin(a) * P, a }; }
 function getFx(b) { let f = fx.get(b); if (!f) { f = { pulse: 0, landed: false, age: 0, warp: -1 }; fx.set(b, f); } return f; }
 function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, nn(r), 0, TAU); }
 function visible(x, y, r) { return x + r >= vL && x - r <= vR && y + r >= vT && y - r <= vB; }
@@ -1239,20 +1242,23 @@ function rebuildPlanet(s) {
   const zones = s.zones;
   let key = '';
   for (let z = 0; z < NZ; z++) { const f = (zones[z] || 0) / ZHP; key += f <= 0 ? 'x' : String(Math.min(9, Math.floor(clamp01(f) * 10))); }
-  // spin: redraw once the rim has moved about half a device pixel (a few times a second); frozen under reduce motion
-  const SP = root.SDSpin, CLs = IMG.clouds;
+  // spin: repaint the turned land at most SPIN_HZ times a second (the GPU pass and copies are the costly part on a phone);
+  // between repaints drawPlanetImg turns the last picture the rest of the way, a fraction of a degree, so it moves every frame
+  const SP = root.SDSpin, CLs = IMG.clouds, step = Math.max(0.0008, 0.5 / Math.max(1, P * K * dpr));
+  const due = !(time - spinAt < 1 / SPIN_HZ) || planetDirty || !planetCan;
   let spun = null;
   if (SP && SP.ok() && IMG.albedo && IMG.pmaps && CLs && IMG.planet) {
-    if (!API.calm) { const T = SPIN0 + time; spinG = TAU * (T % SPIN_G) / SPIN_G; spinC = TAU * (T % SPIN_C) / SPIN_C; }   // clockwise on screen (Bridger 2026-12-15)
-    const step = Math.max(0.0008, 0.5 / Math.max(1, P * K * dpr));
-    if (!(Math.abs(spinG - spinDrawnG) < step) || planetDirty || !planetCan) {
+    spinG = (SPIN_G0 + ZR) % TAU; spinC = (SPIN_G0 + ZR * (1 + SPIN_CX)) % TAU;   // clockwise on screen (Bridger 2026-12-15)
+    if (due && !(Math.abs(angD(spinDrawnG, spinG)) < step)) {
       spun = SP.render({ base: IMG.planet.img, alb: IMG.albedo.img, maps: IMG.pmaps.img, cloud: CLs.img }, spinG, spinC, Math.min(1024, IMG.planet.w));
       if (spun) { spinDrawnG = spinG; spinCan = spun.clouds; cloudLv = liveAsset(cloudLv, spinCan); } else spinCan = null;
     }
   } else spinCan = null;
-  if (key === planetKey && !planetDirty && !spun) return;
+  const zrMoved = due && !(Math.abs(angD(zrDrawn, ZR)) < step);   // no WebGL: the land holds still, but craters and lights still ride the turn
+  if (key === planetKey && !planetDirty && !spun && !zrMoved) return;
+  zrDrawn = ZR; spinAt = time;
   const deadOld = planetKey.replace(/[^x]/g, '').length, deadNew = key.replace(/[^x]/g, '').length;
-  const baseChanged = planetDirty || deadOld !== deadNew || !planetCan || !!spun;
+  const baseChanged = planetDirty || deadOld !== deadNew || !planetCan || !!spun || (zrMoved && deadNew > 0);
   planetKey = key; planetDirty = false;
   const PB = IMG.planet, LI = IMG.lights, CR = IMG.crater;
   if (PB && baseChanged) {
@@ -1268,7 +1274,7 @@ function rebuildPlanet(s) {
         g.globalCompositeOperation = 'source-atop';
         for (let z = 0; z < NZ; z++) {
           if (key[z] !== 'x') continue;
-          const a = (z + 0.5) * TAU / NZ;
+          const a = (z + 0.5) * TAU / NZ + ZR;
           for (const [da, rr, sz] of [[0, 0.8, 0.62], [-0.22, 0.9, 0.36], [0.24, 0.88, 0.3]]) {
             const aa = a + da * TAU / NZ, d = disc * rr, w = disc * sz;
             g.save(); g.translate(S / 2 + Math.cos(aa) * d, S / 2 + Math.sin(aa) * d); g.rotate(aa + Math.PI / 2);
@@ -1288,7 +1294,7 @@ function rebuildPlanet(s) {
       g.clearRect(0, 0, S, S);
       for (let z = 0; z < NZ; z++) {
         if (key[z] === 'x') continue;
-        const f = (+key[z] + 1) / 10, a0 = z * TAU / NZ, a1 = (z + 1) * TAU / NZ;
+        const f = (+key[z] + 1) / 10, a0 = z * TAU / NZ + ZR, a1 = (z + 1) * TAU / NZ + ZR;
         g.save(); g.beginPath(); g.moveTo(S / 2, S / 2); g.arc(S / 2, S / 2, S, a0 - 0.004, a1 + 0.004); g.closePath(); g.clip();
         g.globalAlpha = 0.12 + 0.88 * f * f;
         if (spinCan) { g.translate(S / 2, S / 2); g.rotate(spinDrawnG); g.drawImage(LI.img, -S / 2, -S / 2, S, S); } else g.drawImage(LI.img, 0, 0, S, S);
@@ -1304,6 +1310,8 @@ function drawPlanetImg(s) {
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = gAtmo; circle(0, 0, P * 1.24); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
+  const dr = spinCan ? angD(zrDrawn, ZR) : 0;   // the turn since the last repaint (land, craters, lights and clouds together)
+  if (dr) { ctx.save(); ctx.rotate(dr); }
   if (planetCan) drawImg(planetLv, -ext, -ext, ext * 2, ext * 2);
   else drawImg(PB, -ext, -ext, ext * 2, ext * 2);
   if (lightsCan && IMG.lights) {
@@ -1320,12 +1328,13 @@ function drawPlanetImg(s) {
     drawImg(CL, -ext, -ext, ext * 2, ext * 2);
     ctx.restore();
   }
+  if (dr) ctx.restore();
   // burning cities
   const FI = IMG.fire;
   ctx.globalCompositeOperation = 'lighter';
   for (let z = 0; z < NZ; z++) {
     if ((s.zones[z] || 0) > 0) continue;
-    const a0 = z * TAU / NZ, a1 = (z + 1) * TAU / NZ;
+    const a0 = z * TAU / NZ + ZR, a1 = (z + 1) * TAU / NZ + ZR;
     for (let j = 0; j < 4; j++) {
       const a = a0 + (a1 - a0) * (0.16 + 0.22 * j), d = P * (0.9 + 0.06 * ((j * 7) % 3) / 2);
       const x = Math.cos(a) * d, y = Math.sin(a) * d, fl = 0.75 + 0.25 * Math.sin(time * 9 + j * 5 + z);
@@ -1346,7 +1355,7 @@ function drawPlanetImg(s) {
 function drawZoneUI(s) {
   const zones = s.zones;
   for (let z = 0; z < NZ; z++) {
-    const f = clamp01((zones[z] || 0) / ZHP), a0 = z * TAU / NZ, a1 = (z + 1) * TAU / NZ;
+    const f = clamp01((zones[z] || 0) / ZHP), a0 = z * TAU / NZ + ZR, a1 = (z + 1) * TAU / NZ + ZR;
     // zone integrity: thin segmented ring
     const R = P + 3 + 1.5 * px1, gap = 0.05;    // inside the shield shell (radius ~61), so the two read apart
     ctx.lineWidth = Math.max(px1 * 1.5, 0.7);
@@ -1405,7 +1414,7 @@ function drawPlanet(s) {
   ctx.globalCompositeOperation = 'source-over';
   // skyline spires along the limb and zone state
   for (let z = 0; z < NZ; z++) {
-    const hp = zones[z] || 0, f = clamp01(hp / ZHP), a0 = z * TAU / NZ, a1 = (z + 1) * TAU / NZ;
+    const hp = zones[z] || 0, f = clamp01(hp / ZHP), a0 = z * TAU / NZ + ZR, a1 = (z + 1) * TAU / NZ + ZR;
     if (f > 0) {
       ctx.strokeStyle = '#0a0f16'; ctx.lineWidth = Math.max(px1, 1.1);
       const sp = city[z].spires; ctx.beginPath();
@@ -1493,8 +1502,13 @@ function updateMounts(s, dt) {
     }
     st.m = m;
     riseIds.delete(m.id);
-    if (Math.abs(angD(st.to, m.ang)) > 1e-4) { st.from = st.ang; st.to = m.ang; st.g = 0; }
-    if (st.g < 1) { st.g = Math.min(1, st.g + dt / GLIDE_T); st.ang = st.from + angD(st.from, st.to) * easeIO(st.g); } else st.ang = st.to;
+    // from/to/gnd are ground angles (a re-layout glides along the ground); ang is on screen, riding the planet's turn
+    const gA = isFinite(m.base) ? m.base : m.ang - ZR;
+    if (st.gnd === undefined) { st.gnd = st.from = st.to = gA; st.zr = ZR; }
+    const dz = angD(st.zr, ZR); st.zr = ZR; st.aim += dz; st.idleA += dz;   // the barrel turns with its base
+    if (Math.abs(angD(st.to, gA)) > 1e-4) { st.from = st.gnd; st.to = gA; st.g = 0; }
+    if (st.g < 1) { st.g = Math.min(1, st.g + dt / GLIDE_T); st.gnd = st.from + angD(st.from, st.to) * easeIO(st.g); } else st.gnd = st.to;
+    st.ang = st.gnd + ZR;
     if (st.rise < 1) {
       const x = Math.cos(st.ang) * P, y = Math.sin(st.ang) * P, ux = Math.cos(st.ang), uy = Math.sin(st.ang);
       if (!st.dust) {
@@ -3149,6 +3163,7 @@ function drawIntroBars() {   // screen space: thin letterbox bars inside the pla
 /* ---------- frame ---------- */
 function frame(s, events, dtReal) {
   if (!ctx || !s) return;
+  ZR = Sim && Sim.spinOf ? Sim.spinOf(s) : 0;
   if (!sized) resize(canvas.clientWidth || cssW, canvas.clientHeight || cssH, root.devicePixelRatio || 1, { top: 0, bottom: 0 });
   const dtR = Math.min(0.1, Math.max(0, +dtReal || 0));
   // camera (real time, so it stays responsive in slow motion)
