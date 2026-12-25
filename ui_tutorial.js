@@ -839,6 +839,11 @@
       if (t.replay && s && !(s.wave > 0)) { delete t.replay; t.main = 0; t.skip = 0; cur = null; shownT = 0; save(); } }
     for (var ki = 0; ki < evs.length; ki++) if (evs[ki].k === 'kill') kills++;
     if (screen === 'run' && s) scan(meta, s, evs);
+    // a lesson the player has already done on their own is never given (2026-12-25 review: the EMP lesson came after they had
+    // fired it, and the targeting card came back two waves after they had set a target). The card being shown finishes in check().
+    var learnt = function (k) { if (!t.seen[k] && !(cur && cur.kind === 'coach' && cur.key === k)) { t.seen[k] = 1; delete snoozeAt[k]; save(); } };
+    for (var li = 0; li < evs.length; li++) { if (evs[li].k === 'emp') learnt('strike'); else if (evs[li].k === 'focus') learnt('focus'); }
+    if (meta.pref && Object.keys(meta.pref).length) learnt('pref');
     if (s) { if (s.wave !== waveN) { waveN = s.wave; waveT = 0; } waveT += dt; }
     // Command Core level-ups: a toast only for what waits on the Research screen; Vega's card names the rest
     for (var i = 0; i < evs.length; i++) if (evs[i].k === 'cmdup') {

@@ -45,7 +45,7 @@
     '#gbBub:not(.hidden),#sdPerk,#boss,#recenter,#sheet,.scrim,.card,#tree,#upPane:not(.hidden),#resPane:not(.hidden),#sdStats{animation:none}' +
     '#shBody{position:relative}#upPane.mo-out,#resPane.mo-out{position:absolute;left:0;right:0;top:0}' +
     '.mo-wait button{opacity:.62;transition:opacity .14s}' +
-    '.mo-ghost{position:fixed !important;margin:0 !important;animation:none !important;pointer-events:none !important}';
+    '.mo-ghost{position:fixed !important;margin:0 !important;animation:none !important;pointer-events:none !important}.mo-ghost *{pointer-events:none !important}';
   doc.head.appendChild(st);
   function calm() { return doc.body.classList.contains('sdh-calm'); }
   function done(a, f) { a.finished.then(f, function () { /* cancelled: something newer took over */ }); }
@@ -126,7 +126,7 @@
 
   /* ---------- replacing what an open card says ---------- */
   function swap(e, inner) {
-    if (e && GUARD[e.id] && !has(e)) { var own = tnow() - lastDown < OWN_TAP; e._moAt = own ? tnow() - GUARD[e.id] + 300 : tnow(); wait(e, own ? 300 : GUARD[e.id]); }   // new choices in the same place: not for the tap that took the last one
+    if (e && GUARD[e.id] && !has(e)) { var own = tnow() - lastDown < OWN_TAP; e._moAt = own ? tnow() - GUARD[e.id] + 450 : tnow(); wait(e, own ? 450 : GUARD[e.id]); }   // new choices in the same place: not for the tap that took the last one, nor a quick second tap (time to see they changed)
     if (!e || has(e) || !(e.offsetWidth > 0) || calm()) return;
     var r = e.getBoundingClientRect(), g = e.cloneNode(true);
     g.classList.add('mo-ghost'); g.setAttribute('aria-hidden', 'true');
@@ -169,7 +169,8 @@
 
   /* ---------- the settling guard (see GUARD) ---------- */
   function settling(t) {
-    for (var e = t; e && e !== doc.body; e = e.parentElement) { var g = e.id && GUARD[e.id]; if (g && e._moAt && tnow() - e._moAt < g) return true; if (e._moG && e._moG.off) return true; }
+    for (var e = t; e && e !== doc.body; e = e.parentElement) { if (e.classList && e.classList.contains('mo-ghost')) return true; if (e._moHold && tnow() < e._moHold) return true;   // hold(): its contents just moved under a finger that aimed at the old layout   // the fading copy of the last choices (its buttons kept pointer-events, so a quick second tap went past the guard and took two perks)
+      var g = e.id && GUARD[e.id]; if (g && e._moAt && tnow() - e._moAt < g) return true; if (e._moG && e._moG.off) return true; }
     return false;
   }
   function stop(ev) { ev.stopPropagation(); ev.stopImmediatePropagation(); if (ev.cancelable) ev.preventDefault(); }
@@ -184,5 +185,9 @@
   // every script has now put its rows in the top bar and the dock: settle the view before the first frames are seen
   // (the planet used to hop 60 px a third of a second after loading)
   if (W.SDUI && W.SDUI.doResize) W.SDUI.doResize();
-  W.SDMotion = { swap: swap, leave: leave, POP: POP, GUARD: GUARD, settling: settling };
+  // a row or button moved or changed what it does: for ms nothing in e takes a tap (2026-12-25 review: a Railgun row arriving
+  // above Defense took a Defense tap and built a Railgun; BUILD turned into a MAX buy under the finger; the Prestige button
+  // appearing slid 2x over and the next speed tap opened Prestige?)
+  function hold(e, ms) { if (e) e._moHold = tnow() + (ms || 450); }
+  W.SDMotion = { swap: swap, leave: leave, POP: POP, GUARD: GUARD, settling: settling, hold: hold };
 })();
