@@ -746,8 +746,21 @@ function stepBots(s, dt) {
         if (b.type === 'mite' && b.skR && r <= b.skR) { b.state = 'skirm'; continue; }
         b.x -= ux * v * dt; b.y -= uy * v * dt;
         if (b.type === 'mite') { b.wob += dt * 5; const w = Math.cos(b.wob) * 4 * dt * 5; b.x += -uy * w; b.y += ux * w; }
-        const contact = P + b.size * 0.35;
-        if (Math.hypot(b.x, b.y) <= contact) {
+        const contact = P + b.size * 0.35, sh = s.shield, rr = Math.hypot(b.x, b.y);
+        // a rammer meets the shield first (Vega calls it the thing that "takes the hits"; rams used to pass through it to the
+        // ground): the shield soaks leak x ram (x wave growth), and only what it can't hold reaches the zone. Droppers land
+        // through it and bosses smash through it, as their intros say.
+        if (sh && sh.hp > 0 && D.shield.ram && b.type !== 'dropper' && !b.boss && b.type !== 'boss' && b.type !== 'super' && rr <= sh.r) {
+          const k = D.shield.ram[b.type] || D.shield.ram.any || 1, e = eDmg(s), full = (D.bots[b.type].leak || 0) * k * e, take = Math.min(sh.hp, full);
+          const hx = b.x / (rr || 1) * sh.r, hy = b.y / (rr || 1) * sh.r;
+          sh.hp = Math.max(0, sh.hp - take); sh.cd = sh.regenDelay; sh.hitT = 0.4; b.hp = 0; if (b === s.boss) s.boss = null;
+          s.events.push({ k: 'shieldhit', x: hx, y: hy, dmg: take, hp: sh.hp, type: 'ram', ram: b.type });
+          s.events.push({ k: 'impact', x: hx, y: hy, type: b.type, sh: true });
+          if (sh.hp <= 0) { sh.cd = D.shield.downDelay; s.events.push({ k: 'shielddown' }); }
+          if (full > take) { b.leaked = true; hurtZone(s, zoneAt(angOf(b.x, b.y), s), (full - take) / (k * e)); }
+          continue;
+        }
+        if (rr <= contact) {
           const z = zoneAt(angOf(b.x, b.y), s);
           if (b.type === 'dropper') { b.state = 'landed'; b.zone = z; const a = angOf(b.x, b.y); b.x = Math.cos(a) * (P + 8); b.y = Math.sin(a) * (P + 8); s.events.push({ k: 'land', z }); }
           else { hurtZone(s, z, D.bots[b.type].leak); b.hp = 0; b.leaked = true; if (b === s.boss) s.boss = null; s.events.push({ k: 'impact', x: b.x, y: b.y, type: b.type }); }

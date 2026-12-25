@@ -36,13 +36,14 @@
   // tap: a tap on the card (or anywhere on the battlefield) moves on; btn: a real button; neither: the action itself moves on
   var WHO = 'LT. VEGA';
   var MAIN = [
+    // (Bridger 2026-12-25: teach through felt problems. The planet and shield lectures before wave 1 are gone: the shield is
+    // shown the first time it takes hits, with the answer, and every unlock waits for the problem it solves, see NEED below)
     { id: 'hello', pre: true, line: 'Commander! Good timing. We\'ve got incoming!', tap: true },
-    { id: 'planet', pre: true, line: 'That\'s home. Nobody breaks it.', tap: true },
-    { id: 'shield', pre: true, line: 'Green ring\'s our shield. It takes the hits.', tap: true },
     { id: 'mortar', pre: true, line: 'Quick! We need a Mortar.' },
     { id: 'start', pre: true, line: 'Here they come. Ready when you are.', btn: 'START WAVE 1' },
     { id: 'scrap', line: 'Nice shot! Kills drop scrap.', tap: true },
-    { id: 'upgrade', opt: true, line: 'Let\'s spend it. More boom!' },
+    // waits for Mites getting past the one Mortar to hit the shield (the light shows the hit, then the Upgrades tab)
+    { id: 'upgrade', opt: true, line: 'Some are hitting our shield! More Mortar, fewer hits.', calm: 'Let\'s spend it. More boom!' },
     { id: 'goal', line: 'That\'s more like it! Clear waves to unlock new gear.', alt: 'Clear waves to unlock new gear.', tap: true }
   ];
   var START_I = 0, FIRST_LIVE = 0;
@@ -73,16 +74,17 @@
   var GUNS_FROM = 5, GUNS_AT = (D.mounts && D.mounts.mortar && D.mounts.mortar[1]) || 10;
   function gunsLine() { return 'Mortar level ' + GUNS_AT + ' gets you a second one. Same for every gun.'; }
   // what Vega says for each unlock (the Command data keeps the plain descriptions for the panels)
+  // Said right after the player sees the problem each one answers (NEED below); CALM is the line if it comes without one
   var SAY = {
-    station: 'Droppers dig in. Drones dig them out.',
-    railgun: 'Armor? What armor?',
-    flak: 'This one shreds swarms.',
-    tesla: 'Zap, zap, zap.',
-    missile: 'They can run. Missiles chase.',
-    lance: 'The big one. It melts armor.',
-    defense: 'Let\'s toughen up that shield.',
-    strike: 'EMP\'s charged. It fries anything close.',
-    pref: 'You pick who the guns shoot first.',
+    station: 'It dug in where shells can\'t reach. Drones dig them out.',
+    railgun: 'Shells bounce off that armor. Railgun punches through.',
+    flak: 'That\'s a lot of Mites. Flak shreds swarms.',
+    tesla: 'They\'re right on the shield. Zap, zap, zap.',
+    missile: 'That one hangs back out of reach. Missiles chase.',
+    lance: 'Armor\'s piling up. The Lance melts it.',
+    defense: 'Ouch! A stronger shield stops that.',
+    strike: 'Too close! The EMP fries them all.',
+    pref: 'Shooting small fry with that coming? You pick who\'s first.',
     focus: 'Got a big one? Every gun piles on.',
     perks: 'Bonus time! Pick one. The fight keeps going.',
     stats: 'Like numbers? Tap the chart.',
@@ -92,6 +94,40 @@
     warp: 'Bored of the early waves? Warp past them.',
     run2: 'Fresh run! Guns start over. Let\'s beat that last wave.'
   };
+  var CALM = {
+    station: 'Droppers dig in. Drones dig them out.', railgun: 'Armor? What armor?', flak: 'This one shreds swarms.', tesla: 'Zap, zap, zap.',
+    missile: 'They can run. Missiles chase.', lance: 'The big one. It melts armor.', defense: 'Let\'s toughen up that shield.',
+    strike: 'EMP\'s charged. It fries anything close.', pref: 'You pick who the guns shoot first.'
+  };
+  /* ---------- felt problems (Bridger 2026-12-25: "see the obviously too slow mortar unable to defend everything ... show what
+     happens when a bot crashes into the shield ... and say 'A stronger shield can prevent this damage! Tap here'", then
+     "do that line of thinking ... across the board"). An unlock's card waits until the player has just seen the problem it
+     answers; the light lands on the problem for a moment (a short slow beat), then glides to the fix. If the problem never
+     shows, the card comes anyway after FB game seconds with its CALM line. need(s, evs) returns where the problem is, or null. */
+  var FB = 75, SEE_MS = 1700;
+  function alive(s, f) { for (var i = 0; i < s.bots.length; i++) { var b = s.bots[i]; if (b.hp > 0 && f(b)) return b; } return null; }
+  function count(s, f) { var n = 0; for (var i = 0; i < s.bots.length; i++) if (s.bots[i].hp > 0 && f(s.bots[i])) n++; return n; }
+  function rad(b) { return Math.hypot(b.x, b.y); }
+  function hitEv(evs, ramOnly) { for (var i = evs.length - 1; i >= 0; i--) { var e = evs[i];
+      if ((e.k === 'shieldhit' && (!ramOnly || e.type === 'ram')) || (e.k === 'impact' && !e.sh) || e.k === 'ehit') return { x: e.x, y: e.y, shield: e.k === 'shieldhit' }; } return null; }
+  function shieldLow(s, f) { var sh = s.shield; return sh && sh.max > 0 && sh.hp < sh.max * f; }
+  function armored(b) { return (b.armor || 0) >= 2 || b.type === 'bulwark' || b.type === 'aegis' || b.boss; }
+  var NEED = {
+    upgrade: function (s, evs) { return hitEv(evs, false); },
+    defense: function (s, evs) { var h = hitEv(evs, true); if (h) return h; if (shieldLow(s, 0.7)) { var g = hitEv(evs, false); if (g) return g; } return null; },
+    station: function (s) { var b = alive(s, function (o) { return o.state === 'landed'; }); return b ? { bot: b } : null; },
+    railgun: function (s) { var b = alive(s, function (o) { return o.type === 'bulwark' && rad(o) < 165; }); return b ? { bot: b } : null; },
+    flak: function (s) { if (count(s, function (o) { return o.type === 'mite' && rad(o) < 175; }) < 12) return null; var b = nearestBot(s); return b ? { bot: b } : null; },
+    tesla: function (s) { if (count(s, function (o) { return rad(o) < 90; }) < 5) return null; var b = nearestBot(s); return b ? { bot: b } : null; },
+    missile: function (s) { var b = alive(s, function (o) { return o.type === 'gunship' || (o.type === 'hive' && rad(o) > 140); }); return b ? { bot: b } : null; },
+    lance: function (s) { var b = alive(s, function (o) { return armored(o) && rad(o) < 160; }); return b ? { bot: b } : null; },
+    pref: function (s) { var b = alive(s, function (o) { return (o.size || 0) >= 12 && rad(o) < 150; }); return b ? { bot: b } : null; },
+    // the second gun: a hit on a side no Mortar faces
+    guns: function (s, evs) { var h = hitEv(evs, false); if (!h) return null; var a = Math.atan2(h.y, h.x), ms = s.mounts || [], far = true;
+      for (var i = 0; i < ms.length; i++) if (ms[i].wp === 'mortar') { var d = Math.abs(((a - ms[i].ang) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); if (d < 1.9) far = false; }
+      return far ? h : null; }
+  };
+  var felt = {}, availAt = {};   // key -> { x, y, bot, at (game s), real (ms) } the latest sighting of its problem; key -> game s it first could show
 
   /* ---------- styles + elements ----------
      The look is the game's own warm graphite and gold. One spotlight: a soft veil around a cutout shaped like the thing to look
@@ -416,9 +452,11 @@
   function T(meta) {
     if (!meta) return null;
     var t = meta.tut;
-    if (!t || typeof t !== 'object') t = meta.tut = { v: 1, main: 0, skip: 0, seen: {} };
+    if (!t || typeof t !== 'object') t = meta.tut = { v: 2, main: 0, skip: 0, seen: {} };
     if (!t.seen || typeof t.seen !== 'object') t.seen = {};
     if (typeof t.main !== 'number' || !isFinite(t.main)) t.main = 0;
+    // v1 had the planet and shield cards (8 steps): a save in the middle of the opening keeps its place
+    if (t.v !== 2) { var M1 = [0, 1, 1, 1, 2, 3, 4, 5]; t.main = t.main >= 8 ? MAIN.length : M1[Math.max(0, t.main | 0)]; t.v = 2; }
     return t;
   }
   function mainDone(t) { return t.skip || t.main >= MAIN.length; }
@@ -428,6 +466,7 @@
   var cur = null, curMeta = null, lastS = null, stepT = 0, shownT = 0, kills = 0, prefAt = null, armedSeen = false, autoT = 0, gunsOpenT = 0;
   function line(k) {
     var c = COACH[k];
+    if (cur && cur.key === k && cur.felt === false && CALM[k]) return CALM[k];   // it came without its problem (FB): the plain line
     return (c && c.line) || SAY[k] || CMD.info(k).do || '';   // the tap it wants is said in the footer (ask)
   }
   function where(k) { var c = COACH[k]; return (c && c.where) || 'run'; }
@@ -445,7 +484,7 @@
     var t = T(meta), btn = null, tx = '', who = WHO, chips = '', skipLink = !t.skip;
     if (cur.kind === 'main') {
       var m = MAIN[cur.i];
-      tx = m.alt && t.upLater ? m.alt : m.line;
+      tx = m.alt && t.upLater ? m.alt : m.calm && cur.felt === false ? m.calm : m.line;
       btn = m.btn || (m.opt && !t.skip ? 'LATER' : null);
     } else {
       var k = cur.key;
@@ -454,7 +493,7 @@
         // a new Command level: the things it opened, as gold chips (new enemy types get their own intro when they first spawn)
         (cur.adds || []).forEach(function (a) { if (a === 'treeuse') return; chips += '<span>' + esc(String(CMD.info(a).name || a).toUpperCase()) + '</span>'; });
       }
-      tx = k === 'guns' ? gunsLine() : k === 'treeuse' && !document.querySelector('#rsTree .gb.can') ? COACH.treeuse.poor : line(k);
+      tx = k === 'guns' ? (cur.felt ? 'That side has no Mortar. Level ' + GUNS_AT + ' adds a second.' : gunsLine()) : k === 'treeuse' && !document.querySelector('#rsTree .gb.can') ? COACH.treeuse.poor : line(k);
       var act = (COACH[k] || {}).act;
       if (OPT[act] && !t.skip && !tapOK(meta)) btn = 'LATER';
     }
@@ -546,9 +585,33 @@
   function placeRing(meta, s) {
     var t = T(meta);
     if (t.skip) { noRing(); return; }
+    if (seeing() && placeSee(s)) { G.arrow = false; G.veil = 0; G.key = pinKey() + ':see'; return; }
     placeTarget(meta, s);
     if (G) { var tap = tapStep() && !G.poor;   // a buy it can't afford yet gets the light, not the "tap here" arrow (it pointed at BUILD with 3 scrap)
       G.arrow = tap; G.veil = G.incard || G.moving ? 0 : tap ? 0.42 : 0.34; G.key = pinKey() + ':' + (G.tid || 'w'); }
+  }
+  // the felt problem: for SEE_MS after the card arrives the light is on the problem itself (the Mite that hit the shield, the
+  // Dropper that dug in), then it glides to the fix. A hit on the shield lights the spot and the whole shield pulses.
+  function seeing() { return !!(cur && cur.see && performance.now() < cur.see.until); }
+  // The card waits low on the screen, clear of the planet (beside the small light it sat on the planet it was showing), right
+  // where it will point at the Upgrades tab next, so it only glides a little when the light moves on to the fix.
+  function placeSee(s) {
+    var v = cur.see, k = pinKey(); if (pin.key !== k) { pin.key = k; pin.bot = null; pin.y = 'low'; }
+    if (v.bot) { if (!(v.bot.hp > 0 && s.bots.indexOf(v.bot) >= 0)) { cur.see.until = 0; return false; }
+      ringWorld(v.bot.x, v.bot.y, Math.max(12, (v.bot.size || 8) * 1.1)); }
+    else ringWorld(v.x, v.y, 13);
+    if (G) { G.moving = true; G.tid = 'see'; } return !!G;
+  }
+  // decided once, as the card first shows: did it come right on its problem (the problem line and the look), or by the clock?
+  function decideFelt(s) {
+    if (!cur || 'felt' in cur) return;
+    var k = cur.kind === 'main' ? MAIN[cur.i].id : cur.key, f = felt[k], fresh = !!(f && s && s.t - f.at <= 3.5 && (!f.bot || (f.bot.hp > 0 && s.bots.indexOf(f.bot) >= 0)));
+    cur.felt = NEED[k] ? fresh : true;
+    var T0 = T(curMeta);
+    if (fresh && !(T0 && T0.skip)) {
+      cur.see = { x: f.x, y: f.y, bot: f.bot || null, shield: !!f.shield, until: performance.now() + SEE_MS };
+      var R0 = window.SDRender, I0 = window.SDIntro; if (R0 && R0.slowBeat && !calm() && !(I0 && I0.active && I0.active())) R0.slowBeat(1.1, 0.35);
+    }
   }
   // steps where something is to be tapped get the arrow; "look at this" steps get the light alone
   function tapStep() {
@@ -602,7 +665,7 @@
   function finishMain(t) { t.main++; cur = null; stepT = 0; shownT = 0; save(); }
   function finishCoach(t) {
     if (!cur) return;
-    t.seen[cur.key] = 1;
+    t.seen[cur.key] = 1; delete felt[cur.key];
     cur = null;   // the next one (this level's next thing, on its own screen) is picked by pendingCoach
     stepT = 0; shownT = 0; armedSeen = false; prefAt = null; prefIn = prefTap = false; autoT = 0; gunsOpenT = 0;
     save();
@@ -700,13 +763,29 @@
       for (var j = 0; j < adds.length; j++) {
         var k = adds[j]; if (t.seen[k] || k === 'mortar' || snoozed(k, lastS)) continue;
         if (where(k) !== screen) continue;
+        if (NEED[k] && !t.skip && screen === 'run' && lastS && !feltNow(k, lastS)) continue;   // waits for its problem (or FB s)
         // the reveal lists the level's things once (at its first card)
-        var first = true; for (var q = 0; q < j; q++) if (t.seen[adds[q]]) first = false;
+        var first = true; for (var q = 0; q < adds.length; q++) if (q !== j && t.seen[adds[q]]) first = false;   // (any of them: an unlock waiting for its problem can come second)
         return { kind: 'coach', key: k, lv: first ? e.lv : 0, adds: adds, foes: first ? (e.foes || []) : [], j: j };
       }
     }
     return null;
   }
+
+  // its problem was just seen (fresh), or it has waited FB game seconds since it could first show
+  function feltNow(k, s) { var f = felt[k], now = isFinite(s.t) ? s.t : 0; if (availAt[k] === undefined) availAt[k] = now;
+    if (f && now - f.at <= 3 && (!f.bot || (f.bot.hp > 0 && s.bots.indexOf(f.bot) >= 0))) return true;
+    return now - availAt[k] >= FB; }
+  // every frame on the battle: note where each waiting unlock's problem shows up
+  function scan(meta, s, evs) {
+    var t = T(meta); if (!s || s.ended || s.overrun || t.skip) return;
+    var lv = CMD.level(meta), ls = CMD.levels();
+    for (var i = 0; i < ls.length; i++) { var e = ls[i]; if (e.lv > lv) break;
+      (e.adds || []).forEach(function (k) { if (!NEED[k] || t.seen[k]) return; var p = NEED[k](s, evs); if (p) mark(k, p, s); }); }
+    if (cur && cur.kind === 'main' && MAIN[cur.i].id === 'upgrade') { var h = NEED.upgrade(s, evs); if (h) mark('upgrade', h, s); }
+    if (!t.seen.guns && (s.levels.mortar || 0) >= GUNS_FROM) { var g = NEED.guns(s, evs); if (g) mark('guns', g, s); }
+  }
+  function mark(k, p, s) { felt[k] = { x: p.bot ? p.bot.x : p.x, y: p.bot ? p.bot.y : p.y, bot: p.bot || null, shield: !!p.shield, at: s.t }; }
 
   // the condition that ends a step by itself (the real action), checked every frame
   function check(meta, s, evs, dt) {
@@ -756,9 +835,10 @@
     if (u.screen === 'tree') dt = 1 / 60;
     if (meta !== curMeta) { curMeta = meta; cur = null; }
     var t = T(meta), screen = u.screen;
-    if (s !== lastS) { lastS = s; kills = 0; if (cur && cur.kind === 'main') stepT = 0;
+    if (s !== lastS) { lastS = s; kills = 0; felt = {}; availAt = {}; if (cur && cur.kind === 'main') stepT = 0;
       if (t.replay && s && !(s.wave > 0)) { delete t.replay; t.main = 0; t.skip = 0; cur = null; shownT = 0; save(); } }
     for (var ki = 0; ki < evs.length; ki++) if (evs[ki].k === 'kill') kills++;
+    if (screen === 'run' && s) scan(meta, s, evs);
     if (s) { if (s.wave !== waveN) { waveN = s.wave; waveT = 0; } waveT += dt; }
     // Command Core level-ups: a toast only for what waits on the Research screen; Vega's card names the rest
     for (var i = 0; i < evs.length; i++) if (evs[i].k === 'cmdup') {
@@ -804,6 +884,10 @@
     if (cur.kind === 'main' && MAIN[cur.i].id === 'scrap' && shownT <= 0 && (kills < 1 || (I && I.queue && I.queue.length && enemyOnly(I) && stepT < 14))) { hideCard(); return; }
     // the upgrade step waits, card hidden, until the Mortar's next level is affordable (or bought)
     if (cur.kind === 'main' && MAIN[cur.i].id === 'upgrade' && shownT <= 0 && s && s.scrap < Sim.upgradeCost(s, 'mortar')) { hideCard(); return; }
+    // ... and for Mites getting past the Mortar to hit the shield (felt), or 25 s with nothing getting through
+    if (cur.kind === 'main' && MAIN[cur.i].id === 'upgrade' && shownT <= 0 && s && !t.skip) { cur.wait = (cur.wait || 0) + dt; if (!(felt.upgrade && s.t - felt.upgrade.at <= 2.5) && cur.wait < 25) { hideCard(); return; } }
+    // the more-guns lesson: on a hit to a side no Mortar faces (felt), or by the clock after 60 s
+    if (cur.kind === 'coach' && cur.key === 'guns' && shownT <= 0 && s && !t.skip) { cur.wait = (cur.wait || 0) + dt; if (!(felt.guns && s.t - felt.guns.at <= 2.5) && cur.wait < 60) { hideCard(); return; } }
     // perk coach waits for the offer card; focus waits for an enemy; strike waits for a charge
     // a bonus choice on screen has the player's attention: any other card waits for it (never two asks at once)
     if (screen === 'run' && visible($('sdPerk')) && !(cur.kind === 'coach' && (COACH[cur.key] || {}).act === 'perk')) { hideCard(); return; }
@@ -825,6 +909,9 @@
       if (shownT <= 0 && bossComing(meta, s)) { hideCard(); return; }
       // "Tap Build" waits until the gun can be paid for (the playtester tapped a 5-scrap Build seven times with 2 in the bank)
       if (act === 'build' && shownT <= 0 && s.scrap < Sim.upgradeCost(s, cur.key)) { hideCard(); return; }
+      // an unlock that answers a problem shows on a fresh sighting of it (or after FB s): a card held back by its price
+      // otherwise turned up later, out of the blue
+      if (shownT <= 0 && NEED[cur.key] && !feltNow(cur.key, s)) { hideCard(); return; }
       if (act === 'strike' && window.SDStrike && (!window.SDStrike.ready(s) || (shownT <= 0 && !swarmNear(s)))) { hideCard(); return; }
     }
     if (screen === 'tree' && cur && cur.kind === 'coach' && t.skip) { autoT += dt; if (autoT > 7) finishCoach(t); }
@@ -835,6 +922,7 @@
     if (card.classList.contains('hidden') && screen === 'run' && s && s.wave > 0 && (pn - bannerAt < 450 || pn - K.hidAt < GAP)) { hideCard(); return; }
     var rn = performance.now(), rdt = Math.max(0, Math.min(0.25, (rn - (handle._rn || rn)) / 1000)); handle._rn = rn;
     if (!card.classList.contains('hidden') && want.show) shownT += rdt;   // real seconds on screen: reading time doesn't halve at 2x speed
+    if (screen === 'run' && s) decideFelt(s);
     renderCard(meta, s);
     // the details bubble is open: the player is doing it. The card stands aside (it can't fit beside the bubble on a phone,
     // and it would sit on the bubble's buttons); the light stays on what to tap
@@ -855,7 +943,7 @@
     // it now starts with the next run, and replays the opening lesson only
     var st = u.state, fresh = !st || st.ended || st.overrun || !(st.wave > 0);
     if (!fresh) { meta.tut = meta.tut || {}; meta.tut.replay = 1; if (u.toast) u.toast('Tutorial replays on your next run'); save(); return; }
-    meta.tut = { v: 1, main: 0, skip: 0, seen: (meta.tut && meta.tut.seen) || {} };
+    meta.tut = { v: 2, main: 0, skip: 0, seen: (meta.tut && meta.tut.seen) || {} };
     cur = null; stepT = 0; kills = 0; shownT = 0;
     save();
   }
@@ -874,7 +962,7 @@
     skip: function () { var u = U(); if (u && u.meta) skip(u.meta); },
     next: function () { var u = U(); if (u && u.meta) go(u.meta); },
     busy: function () { return !card.classList.contains('hidden') || engaged(); },
-    get pulse() { return cur && cur.kind === 'main' && MAIN[cur.i].id === 'shield' ? 'shield' : null; },
+    get pulse() { return seeing() && cur.see.shield ? 'shield' : null; },
     get step() { return cur ? (cur.kind === 'main' ? MAIN[cur.i].id : cur.key) : null; }, get shown() { return shownT; },
     get card() { return card; }, get ring() { return ring; }, MAIN: MAIN
   };

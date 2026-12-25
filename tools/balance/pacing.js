@@ -33,7 +33,7 @@ function career(G, o) {
       if (!s.bots.some(b => b.hp > 0 && Math.hypot(b.x, b.y) < 196)) W.quiet += dt;
       if (s.shield.hp <= 0) W.sh += dt;
       let zl = 0, rams = 0, hits = 0;
-      for (const e of s.events) { if (e.k === 'zone') zl += e.amt; else if (e.k === 'impact') { const a = D.bots[e.type].leak || 0; W.by['ram:' + e.type] = (W.by['ram:' + e.type] || 0) + a; rams += a; }
+      for (const e of s.events) { if (e.k === 'zone') zl += e.amt; else if (e.k === 'impact' && !e.sh) { const a = D.bots[e.type].leak || 0; W.by['ram:' + e.type] = (W.by['ram:' + e.type] || 0) + a; rams += a; }
         else if (e.k === 'ehit') { const a = 1; hits++; W.hitn = W.hitn || {}; W.hitn[e.type] = (W.hitn[e.type] || 0) + a; } else if (e.k === 'clear') W.perfect = e.perfect; }
       if (zl > 0) { W.lost += zl; const rest = Math.max(0, zl - rams); if (rest > 0) { const k = hits ? 'fire' : 'drill'; W.by[k] = (W.by[k] || 0) + rest; } }
       s.events.length = 0; W.hp = hp();
