@@ -32,7 +32,7 @@
   /* ---------- state ---------- */
   var meta = null, s = null;
   var screen = 'run';        // 'run' | 'overrun' | 'tree'
-  var speed = 1, acc = 0, last = 0, hiddenPause = false, dialogPause = false;
+  var speed = 1, acc = 0, last = 0, hiddenPause = false, dialogPause = false, menuPause = false;
   var treeTab = 'mortar';
   var lastSaveT = 0;
   var renderErr = false;
@@ -533,7 +533,7 @@
     ui.modal.classList.add('hidden');
     modalActions = {};
     clearTimeout(wipeT); wipeT = setTimeout(function () { ui.modalCard.innerHTML = ''; ui.modalCard.id = 'modalCard'; }, 260);   // emptied once it has faded (ui_motion.js)
-    dialogPause = false;
+    dialogPause = false; menuPause = false;
   }
   var modalActions = {}, modalOut = null;   // modalOut: what a tap outside the card does (null: the card needs an answer)
   ui.modal.addEventListener('click', function (ev) {
@@ -814,7 +814,10 @@
       '<div class="btns"><button data-act="close" class="primary">Close</button></div>', 'settings');
     modalOut = closeModal;
     updateSnd();
-    dialogPause = false;   // settings never stops the battle (no pause, ever)
+    dialogPause = false;
+    // the menu covers the whole battle, so the battle waits for it (2026-12-25: player agents in both review rounds lost a boss
+    // kill and a wave change behind it; decided in the project chat). Its Reset question keeps it paused; Close ends it.
+    menuPause = true;
   }
   function resetSave() {
     storageDel();
@@ -960,7 +963,7 @@
     if (dtReal < 0) dtReal = 0;
     if (dtReal > 0.25) dtReal = 0.25;   // cap catch-up
     if (hiddenPause && !document.hidden) comeBack();   // frames run, so we are on screen: some phones skip the event
-    var running = s && screen === 'run' && !hiddenPause && !dialogPause && !sideways && !s.overrun && !s.ended && !(window.SDHud && window.SDHud.paused);
+    var running = s && screen === 'run' && !hiddenPause && !dialogPause && !menuPause && !(window.SDStats && window.SDStats.isOpen) && !sideways && !s.overrun && !s.ended && !(window.SDHud && window.SDHud.paused);
     if (running) {
       acc += dtReal * speed * timeScale();
       var guard = 0;
