@@ -853,12 +853,13 @@
     meta.away = 0; s.scrap += pay; s.earned += pay;
     return pay;
   }
+  function hpSum(st) { var t = 0; (st.zones || []).forEach(function (z) { t += Math.max(0, +z || 0); }); return t; }
   function awayResolve(secs) {
     if (!s || screen !== 'run' || s.overrun || s.ended || s.phase === 'break' || dialogPause) return null;
     var I = D.idle || {}, run = Math.min(secs, I.maxSim || 900);
     if (!(run > 0)) return null;
     dropIntro();   // the enemy it holds takes no damage: left in place it would fight the whole wave unkillable
-    var w = s.wave, kills = 0;
+    var w = s.wave, kills = 0, hp0 = hpSum(s), sc0 = s.scrap;
     var r = Sim.resolveWave(s, run, I.dt || 1 / 30, function (evs, st) {
       for (var i = 0; i < evs.length; i++) if (evs[i].k === 'kill') kills++;
       var H = window.SDAway; if (H && typeof H.events === 'function') { try { H.events(evs, st); } catch (e) { /* hooks never break the game */ } }
@@ -868,10 +869,12 @@
     if (r.overrun) onOverrun('Wave ' + w + ' broke through.');
     else if (r.cleared) {
       stopHold();
-      var pay = takeAway();
+      takeAway();
+      var lost = Math.round(hp0 - hpSum(s));   // (frame film 2026-12-25: back to a planet at a fifth of its health, and the card never said)
       dialog('While you were away',
         '<p>Wave ' + w + ' cleared' + (kills ? ', ' + commas(kills) + (kills === 1 ? ' kill' : ' kills') : '') + '.</p>' +
-        '<div class="bigsp">+' + commas(r.bonus + pay) + ' scrap' + (r.perfect && !pay ? ' <span class="dim">perfect</span>' : '') + '</div>' +
+        (lost > 0 ? '<p class="dim">Planet took ' + commas(lost) + ' damage.</p>' : '') +
+        '<div class="bigsp">+' + commas(Math.max(0, Math.round(s.scrap - sc0))) + ' scrap' + (r.perfect && !lost ? ' <span class="dim">perfect</span>' : '') + '</div>' +
         goalLine(),
         [{ label: 'Continue', cls: 'primary', fn: leaveAway }], { pause: true, out: leaveAway, id: 'awayCard' });
     }
@@ -1009,6 +1012,7 @@
   window.SDUI = window.SD_DEBUG = {
     get state() { return s; }, get meta() { return meta; }, get screen() { return screen; },
     fmt: fmt, save: save, load: load, launchRun: launchRun, openTree: openTree, resetSave: resetSave,
+    stopHold: function () { stopHold(); },
     setSpeed: function (v) { speed = v === 2 || (v === 3 && window.SDLong && meta && window.SDLong.speeds(meta).indexOf(3) >= 0) ? v : 1; ui.speed.innerHTML = speed + '&times;'; ui.speed.classList.toggle('fast', speed > 1); }, tick: tick,
     setDock: setDock, get dockCollapsed() { return dockCollapsed; }, get hints() { return hints; }, waveProgress: waveProgress,
     get sideways() { return sideways; }, openSettings: openSettings, closeModal: closeModal, doResize: doResize, toast: toast, get dialogPause() { return dialogPause; }, get speed() { return speed; }

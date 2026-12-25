@@ -32,6 +32,12 @@
     sdModTag: { y: -4, in: 220, out: 140 },
     upPane: { y: 6, in: 220, out: 110 }, resPane: { y: 6, in: 220, out: 110 }
   };
+  /* Settling (frame film 2026-12-25: five player agents, one finding above all): something that turns up on its own takes no
+     tap until it has been on screen GUARD ms (the perk choice arriving at wave end took the tap meant for EMP, the away card was
+     closed by the tap meant for the game), something moving to a new place takes no tap until it stops there (the EMP button
+     fired as it slid over the buy buttons), and the tap that closes a full-screen card or the research screen can't land, as a
+     double tap, on whatever comes up under it (Launch twice opened Upgrades). Opened by the player's own tap: no wait. */
+  var GUARD = { modal: 450, tree: 300, sdPerk: 550, sdPerkPill: 300, sdStrike: 300, boss: 450, recenter: 300, sdInfo: 250, gbBub: 250 }, OWN_TAP = 180, AFTER_CLOSE = 300;
   var GLIDE = ['sdStrike', 'sdPerk', 'sdPerkPill', 'gbBub', 'recenter', 'cmdLine'], W_GLIDE = 17;   // spring speed (1/s): settled in about 0.35 s
 
   var st = doc.createElement('style');
@@ -54,7 +60,11 @@
     else if (spec.s) k.scale = q.s.toFixed(4);
     return k;
   }
+  var lastDown = -1e9, closedAt = -1e9, eatClick = false;
+  function tnow() { return W.performance ? W.performance.now() : Date.now(); }
   function play(e, spec, show) {
+    if (show) e._moAt = tnow() - lastDown < OWN_TAP && e.id !== 'sdPerk' ? -1e9 : tnow();   // (a perk choice is never what the tap asked for: closing Upgrades brings it back)   // the player's own tap opened it: ready at once
+    else if (e.id === 'modal' || e.id === 'tree') closedAt = tnow();
     if (!show) e.classList.add('mo-out');   // before anything measures it: a hidden moment would restart its animations and lose its scroll
     var old = e._moA, was = old ? pose(e) : null, still = calm(), off = { o: 0, y: still ? 0 : spec.y || 0, s: still ? 1 : spec.s || 1 }, on = { o: 1, y: 0, s: 1 };
     if (was && spec.y === null) was.s = parseFloat(getComputedStyle(e).scale) || 1;
@@ -99,6 +109,7 @@
     g.vx = (g.vx - W_GLIDE * cx * dt) * k; g.dx = (g.dx + cx * dt) * k; g.vy = (g.vy - W_GLIDE * cy * dt) * k; g.dy = (g.dy + cy * dt) * k;
     if (Math.abs(g.dx) + Math.abs(g.dy) < 0.2) g.dx = g.dy = g.vx = g.vy = 0;
     g.set = !!(g.dx || g.dy); e.style.translate = g.set ? g.dx.toFixed(1) + 'px ' + g.dy.toFixed(1) + 'px' : '';
+    var away = Math.abs(g.dx) + Math.abs(g.dy) > 6; if (away !== !!g.off) { g.off = away; e.style.pointerEvents = away ? 'none' : ''; }   // on its way: taps fall through
   }
   function frame(now) {
     W.requestAnimationFrame(frame);   // loaded last, so this runs after every other frame loop has placed its things
@@ -111,6 +122,7 @@
 
   /* ---------- replacing what an open card says ---------- */
   function swap(e, inner) {
+    if (e && GUARD[e.id] && !has(e)) e._moAt = tnow() - lastDown < OWN_TAP ? tnow() - GUARD[e.id] + 300 : tnow();   // new choices in the same place: not for the tap that took the last one
     if (!e || has(e) || !(e.offsetWidth > 0) || calm()) return;
     var r = e.getBoundingClientRect(), g = e.cloneNode(true);
     g.classList.add('mo-ghost'); g.setAttribute('aria-hidden', 'true');
@@ -130,8 +142,22 @@
     var a = e.animate([{ opacity: getComputedStyle(e).opacity }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'forwards' });
     done(a, function () { e.remove(); });
   }
+  /* ---------- the settling guard (see GUARD) ---------- */
+  function settling(t) {
+    for (var e = t; e && e !== doc.body; e = e.parentElement) { var g = e.id && GUARD[e.id]; if (g && e._moAt && tnow() - e._moAt < g) return true; }
+    return false;
+  }
+  function stop(ev) { ev.stopPropagation(); ev.stopImmediatePropagation(); if (ev.cancelable) ev.preventDefault(); }
+  W.addEventListener('pointerdown', function (ev) {
+    var t = tnow(), quiet = t - closedAt < AFTER_CLOSE && !(ev.target.closest && ev.target.closest('#modal:not(.hidden),#tree:not(.hidden)'));
+    eatClick = false;
+    if (settling(ev.target) || quiet) { eatClick = true; stop(ev); return; }
+    lastDown = t;
+  }, true);
+  ['click', 'pointerup', 'mousedown', 'mouseup'].forEach(function (n) { W.addEventListener(n, function (ev) { if (eatClick) { stop(ev); if (n === 'click') eatClick = false; } }, true); });
+
   // every script has now put its rows in the top bar and the dock: settle the view before the first frames are seen
   // (the planet used to hop 60 px a third of a second after loading)
   if (W.SDUI && W.SDUI.doResize) W.SDUI.doResize();
-  W.SDMotion = { swap: swap, leave: leave, POP: POP };
+  W.SDMotion = { swap: swap, leave: leave, POP: POP, GUARD: GUARD, settling: settling };
 })();

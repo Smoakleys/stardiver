@@ -17,7 +17,7 @@
   Element.prototype.scrollTo = function (o) { if (o && o.behavior === 'smooth') scrolls.set(this, { from: this.scrollTop, to: o.top, t: 0 }); else st0.apply(this, arguments); };
 
   // nothing here looks at the battle's pixels, and drawing them in software is most of the time: off unless MO_DRAW is set
-  if (!window.MO_DRAW) {
+  if (!window.MO_DRAW) {   // (tools/frames sets MO_DRAW and switches drawing itself)
     var C2 = CanvasRenderingContext2D.prototype, none = function () {};
     ['drawImage', 'fill', 'stroke', 'fillRect', 'strokeRect', 'fillText', 'strokeText', 'clearRect', 'putImageData'].forEach(function (k) { C2[k] = none; });
     if (window.WebGLRenderingContext) { WebGLRenderingContext.prototype.drawArrays = none; WebGLRenderingContext.prototype.drawElements = none; }
@@ -109,6 +109,7 @@
     var q = rafs; rafs = []; q.forEach(function (r) { try { r.f(now); } catch (e) { console.error(e); } });
   }
   window.MO = { note: '', flags: flags, log: [], track: [],
+    away: function (ms) { D0 += ms; },   // wall clock only (time spent out of the app); the frame clock keeps its pace
     step: function (n, blind) { return (async function () { for (var i = 0; i < n; i++) { one(); await null; await null; css(0);
         if (!blind) { var c = shot(); judge(c); drawn(); if (MO.track.length) { var row = { f: frameN }; MO.track.forEach(function (sel) { var e = document.querySelector(sel), v = e && c.get(e); if (v) row[sel] = [Math.round(v.x), Math.round(v.y), Math.round(v.w), Math.round(v.h), +v.o.toFixed(2)]; }); MO.log.push(row); } } else prev = cam0 = iv0 = null;
       } return frameN; })(); } };
