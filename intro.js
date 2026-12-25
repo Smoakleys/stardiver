@@ -183,15 +183,16 @@ function bossDue() { return due() && bossWaiting(); }
 // for an enemy intro to yank the camera away mid-upgrade).
 // What the player just built is the answer to their tap, so it plays on that tap (frame film 2026-12-25: a showcase that came
 // a second after the buy, once the taps paused, landed on the next buy tap, which it ate or was skipped by).
-var TUT_WAIT = 60, TAP_CALM = 1.4, TAP_BURST = 0.6, SHOP_CALM = 4, BUY_NOW = 0.35, heldT = 0, lastDown = -1e9, boughtAt = -1e9;
+var CALM_MAX = 3, calmWait = 0, TUT_WAIT = 60, TAP_CALM = 1.4, SHOP_CALM = 4, BUY_NOW = 0.35, heldT = 0, lastDown = -1e9, boughtAt = -1e9;
 function nowS() { return root.performance ? root.performance.now() / 1000 : Date.now() / 1000; }
+function cardUp() { var c = root.document && root.document.getElementById('sdTut'); return !!c && !c.classList.contains('hidden'); }   // a Vega line on screen: the masher's taps are for it
 function tutUp() { var Tu = root.SDTutorial; return !!(Tu && Tu.busy && Tu.busy()); }
 function blocked() {
   var d = root.document; if (!d) return false;
   var m = d.getElementById('modal'); if (m && !m.classList.contains('hidden')) return true;
   var S = root.SDStats; if (S && S.isOpen) return true;
   var pk = d.getElementById('sdPerk'); if (pk && !pk.classList.contains('hidden') && pk.style.display !== 'none' && pk.getBoundingClientRect().height > 0) return true;   // a perk choice is an ask on screen too (playtester: a second-gun intro landed on it)
-  if (nowS() - lastDown < TAP_CALM && !(nowS() - boughtAt < BUY_NOW && defWaiting())) return true;
+  if (nowS() - lastDown < TAP_CALM && !(nowS() - boughtAt < BUY_NOW && defWaiting()) && !(calmWait >= CALM_MAX && !cardUp())) return true;   // (a player tapping on and on would hold it off for ever: after CALM_MAX s it goes anyway)
   if (tutUp() && heldT < TUT_WAIT) return true;
   return false;
 }
@@ -285,6 +286,7 @@ function handle(evs, s, meta, dtReal) {
   var dire = zMax > 0 && zs < zMax * 0.2;
   for (var qi = queue.length - 1; qi >= 0; qi--) { var qq = queue[qi]; if (qq.def) continue; qq.age = (qq.age || 0) + dt; if (qq.age > STALE) { seenMap(meta)[qq.key] = 1; queue.splice(qi, 1); } }
   if (dire && !defWaiting()) { hudSync(); return; }
+  if (!cur && gapOK() && queue.length && nowS() - lastDown < TAP_CALM) calmWait += dt; else if (cur || !queue.length) calmWait = 0;
   if (!cur && gapOK() && queue.length && !s.overrun && !s.ended) {
     var busy = (C && ((C.isInteracting && C.isInteracting()) || C.get().following)) || blocked();
     if (!busy) { var q = pickNext(s, shopping() ? 'def' : gapT > 0 ? 'pri' : null); if (q) { heldT = 0; if (!start(s, meta, q)) { /* nothing alive to show */ } } }
@@ -332,7 +334,7 @@ function next() {
 // the tutorial asks for an intro by key (only def:<wp> for now); it plays first
 function play(key) {
   var m = /^def:(\w+)$/.exec(key || ''); if (!m || !DEFS[m[1]] || queued(key)) return false;
-  queue.unshift({ key: key, def: true, wp: m[1] }); return true;
+  queue.unshift({ key: key, def: true, wp: m[1] }); boughtAt = nowS(); return true;
 }
 var tapEat = 0;
 function hudSync() {
@@ -356,8 +358,9 @@ if (root.document && root.addEventListener) {
   var holding = function () { return active() && !(isFinite(cur.rel) && cur.t > cur.rel + 0.3); };
   var eat = function (ev) { if (holding() || root.performance && root.performance.now() < tapEat) { ev.stopPropagation(); if (ev.cancelable) ev.preventDefault(); return true; } return false; };
   root.addEventListener('pointerdown', function (ev) {
-    var tn = nowS(), burst = tn - lastDown < TAP_BURST; lastDown = tn;
-    if (holding()) { if (!burst || (cur && cur.t >= HOLD)) next(); tapEat = (root.performance ? root.performance.now() : 0) + 300; }
+    lastDown = nowS();
+    // next() takes it only once TAP TO CONTINUE shows; from then any tap goes on (round 2: a player who had been tapping needed three)
+    if (holding()) { next(); tapEat = (root.performance ? root.performance.now() : 0) + 300; }
     eat(ev);
   }, true);
   ['pointerup', 'pointermove', 'click', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'wheel'].forEach(function (n) { root.addEventListener(n, eat, { capture: true, passive: false }); });

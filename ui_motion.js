@@ -37,13 +37,14 @@
      closed by the tap meant for the game), something moving to a new place takes no tap until it stops there (the EMP button
      fired as it slid over the buy buttons), and the tap that closes a full-screen card or the research screen can't land, as a
      double tap, on whatever comes up under it (Launch twice opened Upgrades). Opened by the player's own tap: no wait. */
-  var GUARD = { modal: 450, tree: 300, sdPerk: 550, sdPerkPill: 300, sdStrike: 300, boss: 450, recenter: 300, sdInfo: 250, gbBub: 250 }, OWN_TAP = 180, AFTER_CLOSE = 300;
+  var GUARD = { modal: 600, tree: 300, sdPerk: 550, sdPerkPill: 300, sdStrike: 300, boss: 450, recenter: 300, sdInfo: 250, gbBub: 250 }, OWN_TAP = 180, AFTER_CLOSE = 300;
   var GLIDE = ['sdStrike', 'sdPerk', 'sdPerkPill', 'gbBub', 'recenter', 'cmdLine'], W_GLIDE = 17;   // spring speed (1/s): settled in about 0.35 s
 
   var st = doc.createElement('style');
   st.textContent = '.mo-out,.mo-out *{pointer-events:none !important}' +
     '#gbBub:not(.hidden),#sdPerk,#boss,#recenter,#sheet,.scrim,.card,#tree,#upPane:not(.hidden),#resPane:not(.hidden),#sdStats{animation:none}' +
     '#shBody{position:relative}#upPane.mo-out,#resPane.mo-out{position:absolute;left:0;right:0;top:0}' +
+    '.mo-wait button{opacity:.62;transition:opacity .14s}' +
     '.mo-ghost{position:fixed !important;margin:0 !important;animation:none !important;pointer-events:none !important}';
   doc.head.appendChild(st);
   function calm() { return doc.body.classList.contains('sdh-calm'); }
@@ -61,9 +62,11 @@
     return k;
   }
   var lastDown = -1e9, closedAt = -1e9, eatClick = false;
+  // while it settles its buttons sit a little dim, so a tap that does nothing has a visible reason (round 2: "looks ready, isn't")
+  function wait(e, ms) { e.classList.add('mo-wait'); clearTimeout(e._mwT); e._mwT = setTimeout(function () { e.classList.remove('mo-wait'); }, ms); }
   function tnow() { return W.performance ? W.performance.now() : Date.now(); }
   function play(e, spec, show) {
-    if (show) e._moAt = tnow() - lastDown < OWN_TAP && e.id !== 'sdPerk' ? -1e9 : tnow();   // (a perk choice is never what the tap asked for: closing Upgrades brings it back)   // the player's own tap opened it: ready at once
+    if (show) { e._moAt = tnow() - lastDown < OWN_TAP ? -1e9 : tnow(); if (GUARD[e.id] && e._moAt > 0) wait(e, GUARD[e.id]); }   // the player's own tap opened it: ready at once
     else if (e.id === 'modal' || e.id === 'tree') closedAt = tnow();
     if (!show) e.classList.add('mo-out');   // before anything measures it: a hidden moment would restart its animations and lose its scroll
     var old = e._moA, was = old ? pose(e) : null, still = calm(), off = { o: 0, y: still ? 0 : spec.y || 0, s: still ? 1 : spec.s || 1 }, on = { o: 1, y: 0, s: 1 };
@@ -109,7 +112,8 @@
     g.vx = (g.vx - W_GLIDE * cx * dt) * k; g.dx = (g.dx + cx * dt) * k; g.vy = (g.vy - W_GLIDE * cy * dt) * k; g.dy = (g.dy + cy * dt) * k;
     if (Math.abs(g.dx) + Math.abs(g.dy) < 0.2) g.dx = g.dy = g.vx = g.vy = 0;
     g.set = !!(g.dx || g.dy); e.style.translate = g.set ? g.dx.toFixed(1) + 'px ' + g.dy.toFixed(1) + 'px' : '';
-    var away = Math.abs(g.dx) + Math.abs(g.dy) > 6; if (away !== !!g.off) { g.off = away; e.style.pointerEvents = away ? 'none' : ''; }   // on its way: taps fall through
+    g.off = Math.abs(g.dx) + Math.abs(g.dy) > 6;   // on its way: a tap on it does nothing (round 1: it fired over the buy buttons; letting taps
+    // fall through, round 2: the tap on the EMP drawn there bought a Railgun). See settling().
   }
   function frame(now) {
     W.requestAnimationFrame(frame);   // loaded last, so this runs after every other frame loop has placed its things
@@ -122,7 +126,7 @@
 
   /* ---------- replacing what an open card says ---------- */
   function swap(e, inner) {
-    if (e && GUARD[e.id] && !has(e)) e._moAt = tnow() - lastDown < OWN_TAP ? tnow() - GUARD[e.id] + 300 : tnow();   // new choices in the same place: not for the tap that took the last one
+    if (e && GUARD[e.id] && !has(e)) { var own = tnow() - lastDown < OWN_TAP; e._moAt = own ? tnow() - GUARD[e.id] + 300 : tnow(); wait(e, own ? 300 : GUARD[e.id]); }   // new choices in the same place: not for the tap that took the last one
     if (!e || has(e) || !(e.offsetWidth > 0) || calm()) return;
     var r = e.getBoundingClientRect(), g = e.cloneNode(true);
     g.classList.add('mo-ghost'); g.setAttribute('aria-hidden', 'true');
@@ -142,9 +146,30 @@
     var a = e.animate([{ opacity: getComputedStyle(e).opacity }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'forwards' });
     done(a, function () { e.remove(); });
   }
+  /* ---------- one lane for the words in the middle of the screen (both review rounds: the wave-clear "+1.0K PERFECT" printed
+     through an award toast, a perk toast over the WAVE banner, five toasts stacked over the planet) ----------
+     At most TOAST_MAX toasts readable at once (the oldest fades), and a banner sits below the toasts, never through them. */
+  var TOAST_MAX = 3;
+  function lane() {
+    var box = doc.getElementById('toasts'), fx = doc.getElementById('fx'); if (!box) return;
+    var live = [].filter.call(box.children, function (t) { return !t._moL; }), nw = live[live.length - 1];
+    // the same words again (EMP tapped on cooldown, five times): the one already up says it; the stack doesn't grow down the screen
+    if (nw) for (var i = 0; i < live.length - 1; i++) if (live[i].textContent === nw.textContent) { nw.remove(); return; }
+    if (live.length > TOAST_MAX) { var old = live.shift(); old._moL = true; old.animate([{ opacity: getComputedStyle(old).opacity }, { opacity: 0 }], { duration: 160, fill: 'forwards' }); }   // faded, left in place (its own timer removes it): nothing shifts twice
+    var bn = fx && fx.querySelector('.banner:last-of-type'); if (!bn || bn._lane || !live.length) return;
+    bn._lane = 1;   // placed once, as it arrives (moving it later would be a jump)
+    var tb = live[live.length - 1].getBoundingClientRect().bottom, br = bn.getBoundingClientRect(), fr = fx.getBoundingClientRect();
+    if (br.height > 0 && br.top < tb + 10) bn.style.top = Math.round(tb + 10 - fr.top) + 'px';
+  }
+  W.addEventListener('load', function () {
+    var box = doc.getElementById('toasts'), fx = doc.getElementById('fx');
+    var ob = new MutationObserver(lane); if (box) ob.observe(box, { childList: true }); if (fx) ob.observe(fx, { childList: true });
+  });
+  if (doc.readyState === 'complete') { var b0 = doc.getElementById('toasts'), f0 = doc.getElementById('fx'), o0 = new MutationObserver(lane); if (b0) o0.observe(b0, { childList: true }); if (f0) o0.observe(f0, { childList: true }); }
+
   /* ---------- the settling guard (see GUARD) ---------- */
   function settling(t) {
-    for (var e = t; e && e !== doc.body; e = e.parentElement) { var g = e.id && GUARD[e.id]; if (g && e._moAt && tnow() - e._moAt < g) return true; }
+    for (var e = t; e && e !== doc.body; e = e.parentElement) { var g = e.id && GUARD[e.id]; if (g && e._moAt && tnow() - e._moAt < g) return true; if (e._moG && e._moG.off) return true; }
     return false;
   }
   function stop(ev) { ev.stopPropagation(); ev.stopImmediatePropagation(); if (ev.cancelable) ev.preventDefault(); }
