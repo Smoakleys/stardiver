@@ -38,6 +38,7 @@
      fired as it slid over the buy buttons), and the tap that closes a full-screen card or the research screen can't land, as a
      double tap, on whatever comes up under it (Launch twice opened Upgrades). Opened by the player's own tap: no wait. */
   var GUARD = { modal: 600, tree: 300, sdPerk: 550, sdPerkPill: 300, sdStrike: 300, boss: 450, recenter: 300, sdInfo: 250, gbBub: 250 }, OWN_TAP = 180, AFTER_CLOSE = 300;
+  var HOP = { sdStrike: 1 };
   var GLIDE = ['sdStrike', 'sdPerk', 'sdPerkPill', 'gbBub', 'recenter', 'cmdLine'], W_GLIDE = 17;   // spring speed (1/s): settled in about 0.35 s
 
   var st = doc.createElement('style');
@@ -107,12 +108,17 @@
     if (e.style.bottom) y = e.offsetTop + e.offsetHeight;   // held by its lower edge: growing upward is not moving
     if (g.on && !reset) { g.dx += Math.abs(g.x - x) > 2 ? g.x - x : 0; g.dy += Math.abs(g.y - y) > 2 ? g.y - y : 0; } else { g.dx = g.dy = g.vx = g.vy = 0; }
     g.x = x; g.y = y; g.on = true;
+    // a long jump (the EMP button going above a panel that opens, and back) is not slid across the panel's rows and its X:
+    // it fades out where it was and in where it goes (2026-12-25 review: four testers saw it drift over the sheet's X)
+    if (HOP[e.id] && !reset && Math.abs(g.dx) + Math.abs(g.dy) > 80) { g.dx = g.dy = g.vx = g.vy = 0; e.style.translate = ''; g.set = false;
+      g.hop = tnow() + 220; if (e.animate && !calm()) e.animate([{ opacity: 0, transform: 'scale(.86)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.3,1)' }); }
+    if (g.hop) { g.off = tnow() < g.hop; if (!g.off) g.hop = 0; }
     var moved = g.dx || g.dy; if (!moved && !g.set) return;
     var k = Math.exp(-W_GLIDE * dt), cx = g.vx + W_GLIDE * g.dx, cy = g.vy + W_GLIDE * g.dy;   // critically damped: no overshoot
     g.vx = (g.vx - W_GLIDE * cx * dt) * k; g.dx = (g.dx + cx * dt) * k; g.vy = (g.vy - W_GLIDE * cy * dt) * k; g.dy = (g.dy + cy * dt) * k;
     if (Math.abs(g.dx) + Math.abs(g.dy) < 0.2) g.dx = g.dy = g.vx = g.vy = 0;
     g.set = !!(g.dx || g.dy); e.style.translate = g.set ? g.dx.toFixed(1) + 'px ' + g.dy.toFixed(1) + 'px' : '';
-    g.off = Math.abs(g.dx) + Math.abs(g.dy) > 6;   // on its way: a tap on it does nothing (round 1: it fired over the buy buttons; letting taps
+    g.off = Math.abs(g.dx) + Math.abs(g.dy) > 6 || (g.hop > 0 && tnow() < g.hop);   // on its way: a tap on it does nothing (round 1: it fired over the buy buttons; letting taps
     // fall through, round 2: the tap on the EMP drawn there bought a Railgun). See settling().
   }
   function frame(now) {

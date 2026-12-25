@@ -957,11 +957,18 @@ function waveScrapFull(w) {
   return kills + Math.ceil(D.wave.clearBonus * full * rwm(w) * D.wave.perfectMult);
 }
 // scrap for `secs` away from a run at wave w (D.idle: a cap, and what the cap is worth)
+// time away pays a share of what this run earns per second of play (D.idle.awayRate; the coordinator's pick on 2026-12-25 after
+// nine of eleven live-play testers found "one wave for 8 hours" not worth coming back for), at least the old one-wave floor
+function liveRate(s) { const t = +s.t || 0, e = (+s.earned || 0) - (+s.earned0 || 0); if (t >= 60 && e > 0) return e / t;
+  return waveScrapFull(Math.max(1, s.wave)) / 60; }   // under a minute in: about a wave's scrap a minute
 function awayScrap(s, secs) { const I = D.idle; if (!I || !I.payCap || !(secs >= I.welcomeAfter)) return 0;
-  return Math.floor(waveScrapFull(Math.max(1, s.wave)) * I.payWaves * Math.min(secs, I.payCap) / I.payCap); }
+  const t = Math.min(secs, I.payCap), w = Math.max(1, s.wave), floor = waveScrapFull(w) * I.payWaves * t / I.payCap;
+  const n = Math.max(1, Math.round((I.awayWavesPerHour || 0) * t / 3600)); let cap = 0;
+  for (let k = 0; k < n; k++) cap += waveScrapFull(w + k);   // no more than the next n waves would pay (n grows with the time away)
+  return Math.floor(Math.max(floor, Math.min(cap, liveRate(s) * (I.awayRate || 0) * t))); }
 function warpScrap(W) { let t = 0; for (let w = 1; w < W; w++) t += waveScrapFull(w); return Math.floor(t * D.warp.scrapShare); }
 function applyWarp(s, W) {
-  s.scrap = warpScrap(W); s.earned = s.scrap; s.warp = W;
+  s.scrap = warpScrap(W); s.earned = s.scrap; s.earned0 = s.earned; s.warp = W;
   // spend it cheapest-first on every weapon this player can buy (weapons 4-7 only once unlocked: buy() refuses the rest)
   let pool = ['mortar', 'station', 'railgun'].concat(W2 && D.weapons2 ? Object.keys(D.weapons2).filter(k => W2.isW2(k) && W2.unlocked(s.meta, k)) : []);
   while (pool.length) { let k = pool[0]; for (const wp of pool) if (upgradeCost(s, wp) < upgradeCost(s, k)) k = wp;
@@ -1003,7 +1010,7 @@ function restoreRun(meta, p0) {
   const s = newRun(meta), n = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
   s.wave = Math.max(0, n(p.wave, 0) | 0); s.highestCleared = Math.max(0, Math.min(s.wave, n(p.hc, s.wave) | 0));
   s.scrap = Math.max(0, n(p.scrap, 0)); s.earned = Math.max(s.scrap, n(p.earned, 0)); s.t = Math.max(0, n(p.t, 0));
-  s.warp = Math.max(0, n(p.warp, 0) | 0);
+  s.warp = Math.max(0, n(p.warp, 0) | 0); if (s.warp > 1) s.earned0 = warpScrap(s.warp);   // (the warp's head start isn't earned by play: away pay leaves it out)
   if (p.built && typeof p.built === 'object') for (const k of ['station', 'railgun']) if (p.built[k]) s.built[k] = 1;   // Command Core builds
   if (n(p.def, 0) > 0) s.defense = Math.max(0, n(p.def, 0) | 0);   // Defense level (enemies2.js)
   if (p.levels) for (const wp in p.levels) if (D.weapons[wp] || (D.weapons2 && D.weapons2[wp])) s.levels[wp] = Math.max(0, n(p.levels[wp], 0) | 0);

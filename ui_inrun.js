@@ -191,7 +191,8 @@
       o.rows.push(['Damage per shot', num(W.dmg * Sim.wpMult(s, 'railgun') * dmgMul(s, 'railgun'))], ['Fires every', dec(ev, 2) + ' s'], ['Range', dec(Sim.railRange(s), 0)]);
       o.range = Sim.railRange(s); }
     else if (wp === 'station') { W = D.weapons.station;
-      o.rows.push(['Drones', String(s.drones.length)], ['Damage per shot', num(W.dmg * Sim.wpMult(s, 'station') * dmgMul(s, 'station'))],
+      o.rows.push(['Drones', String(Sim.droneCount ? Sim.droneCount(s) + (m && m.drones || 0) : s.drones.length)],   // (counted, not the live list: the preview read "5 → 4" after Wingmen)
+         ['Damage per shot', num(W.dmg * Sim.wpMult(s, 'station') * dmgMul(s, 'station'))],
         ['Shots per drone', dec(W.rate * (1 + (m && m.droneRate || 0)), 2) + ' /s'], ['Patrol range', dec(W.patrol || 0, 0)]);
       o.range = W.patrol || 0; }
     else if (D.weapons2 && D.weapons2[wp] && W2) { W = D.weapons2[wp];
