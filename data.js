@@ -12,7 +12,11 @@ const D = {
           // the spawn window tightens from wave 11 to 20, so the middle of a run keeps pushing instead of coasting (balance/pacing.js)
           tighten: { from: 10, to: 20, window: 16 },
           // enemy HP climbs hpGrowth a wave, x hpLate.mult more a wave past hpLate.from
-          breakTime: 6, hpGrowth: 1.10, hpLate: { from: 12, mult: 1.035 }, scrapGrowth: 1.075,
+          breakTime: 6, hpGrowth: 1.10, hpLate: { from: 8, mult: 1.03 }, scrapGrowth: 1.075,
+          // mid-run Wardens take longer to kill (x1.25 by wave 15), so EMP and focus fire matter between Dreadnoughts. Measured
+          // (pacing.js, casual, 16 careers, 2026-12-26): the planet now loses a little most waves from 12 on instead of nothing
+          // from 13 to 26; with Defense at x1.4 a level, run 1 still ends ~w34 for a player who never uses EMP
+          bossMid: { from: 11, up: 0.25, over: 5 },
           clearBonus: 0.25, perfectMult: 2, superEvery: 10,
           first50: 10,   // SP the first time wave 50 is ever cleared (ui.js milestone50)
           bossAt: 0.75,  // boss warps in at 75% of the spawn window
@@ -276,7 +280,7 @@ const D = {
       super: [{ at: 0.6, name: 'launching more Mites', launch: 1.3 }, { at: 0.3, name: 'heavy bombing', salvo: 2 }] },
     // Defense (#12), bought with scrap in the run from wave `from`: level L adds shield x L^curve of the shield's max, and at every wave clear each
     // zone still standing is repaired by repair x level HP. No top level. cost = costBase x costGrowth^level
-    def: { from: 2, costBase: 5, costGrowth: 1.6, shield: 0.25, curve: 0.4, repair: 2 },   // no level cap (owner, 2026-12-15); the price curve is the limit
+    def: { from: 2, costBase: 5, costGrowth: 1.4, shield: 0.25, curve: 0.4, repair: 3 },   // no level cap (owner, 2026-12-15); the price curve is the limit. Round 4 (2026-12-26): was x1.6 a level, repair 2: priced out by wave 20, just as Wardens start to hurt
     // shield down: heavy rounds knock the guns they hit offline for `down` s (other rounds keep D.shield.down)
     knockout: { heavy: ['slug', 'torpedo', 'bomb', 'bolt'], down: [2, 3.2] }
   },
