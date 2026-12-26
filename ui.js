@@ -570,10 +570,16 @@
     hideTip('prestige');
     if (!s || screen !== 'run' || s.overrun || s.ended || !Sim.unlocked(s, 'tree')) return;
     if (Sim.prestigeValue(s, false) <= 0) { toast('Clear wave ' + Sim.nextPayWave(s) + ' to prestige'); return; }
-    var gain = Sim.prestigeValue(s, false);
+    var gain = Sim.prestigeValue(s, false), pend = Math.max(0, Math.round(meta.ach && meta.ach.pend || 0));
+    // the headline is everything this pays, awards included (round 3: "+11 SP" paid 17), and when the next SP comes, so
+    // "now or keep going" is a choice (the offer read +5 from wave 11 to 22 with no word on when it grows)
+    var cred = Sim.warpCredit ? Sim.warpCredit(s) : 0, nw = 0;
+    for (var w2 = (s.highestCleared || 0) + 1; w2 < (s.highestCleared || 0) + 200; w2++) if (Sim.spFor(w2) - cred > gain) { nw = w2; break; }
     dialog('Prestige?',
-      '<div class="bigsp">+' + commas(gain) + ' SP</div>' +
-      powerLine(meta.lifetimeSp, meta.lifetimeSp + gain + (meta.ach && meta.ach.pend || 0)) +
+      '<div class="bigsp">+' + commas(gain + pend) + ' SP</div>' +
+      (pend > 0 ? '<p class="dim">' + commas(gain) + ' run + ' + commas(pend) + ' awards</p>' : '') +
+      powerLine(meta.lifetimeSp, meta.lifetimeSp + gain + pend) +
+      (nw ? '<p class="dim">Clear wave ' + nw + ' for +' + commas(Sim.spFor(nw) - cred - gain) + ' more.</p>' : '') +
       (s.warp > 1 ? '<p class="dim">SP counts from wave ' + s.warp + ', where you warped in.</p>' : '') +
       '<p class="dim">Ends this run. Guns and scrap reset, unlocks stay.</p>',
       [{ label: 'Keep playing', fn: closeModal },
@@ -602,7 +608,7 @@
     s.ended = true;
     dropIntro();
     stopHold();
-    var full = Sim.prestigeValue(s, false);
+    var full = Sim.prestigeValue(s, false), left = Math.floor(s.scrap || 0);
     var spWas = meta.sp || 0, lifeWas = meta.lifetimeSp || 0;
     var gain = Sim.doPrestige(s, true), extra = Math.max(0, Math.round((meta.sp || 0) - spWas - gain));   // award SP is paid with the run
     updateHUD();   // the HUD stops updating off the run screen: show the last zone falling first
@@ -615,6 +621,8 @@
     if (full > gain) body += '<p class="dim">Prestige before you fall for the full ' + commas(full) + '.</p>';
     if (gain <= 0) body += '<p class="dim">Clear wave ' + Sim.nextPayWave(s) + ' to earn skill points.</p>';
     // the first losses say what carries over (blind review 2026-12-23: run 2 began with every gun back at level 0 and no word why)
+    // what went unused (round 3: an idle player lost at wave 7 with 256 scrap banked and EMP ready, and the card never said)
+    if (left >= 20) body += '<p class="dim">' + commas(left) + ' scrap went unspent.</p>';
     if ((meta.runs || 0) <= 3) body += '<p>Guns and scrap reset. Unlocks stay.</p>';
     // the reason to go again: the next thing to unlock and its wave (same name and wave as the line under the wave bar)
     body += goalLine();
@@ -873,13 +881,24 @@
     if (!(run > 0)) return null;
     dropIntro();   // the enemy it holds takes no damage: left in place it would fight the whole wave unkillable
     var w = s.wave, kills = 0, hp0 = hpSum(s), sc0 = s.scrap;
+    // leaving never loses the run (round 3: away at a quarter health came back to "Wave 10 broke through", the run and 767 scrap
+    // gone): play stops while the planet still stands, and the player comes back to the fight with the time-away scrap to spend
+    var tot = D.world.zones * D.world.zoneHP, floor = Math.min(tot * 0.15, hp0 * 0.5);
     var r = Sim.resolveWave(s, run, I.dt || 1 / 30, function (evs, st) {
       for (var i = 0; i < evs.length; i++) if (evs[i].k === 'kill') kills++;
       var H = window.SDAway; if (H && typeof H.events === 'function') { try { H.events(evs, st); } catch (e) { /* hooks never break the game */ } }
-    });
+    }, function (st) { return hpSum(st) < floor; });
     acc = 0;
     var leaveAway = function () { closeModal(); if (w >= 50 && !meta.w50) milestone50(); };   // wave 50 won while away still pays
     if (r.overrun) onOverrun('Wave ' + w + ' broke through.');
+    else if (r.held) {
+      stopHold();
+      var pay = takeAway();
+      dialog('Wave ' + w + ' is still on',
+        '<p>Planet at <b>' + commas(Math.ceil(hpSum(s))) + ' / ' + commas(tot) + '</b>. Play stopped before it fell.</p>' +
+        (pay ? '<div class="bigsp">+' + commas(pay) + ' scrap</div>' : ''),
+        [{ label: 'Defend', cls: 'primary', fn: closeModal }], { pause: true, out: closeModal, id: 'awayCard' });
+    }
     else if (r.cleared) {
       stopHold();
       takeAway();
