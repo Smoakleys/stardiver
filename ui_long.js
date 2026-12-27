@@ -18,17 +18,17 @@
   css.textContent =
     '#sdlRow{display:flex;gap:6px;margin-top:6px}' +
     '#sdlRow button{flex:1;font-size:10.5px;letter-spacing:.18em;font-weight:600;min-height:40px;text-transform:uppercase;border-color:var(--hair)}' +
-    '#sdlRow button.on{background:rgba(232,193,112,.12);color:var(--text);border-color:rgba(232,193,112,.5)}' +
+    '#sdlRow button.on{background:rgba(255,198,90,.12);color:var(--text);border-color:rgba(255,198,90,.5)}' +
     '#sdlRow .tc{display:block;font-size:9.5px;font-weight:500;color:var(--dim);letter-spacing:.08em;margin-top:1px}' +
     '#sdlTitle{font-size:11px;color:var(--gold);letter-spacing:.14em;margin-top:4px;text-transform:uppercase}#sdlTitle:empty{display:none}' +
     '.sdl-item{border:1px solid var(--hair);border-radius:14px;padding:10px 12px;margin:0 0 8px;background:rgba(255,255,255,.02)}' +
-    '.sdl-item.got{border-color:rgba(232,193,112,.45)}.sdl-item.max{border-color:rgba(127,224,194,.4)}' +
+    '.sdl-item.got{border-color:rgba(255,198,90,.45)}.sdl-item.max{border-color:rgba(127,224,194,.4)}' +
     '.sdl-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.sdl-n{font-size:13.5px;font-weight:600;color:var(--text)}' +
     '.sdl-r{font-size:11px;color:var(--gold);white-space:nowrap}.sdl-d{font-size:12px;color:var(--dim);margin-top:3px;line-height:1.35}' +
     '.sdl-item.locked .sdl-n{color:var(--dim)}.sdl-item button{margin-top:8px;width:100%;min-height:44px;font-size:12px}' +
     '.sdl-note{font-size:11.5px;color:var(--dim);margin:2px 0 12px;line-height:1.4}' +
     '.sdl-tl{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.sdl-tl button{min-height:36px;font-size:11px;padding:0 10px}.sdl-tl button.on{color:var(--gold);border-color:var(--gold)}' +
-    '.toast.sdl-toast{color:var(--gold);border-color:rgba(232,193,112,.5)}.toast.sdl-read{color:var(--accent);white-space:normal;max-width:320px;text-align:center}';
+    '.toast.sdl-toast{color:var(--gold);border-color:rgba(255,198,90,.5)}.toast.sdl-read{color:var(--accent);white-space:normal;max-width:320px;text-align:center}';
   document.head.appendChild(css);
 
   /* ---------- toasts ---------- */
