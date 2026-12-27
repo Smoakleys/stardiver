@@ -1154,7 +1154,7 @@
     if (n) {
       if (n.sp && n.have >= n.wave) { setCls(cmdLine, 'foe', false); goal = commas(n.sp) + ' SP'; f = Math.max(0, Math.min(1, n.haveSp / n.sp)); }
       else { var nk = n.adds[0] || n.foes[0], foe = !n.adds[0] && !!n.foes[0];   // a threat reads as one (round 3: testers hunted the shop for a Warden to buy)
-        goal = (nk ? String(CMD.info(nk).name).toUpperCase() + (foe ? ' ATTACKS' : '') + ' \u00b7 ' : '') + 'WAVE ' + g.wave; setCls(cmdLine, 'foe', foe); f = Math.max(0, Math.min(1, (Math.min(g.have, g.wave) - g.base) / Math.max(1, g.wave - g.base))); }
+        goal = (nk ? String(CMD.info(nk).name).toUpperCase() + (foe ? (/S$/.test(String(CMD.info(nk).name).toUpperCase()) ? ' ATTACK' : ' ATTACKS') : '') + ' \u00b7 ' : '') + 'WAVE ' + g.wave; setCls(cmdLine, 'foe', foe); f = Math.max(0, Math.min(1, (Math.min(g.have, g.wave) - g.base) / Math.max(1, g.wave - g.base))); }
       var k = n.adds[0] || n.foes[0] || '', rk = k + '|' + n.lv;
       if (cRew._k !== rk) { cRew._k = rk; if (window.SDMotion) window.SDMotion.swap(cRew); cRew.innerHTML = SPR[k] ? sprite(k, 22) : '<svg viewBox="0 0 16 16">' + (I16[k] || I16.pref) + '</svg>'; }
       cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s) + ', next unlock at ' + goal.toLowerCase() + ': ' + n.adds.map(function (x) { return CMD.info(x).name; }).join(', '));
