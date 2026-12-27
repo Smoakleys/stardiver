@@ -180,7 +180,9 @@ function groundAt(cx, cy, out) {
 function aimFromPull() {
   const h = window.innerHeight;
   const dx = pull.x - pull.sx, dy = pull.y - pull.sy;
-  const p = THREE.MathUtils.clamp(dy / (h * 0.34), 0, 1);
+  // full power is reached at the screen's bottom edge when the pull starts low
+  const room = Math.max(90, Math.min(h * 0.34, h - pull.sy - 24));
+  const p = THREE.MathUtils.clamp(dy / room, 0, 1);
   pull.power = p;
   pull.valid = Math.hypot(dx, dy) > 14 && dy > 6;
   const range = MIN_RANGE + (MAX_RANGE - MIN_RANGE) * Math.pow(p, 1.35);
@@ -714,6 +716,9 @@ function frame(now) {
   fx.update(dt, realDt, camBase);
   camera.lookAt(camLook);
 
+  // the wall darkens and reddens as it takes damage
+  const wd = S.mode === 'title' ? 0 : 1 - Math.max(0, S.wallHp / S.wallMax);
+  world.wall.mat.color.setRGB(0.72 - wd * 0.3, 0.65 - wd * 0.4, 0.6 - wd * 0.42);
   // HUD
   if (S.mode !== 'title') {
     ui.gold(save.gold);

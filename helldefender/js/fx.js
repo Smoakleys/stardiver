@@ -113,7 +113,7 @@ export class FX {
     this.flashTex = radialTex([[0, 'rgba(255,250,230,1)'], [0.2, 'rgba(255,200,90,0.9)'], [0.5, 'rgba(255,90,20,0.35)'], [1, 'rgba(255,40,0,0)']]);
     this.flashes = [];
     for (let i = 0; i < 24; i++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.flashTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.flashTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true }));
       s.visible = false; s.renderOrder = 4; scene.add(s); this.flashes.push({ s, t: 0, max: 1, size: 1 });
     }
     // shockwave rings
@@ -252,25 +252,25 @@ export class FX {
   // A full hellbomb: blinding core, rising mushroom, enormous ring.
   hellbomb(x, z, r) {
     this.explode(x, z, r * 0.6, 6);
-    this.flash(x, 6, z, r * 7, 0.7);
+    this.flash(x, 6, z, r * 5, 0.55);
     this.ring(x, z, r * 3.2, 1.1);
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 200; i++) {
       const a = Math.random() * 6.28, u = Math.sqrt(Math.random());
       const h = Math.random();
       // stem
-      if (i < 110) {
+      if (i < 80) {
         this.fire.spawn(x + Math.cos(a) * u * r * 0.18, 0.5 + h * 4, z + Math.sin(a) * u * r * 0.18,
-          Math.cos(a) * 1.5, 10 + h * 16, Math.sin(a) * 1.5, 1.6 + Math.random() * 1.2, 4, 9, COL.white, COL.red, 0.9, 2, 1);
+          Math.cos(a) * 1.5, 10 + h * 16, Math.sin(a) * 1.5, 1.6 + Math.random() * 1.2, 3, 7, COL.yellow, COL.deep, 0.9, 2, 0.4);
       } else {
         // cap rolling outward
         this.fire.spawn(x + Math.cos(a) * u * r * 0.25, 16 + h * 6, z + Math.sin(a) * u * r * 0.25,
-          Math.cos(a) * (6 + u * 10), 3 + h * 5, Math.sin(a) * (6 + u * 10), 2.2 + Math.random() * 1.4, 6, 14, COL.yellow, COL.deep, 0.8, 0.5, 1);
+          Math.cos(a) * (6 + u * 10), 3 + h * 5, Math.sin(a) * (6 + u * 10), 2.2 + Math.random() * 1.4, 4, 10, COL.orange, COL.deep, 0.8, 0.5, 0.35);
       }
     }
     for (let i = 0; i < 160; i++) {
       const a = Math.random() * 6.28, u = Math.random();
       this.smoke.spawn(x + Math.cos(a) * u * r * 0.3, 2 + u * 22, z + Math.sin(a) * u * r * 0.3,
-        Math.cos(a) * (3 + u * 8), 5 + u * 9, Math.sin(a) * (3 + u * 8), 4 + Math.random() * 3, 8, 22, COL.smokeL, COL.ash, 0.5, -0.4, 0.7);
+        Math.cos(a) * (3 + u * 8), 5 + u * 9, Math.sin(a) * (3 + u * 8), 4 + Math.random() * 3, 6, 16, COL.smokeL, COL.ash, 0.5, -0.4, 0.55);
     }
     for (let i = 0; i < 80; i++) {
       const a = Math.random() * 6.28, sp = r * 2.6;
@@ -278,7 +278,7 @@ export class FX {
     }
     this.debris(x, 0, z, 60, 22);
     this.burnAt(x, z, r * 0.9, 6, 0);
-    this.light.position.set(x, 12, z); this.lightE = 120; this.light.distance = 160;
+    this.light.position.set(x, 12, z); this.lightE = 45; this.light.distance = 120;
     this.shake(1.3, 1.6);
   }
 
