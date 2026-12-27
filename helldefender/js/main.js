@@ -1,0 +1,743 @@
+// Helldefender: hold the wall, pull the sling, grow into a hellbomb.
+import * as THREE from 'three';
+import { G, LAUNCH, MIN_RANGE, MAX_RANGE, LAUNCHERS, STRIKE, ENEMIES, UPGRADES, TURRET_TIERS, hpMul, goldMul, waveRecipe, waveBonus } from './data.js';
+import * as A from './audio.js';
+import { FX, COL } from './fx.js';
+import { Horde } from './enemies.js';
+import { buildWorld, buildLauncher, buildTurret } from './world.js';
+import { UI, fmt } from './ui.js';
+
+// ---------- save ----------
+const KEY = 'helldefender_v1';
+const fresh = () => ({ wave: 1, gold: 0, tier: 0, up: Object.fromEntries(UPGRADES.map(u => [u.id, 0])), charge: 0, seenHand: false, seenShop: false, seenStrike: false, muted: false, best: 1 });
+let save = fresh();
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.wave) save = Object.assign(fresh(), s, { up: Object.assign(fresh().up, s.up) }); } catch (e) { }
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
+A.setMuted(save.muted);
+
+// ---------- renderer ----------
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, 1, 0.5, 1200);
+const camBase = new THREE.Vector3(0, 17, 13.5);
+const camLook = new THREE.Vector3(0, 0, -30);
+const camHome = { pos: camBase.clone(), look: camLook.clone() };
+let camTarget = null; // cinematic camera goal
+
+const world = buildWorld(scene);
+const fx = new FX(scene, camera);
+const horde = new Horde(scene);
+const ui = new UI();
+const WALL_H = world.wall.H;
+
+function layout() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setPixelRatio(pixelRatio);
+  renderer.setSize(w, h, false);
+  const aspect = w / h;
+  camera.aspect = aspect;
+  // keep a wall section about 15 m wide in view in portrait, more in landscape
+  camera.fov = aspect < 1 ? THREE.MathUtils.clamp(64 - (aspect - 0.46) * 20, 52, 66) : 48;
+  camera.updateProjectionMatrix();
+  fx.setScale(h * pixelRatio / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
+  // the horde funnels to the part of the wall the player can see
+  const dist = camBase.distanceTo(new THREE.Vector3(0, 2, 0));
+  const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * aspect * dist;
+  horde.wallHalf = THREE.MathUtils.clamp(halfW * 0.82, 5, 16);
+  placeTurrets();
+}
+window.addEventListener('resize', layout);
+
+// ---------- game state ----------
+const S = {
+  mode: 'title', t: 0, timeScale: 1, slowT: 0, slowTo: 1, freeze: 0,
+  wallHp: 100, wallMax: 100, wallHitT: 0,
+  spawnQ: [], spawnT: 0, total: 0, killed: 0, earned: 0,
+  cd: 0, queued: null, aiming: false, strikeAim: false,
+  lord: null, done: false,
+};
+const pull = { active: false, sx: 0, sy: 0, x: 0, y: 0, power: 0, angle: 0, target: new THREE.Vector3(), valid: false, id: null };
+
+const eff = id => UPGRADES.find(u => u.id === id).eff(save.up[id] || 0);
+const weapon = () => {
+  const L = LAUNCHERS[save.tier];
+  return { ...L, dmg: L.dmg * eff('dmg'), r: L.r * eff('blast'), cd: L.cd * eff('rate'), burn: (L.burn || 0) * eff('dmg') };
+};
+const strikeNeed = () => Math.min(90, STRIKE.kills + save.wave * 1.2);
+
+// ---------- launcher ----------
+let launcher = null;
+const launcherHome = new THREE.Vector3(LAUNCH.x, WALL_H + 0.5, LAUNCH.z);
+const sling = { off: new THREE.Vector3(), vel: new THREE.Vector3(), ammoT: 1 };
+function setLauncher(tier) {
+  if (launcher) scene.remove(launcher.root);
+  launcher = buildLauncher(tier);
+  launcher.root.position.copy(launcherHome);
+  scene.add(launcher.root);
+  launcher.kick = 0;
+}
+setLauncher(save.tier);
+
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
+function updateLauncher(dt) {
+  const L = launcher; if (!L) return;
+  const power = pull.active ? pull.power : 0;
+  const yaw = pull.active || S.queued ? -pull.angle : L.root.rotation.y * 0.9;
+  L.root.rotation.y += (yaw - L.root.rotation.y) * Math.min(1, dt * 14);
+  L.kick = Math.max(0, L.kick - dt * 4);
+  if (L.tier === 2 || L.tier >= 5) L.pitch.rotation.x = 0.12 + (1 - power) * 0.1 + power * 0.32 - L.kick * 0.3;
+  if (L.tier === 3) L.pitch.rotation.x = -(0.1 + power * 0.35) + L.kick * 0.15;
+  if (L.tier === 4) L.pitch.rotation.x = 0.15 + power * 0.4 - L.kick * 0.2;
+  if (L.tier >= 2) L.pitch.position.z = L.kick * 0.6;
+  for (const g of L.glow) { const k = 0.6 + Math.sin(S.t * 4) * 0.2 + power * 0.6; g.scale.setScalar(1 + power * 0.06); }
+  if (L.sling) {
+    const s = L.sling;
+    // spring the pouch toward its goal: pulled back while aiming
+    const goal = _v.set(0, -power * 0.35 * s.s, power * 1.9 * s.s);
+    if (pull.active) { sling.off.lerp(goal, Math.min(1, dt * 25)); sling.vel.set(0, 0, 0); }
+    else {
+      const k = 260, d = 9;
+      sling.vel.x += (-k * sling.off.x - d * sling.vel.x) * dt; sling.vel.y += (-k * sling.off.y - d * sling.vel.y) * dt; sling.vel.z += (-k * sling.off.z - d * sling.vel.z) * dt;
+      sling.off.addScaledVector(sling.vel, dt);
+    }
+    s.pouch.position.copy(s.rest).add(sling.off);
+    s.ammo.position.copy(s.pouch.position); s.ammo.position.y += 0.1;
+    sling.ammoT = Math.min(1, sling.ammoT + dt * 5);
+    // reloaded ammo pops into the pouch instead of appearing in one frame
+    if (S.cd > 0) sling.readyT = 0; else sling.readyT = Math.min(1, (sling.readyT || 0) + dt * 9);
+    const g = sling.readyT, back = 1 + 2.2 * Math.pow(g - 1, 3) + 1.2 * Math.pow(g - 1, 2);
+    s.ammo.visible = g > 0;
+    s.ammo.scale.setScalar(Math.max(0.001, back));
+    s.straps.forEach((b, i) => {
+      const tip = s.tips[i].position;
+      const p = s.pouch.position;
+      _v2.subVectors(p, tip); const len = _v2.length();
+      b.position.copy(tip).addScaledVector(_v2, 0.5);
+      b.quaternion.setFromUnitVectors(Z, _v2.normalize());
+      b.scale.set(0.07 * s.s, 0.04, len);
+    });
+  }
+}
+
+// ---------- aim preview ----------
+const dotN = 26;
+const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 6, 4), new THREE.MeshBasicMaterial({ color: 0xfff0d0, transparent: true, opacity: 0.85, depthWrite: false }), dotN);
+dots.frustumCulled = false; dots.renderOrder = 5; dots.visible = false; scene.add(dots);
+const ringTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.strokeStyle = '#fff'; x.lineWidth = 7; x.beginPath(); x.arc(64, 64, 58, 0, 6.28); x.stroke();
+  x.fillStyle = 'rgba(255,255,255,0.18)'; x.beginPath(); x.arc(64, 64, 58, 0, 6.28); x.fill();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(64, 64, 7, 0, 6.28); x.fill();
+  return new THREE.CanvasTexture(c);
+})();
+const reticle = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ringTex, color: 0xff5a2a, transparent: true, depthWrite: false, depthTest: false }));
+reticle.renderOrder = 6; reticle.visible = false; scene.add(reticle);
+const _m = new THREE.Matrix4();
+
+function flightTime(dist, kind) {
+  if (kind === 'rocket') return 0.45 + dist * 0.008;
+  return 0.6 + dist * 0.014;
+}
+function solve(from, to, t) {
+  return new THREE.Vector3((to.x - from.x) / t, (to.y - from.y + 0.5 * G * t * t) / t, (to.z - from.z) / t);
+}
+function muzzleWorld(out) { launcher.root.updateMatrixWorld(true); return launcher.muzzle.getWorldPosition(out); }
+
+function updatePreview() {
+  const show = pull.active && pull.valid && S.mode === 'fight';
+  dots.visible = reticle.visible = show || S.strikeAim && pull.active;
+  if (S.strikeAim) { dots.visible = false; if (pull.active) { reticle.position.copy(pull.target).setY(0.1); const r = STRIKE.r(save.up.strike); reticle.scale.setScalar(r); reticle.material.color.set(0xff2a10); } return; }
+  if (!show) return;
+  const w = weapon();
+  const from = muzzleWorld(_v);
+  const dist = Math.hypot(pull.target.x - from.x, pull.target.z - from.z);
+  const t = flightTime(dist, w.shot);
+  const v = solve(from, pull.target, t);
+  for (let i = 0; i < dotN; i++) {
+    const tt = (i + 1) / (dotN + 1) * t;
+    _v2.set(from.x + v.x * tt, from.y + v.y * tt - 0.5 * G * tt * tt, from.z + v.z * tt);
+    const s = 1 + tt * 0.7;
+    _m.makeScale(s, s, s).setPosition(_v2); dots.setMatrixAt(i, _m);
+  }
+  dots.instanceMatrix.needsUpdate = true;
+  reticle.position.copy(pull.target).setY(0.1);
+  const r = w.r * (w.cluster ? 1.8 : w.volley ? 1.5 : 1);
+  reticle.scale.setScalar(Math.max(1.2, r));
+  reticle.material.color.set(S.cd > 0 ? 0xb08060 : 0xff6a2a);
+}
+
+// ---------- input ----------
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function groundAt(cx, cy, out) {
+  ndc.set(cx / window.innerWidth * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  return ray.ray.intersectPlane(groundPlane, out);
+}
+function aimFromPull() {
+  const h = window.innerHeight;
+  const dx = pull.x - pull.sx, dy = pull.y - pull.sy;
+  const p = THREE.MathUtils.clamp(dy / (h * 0.34), 0, 1);
+  pull.power = p;
+  pull.valid = Math.hypot(dx, dy) > 14 && dy > 6;
+  const range = MIN_RANGE + (MAX_RANGE - MIN_RANGE) * Math.pow(p, 1.35);
+  pull.angle = THREE.MathUtils.clamp(-dx / (h * 0.32), -1, 1) * 0.95;
+  pull.target.set(LAUNCH.x + Math.sin(pull.angle) * range, 0, LAUNCH.z - Math.cos(pull.angle) * range);
+}
+
+canvas.addEventListener('pointerdown', e => {
+  A.unlock();
+  if (S.mode !== 'fight' || pull.active) return;
+  canvas.setPointerCapture(e.pointerId);
+  pull.active = true; pull.id = e.pointerId;
+  pull.sx = pull.x = e.clientX; pull.sy = pull.y = e.clientY;
+  if (S.strikeAim) { groundAt(e.clientX, e.clientY, pull.target); return; }
+  aimFromPull();
+  hideHand();
+});
+canvas.addEventListener('pointermove', e => {
+  if (!pull.active || e.pointerId !== pull.id) return;
+  pull.x = e.clientX; pull.y = e.clientY;
+  if (S.strikeAim) { groundAt(e.clientX, e.clientY, pull.target); return; }
+  const before = pull.power;
+  aimFromPull();
+  if (Math.abs(pull.power - before) > 0.08) A.stretch(pull.power);
+});
+const endPull = e => {
+  if (!pull.active || e.pointerId !== pull.id) return;
+  pull.active = false;
+  if (S.mode !== 'fight') return;
+  if (S.strikeAim) {
+    if (groundAt(e.clientX, e.clientY, pull.target) && pull.target.z < -4) callStrike(pull.target.clone());
+    return;
+  }
+  if (!pull.valid) return;
+  if (S.cd <= 0) fire(pull.target.clone(), pull.power);
+  else S.queued = { target: pull.target.clone(), power: pull.power, until: S.t + 0.7 };
+};
+canvas.addEventListener('pointerup', endPull);
+canvas.addEventListener('pointercancel', e => { if (e.pointerId === pull.id) pull.active = false; });
+
+ui.el.strike.addEventListener('click', () => {
+  if (S.mode !== 'fight') return;
+  if (S.strikeAim) { S.strikeAim = false; ui.tip(null); return; }
+  if (save.charge < strikeNeed()) { A.deny(); return; }
+  A.charge();
+  S.strikeAim = true; ui.tip('Tap the horde');
+});
+ui.el.mute.addEventListener('click', () => { save.muted = !save.muted; A.setMuted(save.muted); persist(); muteIcon(); });
+function muteIcon() { ui.el.muteP.setAttribute('d', save.muted ? 'M4 9v6h4l5 4V5L8 9zm11.5.5 5 5m0-5-5 5' : 'M4 9v6h4l5 4V5L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z'); ui.el.muteP.setAttribute('stroke', save.muted ? 'currentColor' : 'none'); ui.el.muteP.setAttribute('stroke-width', '2'); }
+muteIcon();
+
+// ---------- projectiles ----------
+const shotGeo = {
+  stone: new THREE.DodecahedronGeometry(0.2, 0),
+  pot: new THREE.SphereGeometry(0.26, 10, 8),
+  bomb: new THREE.SphereGeometry(0.34, 12, 10),
+  shell: new THREE.CapsuleGeometry(0.2, 0.45, 4, 8),
+  bomblet: new THREE.SphereGeometry(0.16, 8, 6),
+  rocket: new THREE.CylinderGeometry(0.11, 0.13, 0.9, 6),
+  orb: new THREE.SphereGeometry(0.55, 14, 10),
+  hellbomb: new THREE.CapsuleGeometry(0.55, 1.3, 6, 12),
+  arrow: new THREE.CylinderGeometry(0.03, 0.03, 0.8, 4),
+  tshell: new THREE.SphereGeometry(0.18, 8, 6),
+  meteor: new THREE.DodecahedronGeometry(1.4, 1),
+};
+const shotMat = {
+  stone: new THREE.MeshStandardMaterial({ color: 0x8a8078, roughness: 0.9 }),
+  pot: new THREE.MeshBasicMaterial({ color: 0xffa040 }),
+  bomb: new THREE.MeshStandardMaterial({ color: 0x1a1818, roughness: 0.4, metalness: 0.6 }),
+  shell: new THREE.MeshStandardMaterial({ color: 0x3a3a30, metalness: 0.6, roughness: 0.4 }),
+  bomblet: new THREE.MeshStandardMaterial({ color: 0x2a2a26, metalness: 0.5 }),
+  rocket: new THREE.MeshStandardMaterial({ color: 0xd8d0c0, metalness: 0.3 }),
+  orb: new THREE.MeshBasicMaterial({ color: 0xffd080 }),
+  hellbomb: new THREE.MeshStandardMaterial({ color: 0x3a3a20, metalness: 0.7, roughness: 0.3, emissive: 0x2a5a10 }),
+  arrow: new THREE.MeshBasicMaterial({ color: 0xe8d8b0 }),
+  tshell: new THREE.MeshStandardMaterial({ color: 0x2a2a2a }),
+  meteor: new THREE.MeshStandardMaterial({ color: 0x3a1a10, emissive: 0xff4a00, emissiveIntensity: 0.8, roughness: 1 }),
+};
+const shots = [];
+function launchShot(kind, from, to, t, opts) {
+  const mesh = new THREE.Mesh(shotGeo[kind], shotMat[kind]);
+  mesh.position.copy(from); scene.add(mesh);
+  const s = { kind, mesh, p: from.clone(), v: solve(from, to, t), to: to.clone(), t: 0, T: t, ...opts };
+  shots.push(s); return s;
+}
+
+// Gentle aim assist: a shot released near a demon lands where that demon will be.
+function assist(target, w, from) {
+  const t0 = flightTime(Math.hypot(target.x - from.x, target.z - from.z), w.shot);
+  const rad = Math.max(2.8, w.r * 0.9);
+  let best = null, bd = rad * rad;
+  for (const e of horde.all) {
+    if (e.dead) continue;
+    const pz = e.z + (e.state === 'walk' ? e.speed * t0 : 0);
+    const dx = e.x - target.x, dz = pz - target.z, d = dx * dx + dz * dz;
+    if (d < bd) { bd = d; best = { x: e.x, z: Math.min(pz, -1.5) }; }
+  }
+  if (best) { target.x += (best.x - target.x) * 0.75; target.z += (best.z - target.z) * 0.75; }
+  return target;
+}
+
+function fire(target, power) {
+  const w = weapon();
+  const from = muzzleWorld(new THREE.Vector3());
+  assist(target, w, from);
+  const dist = Math.hypot(target.x - from.x, target.z - from.z);
+  S.cd = w.cd; S.queued = null;
+  sling.ammoT = 0;
+  launcher.kick = 1;
+  A.thwip(save.tier);
+  if (save.tier <= 1) { sling.vel.set(0, power * 5, -power * 30); }
+  else {
+    const mz = from;
+    fx.flash(mz.x, mz.y, mz.z, 2 + save.tier * 0.6, 0.12);
+    for (let i = 0; i < 8 + save.tier * 3; i++) fx.smoke.spawn(mz.x, mz.y, mz.z, (Math.random() - 0.5) * 4, Math.random() * 3, -Math.random() * 6, 0.8, 0.5, 2 + save.tier * 0.4, COL.smokeL, COL.smoke, 2, -0.5, 0.6);
+    fx.shake(0.06 + save.tier * 0.025, 0.3);
+  }
+  const base = { dmg: w.dmg, r: w.r, burn: w.burn, tier: save.tier };
+  if (w.volley) {
+    for (let i = 0; i < w.volley; i++) {
+      setTimeout(() => {
+        if (S.mode !== 'fight' && S.mode !== 'clear') return;
+        const a = Math.random() * 6.28, u = i === 0 ? 0 : 1.2 + Math.random() * w.r * 1.2;
+        const to = target.clone().add(new THREE.Vector3(Math.cos(a) * u, 0, Math.sin(a) * u));
+        const f = muzzleWorld(new THREE.Vector3()).add(new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.4, 0));
+        launchShot('rocket', f, to, flightTime(dist, 'rocket') * (0.9 + Math.random() * 0.2), { ...base });
+        if (i) A.thwip(4);
+      }, i * 55);
+    }
+    return;
+  }
+  launchShot(w.shot, from, target, flightTime(dist, w.shot), { ...base, cluster: w.cluster });
+  if (save.tier >= 6) A.whistle(flightTime(dist, w.shot));
+}
+
+function impact(s) {
+  const { x, z } = s.p;
+  const k = s.kind;
+  let r = s.r, dmg = s.dmg, knock = 6 + r * 3.2;
+  if (k === 'stone') { fx.thud(x, z, r); A.hit(); knock = 4; }
+  else if (k === 'pot') { fx.explode(x, z, r, 1); fx.burnAt(x, z, r * 0.9, 2.6, s.burn); A.boom(0.5); }
+  else if (k === 'bomb') { fx.explode(x, z, r, 2); A.boom(1); }
+  else if (k === 'shell') { fx.explode(x, z, r, 3); A.boom(1.1); }
+  else if (k === 'bomblet') { fx.explode(x, z, r, 2); A.boom(0.6); }
+  else if (k === 'rocket') { fx.explode(x, z, r, 4); A.boom(0.9); }
+  else if (k === 'orb') { fx.explode(x, z, r, 5); fx.burnAt(x, z, r * 0.8, 3.5, s.burn); A.boom(1.8); haptic(30); }
+  else if (k === 'hellbomb') { hellbombFx(x, z, r); fx.burnAt(x, z, r * 0.7, 4, s.burn); }
+  else if (k === 'arrow') { knock = 1.5; fx.fire.spawn(x, 0.6, z, 0, 2, 0, 0.2, 0.6, 0.1, COL.yellow, COL.orange, 0, 0); }
+  else if (k === 'tshell') { fx.explode(x, z, r, 2); A.boom(0.45); }
+  else if (k === 'meteor') { fx.explode(x, z, r, 5); fx.explode(x, z, r * 0.6, 4); fx.burnAt(x, z, r * 0.8, 3, dmg * 0.05); A.boom(2.2); haptic(60); S.freeze = 0.06; }
+  const kills = horde.blast(x, z, r, dmg, knock, k === 'pot' || k === 'orb' ? s.burn : 0);
+  for (const e of kills) reward(e);
+  if (kills.length >= 6 && k !== 'arrow') { fx.shake(0.15, 0.6); if (kills.length >= 12) slow(0.45, 0.35); }
+}
+
+function hellbombFx(x, z, r) {
+  fx.hellbomb(x, z, r);
+  ui.flash(0.85, 700);
+  A.boom(3);
+  haptic([80, 40, 160]);
+  slow(0.18, 1.0);
+}
+
+function updateShots(dt) {
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i];
+    s.t += dt;
+    s.v.y -= G * dt;
+    s.p.addScaledVector(s.v, dt);
+    s.mesh.position.copy(s.p);
+    if (s.kind === 'rocket' || s.kind === 'arrow' || s.kind === 'shell' || s.kind === 'hellbomb') {
+      _v.copy(s.v).normalize(); s.mesh.quaternion.setFromUnitVectors(Y, _v);
+    } else { s.mesh.rotation.x += dt * 8; s.mesh.rotation.z += dt * 5; }
+    if (s.kind !== 'arrow') fx.trailPuff(s.p.x, s.p.y, s.p.z, s.kind);
+    // mortar shell splits on the way down
+    if (s.cluster && s.v.y < 0 && s.p.y < 14) {
+      for (let k = 0; k < s.cluster; k++) {
+        const a = (k / s.cluster) * 6.28 + Math.random() * 0.6, u = 1.5 + Math.random() * s.r * 1.1;
+        const to = s.to.clone().add(new THREE.Vector3(Math.cos(a) * u, 0, Math.sin(a) * u));
+        launchShot('bomblet', s.p.clone(), to, 0.32 + Math.random() * 0.18, { dmg: s.dmg * 0.55, r: s.r * 0.62, tier: 3 });
+      }
+      fx.flash(s.p.x, s.p.y, s.p.z, 3, 0.12);
+      for (let k = 0; k < 12; k++) fx.smoke.spawn(s.p.x, s.p.y, s.p.z, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, 0.9, 0.6, 2.4, COL.smokeL, COL.smoke, 2, 0, 0.6);
+      A.boom(0.3);
+      s.cluster = 0; s.p.y = -1; // fall through to removal below without blasting
+      scene.remove(s.mesh); shots.splice(i, 1); continue;
+    }
+    if (s.p.y <= 0.1 || s.t > s.T + 1) {
+      s.p.y = Math.max(0, s.p.y);
+      scene.remove(s.mesh); shots.splice(i, 1);
+      impact(s);
+    }
+  }
+}
+
+// ---------- beams (turret tracers and lasers) ----------
+const beams = [];
+const beamGeo = new THREE.BoxGeometry(1, 1, 1);
+for (let i = 0; i < 24; i++) {
+  const m = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0xffd080, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  m.visible = false; m.renderOrder = 4; scene.add(m); beams.push({ m, t: 0, max: 1, w: 0.05 });
+}
+function beam(a, b, color, w, life) {
+  const B = beams.find(x => x.t <= 0) || beams[0];
+  _v.subVectors(b, a); const len = _v.length();
+  B.m.position.copy(a).addScaledVector(_v, 0.5);
+  B.m.quaternion.setFromUnitVectors(Z, _v.normalize());
+  B.m.scale.set(w, w, len); B.m.material.color.set(color);
+  B.t = life; B.max = life; B.w = w; B.m.visible = true;
+}
+function updateBeams(dt) {
+  for (const B of beams) {
+    if (B.t <= 0) continue; B.t -= dt;
+    if (B.t <= 0) { B.m.visible = false; continue; }
+    const k = B.t / B.max; B.m.material.opacity = k; B.m.scale.x = B.m.scale.y = B.w * (0.4 + k * 0.6);
+  }
+}
+
+// ---------- turrets ----------
+const SLOTS = [-4.2, 4.2, -7.6, 7.6, -11, 11];
+let turrets = [];
+let turretKind = null, turretCount = -1;
+function turretTier() { const l = save.up.tpow || 0; let t = TURRET_TIERS[0]; for (const x of TURRET_TIERS) if (l >= x.at) t = x; return t; }
+function placeTurrets() {
+  const n = save.up.towers || 0, tier = turretTier();
+  if (n === turretCount && tier.kind === turretKind && turrets.length) { scaleSlots(); return; }
+  for (const t of turrets) scene.remove(t.obj.g);
+  turrets = [];
+  for (let i = 0; i < n; i++) {
+    const obj = buildTurret(tier.kind);
+    scene.add(obj.g);
+    turrets.push({ obj, cd: Math.random() * 0.5, slot: i });
+  }
+  turretCount = n; turretKind = tier.kind;
+  scaleSlots();
+}
+function scaleSlots() {
+  const k = Math.max(0.8, horde.wallHalf / 9);
+  turrets.forEach((t, i) => t.obj.g.position.set(SLOTS[i] * k, WALL_H, 1.0));
+}
+function updateTurrets(dt) {
+  if (!turrets.length) return;
+  const tier = turretTier();
+  const dmg = tier.dmg * eff('tpow');
+  for (const t of turrets) {
+    t.cd -= dt;
+    const pos = t.obj.g.position;
+    const target = horde.nearest(pos.x, pos.z, tier.range);
+    if (target) {
+      const yaw = Math.atan2(-(target.x - pos.x), -(target.z - pos.z));
+      t.obj.head.rotation.y += (yaw - t.obj.head.rotation.y) * Math.min(1, dt * 12);
+    }
+    if (t.cd > 0 || !target || S.mode !== 'fight') continue;
+    t.cd = tier.cd * (0.9 + Math.random() * 0.2);
+    const m = t.obj.muzzle.getWorldPosition(new THREE.Vector3());
+    const hitP = new THREE.Vector3(target.x, 0.9 * target.d.s, target.z);
+    if (tier.kind === 'bow') {
+      const d = m.distanceTo(hitP), ft = 0.25 + d * 0.012;
+      const lead = new THREE.Vector3(target.x, 0, target.z + (target.state === 'walk' ? target.speed * ft : 0));
+      launchShot('arrow', m, lead, ft, { dmg, r: 0.7 });
+    } else if (tier.kind === 'gun') {
+      beam(m, hitP, 0xffd080, 0.07, 0.06);
+      fx.fire.spawn(m.x, m.y, m.z, 0, 0, 0, 0.06, 0.8, 0.2, COL.white, COL.orange, 0, 0);
+      fx.fire.spawn(hitP.x, hitP.y, hitP.z, (Math.random() - 0.5) * 4, 3, (Math.random() - 0.5) * 4, 0.2, 0.4, 0.1, COL.yellow, COL.orange, 1, 10);
+      if (horde.hitOne(target, dmg)) reward(target);
+    } else if (tier.kind === 'cannon') {
+      const d = m.distanceTo(hitP), ft = 0.4 + d * 0.01;
+      const lead = new THREE.Vector3(target.x, 0, target.z + (target.state === 'walk' ? target.speed * ft : 0));
+      launchShot('tshell', m, lead, ft, { dmg, r: tier.splash });
+      fx.flash(m.x, m.y, m.z, 1.2, 0.08);
+    } else {
+      beam(m, hitP, 0x8fe8ff, 0.16, 0.12);
+      fx.fire.spawn(hitP.x, hitP.y, hitP.z, 0, 2, 0, 0.25, 1.2, 0.2, COL.white, COL.blue, 0, 0);
+      if (horde.hitOne(target, dmg)) reward(target);
+    }
+  }
+}
+
+// ---------- strike ----------
+function callStrike(at) {
+  S.strikeAim = false; ui.tip(null);
+  save.charge = 0;
+  const l = save.up.strike, kind = STRIKE.kind(l), r = STRIKE.r(l), dmg = STRIKE.dmg(l) * eff('dmg');
+  if (kind === 'meteor') {
+    const from = at.clone().add(new THREE.Vector3(-30, 70, -40));
+    launchShot('meteor', from, at, 1.0, { dmg, r });
+    A.whistle(1);
+  } else if (kind === 'barrage') {
+    const n = 10 + l * 2;
+    for (let i = 0; i < n; i++) setTimeout(() => {
+      if (S.mode !== 'fight') return;
+      const a = Math.random() * 6.28, u = Math.sqrt(Math.random()) * r;
+      const to = at.clone().add(new THREE.Vector3(Math.cos(a) * u, 0, Math.sin(a) * u));
+      launchShot(i === n - 1 ? 'meteor' : 'shell', to.clone().add(new THREE.Vector3(-8, 50, -20)), i === n - 1 ? at : to, 0.8, { dmg: i === n - 1 ? dmg : dmg * 0.4, r: i === n - 1 ? r : r * 0.4 });
+    }, i * 70);
+    A.whistle(1.2);
+  } else {
+    launchShot('hellbomb', at.clone().add(new THREE.Vector3(0, 90, -25)), at, 1.6, { dmg, r, burn: dmg * 0.04 });
+    A.whistle(1.6);
+  }
+}
+
+// ---------- rewards ----------
+function reward(e) {
+  const g = Math.ceil(e.d.gold * goldMul(save.wave));
+  save.gold += g; S.earned += g; S.killed++;
+  if (save.up.strike > 0) save.charge = Math.min(strikeNeed(), save.charge + (e.type === 'lord' ? 20 : e.type === 'brute' ? 3 : 1));
+  if (Math.random() < 0.5 || e.type !== 'imp') fx.coins(e.x, e.y, e.z, e.type === 'lord' ? 30 : e.type === 'brute' ? 5 : 1);
+  if (Math.random() < 0.35) fx.blood(e.x, 0.8, e.z, 4);
+  A.coin();
+  if (e.type === 'brute') { S.freeze = Math.max(S.freeze, 0.035); }
+  if (e.type === 'lord') { S.freeze = 0.12; slow(0.25, 1.2); fx.explode(e.x, e.z, 7, 5); A.boom(2.5); haptic([60, 30, 100]); S.lord = null; ui.boss(null); }
+}
+
+function haptic(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } }
+function slow(to, secs) { S.slowTo = to; S.slowT = secs; }
+
+// ---------- waves ----------
+function startWave() {
+  const w = save.wave;
+  const { list, span } = waveRecipe(w);
+  S.spawnQ = []; S.total = list.length; S.killed = 0; S.earned = 0; S.done = false; S.lord = null;
+  // spawn in packs so the horde arrives in surges
+  let t = 1.2, i = 0;
+  while (i < list.length) {
+    const pack = Math.min(list.length - i, 1 + Math.floor(Math.random() * (2 + w / 2.5)));
+    const cx = (Math.random() * 2 - 1) * 0.8;
+    for (let k = 0; k < pack; k++, i++) S.spawnQ.push({ type: list[i], t: t + k * 0.12, cx });
+    t += (span / list.length) * pack * (0.7 + Math.random() * 0.6);
+  }
+  S.spawnT = 0;
+  S.wallMax = eff('wall'); S.wallHp = S.wallMax;
+  S.mode = 'fight'; S.cd = 0; S.queued = null; S.strikeAim = false;
+  if (w >= 3 && save.up.strike === 0) { save.up.strike = 1; }
+  ui.banner('WAVE ' + w, w % 10 === 0 ? 'Demon Lord approaches' : '', 1300);
+  A.horn();
+  if (!save.seenHand) showHand();
+  persist();
+}
+
+function spawnTick(dt) {
+  S.spawnT += dt;
+  while (S.spawnQ.length && S.spawnQ[0].t <= S.spawnT) {
+    const s = S.spawnQ.shift();
+    const z = -74 - Math.random() * 14;
+    const halfAtZ = 10 + (-z) * 0.32;
+    const x = THREE.MathUtils.clamp(s.cx * halfAtZ + (Math.random() - 0.5) * 9, -halfAtZ, halfAtZ);
+    const e = horde.spawn(s.type, x, z, hpMul(save.wave));
+    // demons claw up out of the burning ground
+    if (e) for (let k = 0; k < 4; k++) fx.fire.spawn(x + (Math.random() - 0.5) * e.d.r * 2, 0.2, z + (Math.random() - 0.5) * e.d.r * 2, 0, 2 + Math.random() * 3, 0, 0.5, 1.2 * e.d.s, 0.2, COL.yellow, COL.red, 1, -1, 0.8);
+    if (e && s.type === 'lord') { S.lord = e; A.horn(); ui.banner('DEMON LORD', '', 1400, true); slow(0.5, 0.6); }
+  }
+}
+
+function waveClear() {
+  S.mode = 'clear'; S.done = true;
+  const bonus = waveBonus(save.wave);
+  save.gold += bonus;
+  const cleared = save.wave;
+  save.wave++; save.best = Math.max(save.best, save.wave);
+  persist();
+  A.victory();
+  ui.banner('WAVE ' + cleared + ' CLEARED', '+' + fmt(S.earned + bonus) + ' gold', 1500);
+  setTimeout(() => openShop('Wave ' + cleared + ' cleared', '+' + fmt(S.earned + bonus) + ' gold', false), 1900);
+}
+
+function waveLost() {
+  S.mode = 'lost';
+  persist();
+  A.boom(2); haptic([100, 50, 100]);
+  for (let i = 0; i < 8; i++) setTimeout(() => {
+    const x = (Math.random() * 2 - 1) * horde.wallHalf;
+    fx.explode(x, -0.5, 2.2, 2, 1);
+    fx.debris(x, WALL_H, 0, 10, 9);
+  }, i * 90);
+  fx.shake(1, 1.2);
+  slow(0.3, 1.2);
+  ui.banner('WALL BREACHED', 'Upgrade and retry', 1700, true);
+  setTimeout(() => { horde.sinkAll(); openShop('Wall breached', 'Kept +' + fmt(S.earned) + ' gold', true); }, 2100);
+}
+
+function openShop(title, sub, lost) {
+  S.mode = 'shop';
+  S.strikeAim = false; ui.tip(null);
+  for (const s of shots) scene.remove(s.mesh); shots.length = 0;
+  ui.showShop(game, title, sub, lost);
+  ui.el.hand.classList.add('hidden');
+  if (!save.seenShop) { save.seenShop = true; persist(); }
+}
+
+// ---------- shop actions ----------
+const game = {
+  get save() { return save; },
+  hintCard() {
+    if (save.wave > 3) return null;
+    let best = null, bc = Infinity;
+    for (const u of UPGRADES) { if (u.need && !save.up[u.need]) continue; const c = u.cost(save.up[u.id]); if (save.up[u.id] < u.max && c <= save.gold && c < bc) { bc = c; best = u.id; } }
+    return best;
+  },
+  buy(id, el) {
+    if (performance.now() - (ui.shopOpenAt || 0) < 420) return; // ignore a tap that was meant for the battle
+    const u = UPGRADES.find(x => x.id === id), l = save.up[id];
+    if (l >= u.max) return;
+    const c = u.cost(l);
+    if (save.gold < c) { A.deny(); el && (el.classList.remove('bought'), void el.offsetWidth); return; }
+    save.gold -= c; save.up[id]++;
+    A.buy(); persist();
+    if (id === 'towers' || id === 'tpow') placeTurrets();
+    ui.renderShop(game);
+    const again = ui.el.cards.querySelector(`[data-u="${id}"]`);
+    if (again) { again.classList.add('bought'); }
+  },
+  evolve() {
+    if (performance.now() - (ui.shopOpenAt || 0) < 420) return;
+    const next = LAUNCHERS[save.tier + 1];
+    if (!next) return;
+    if (save.gold < next.cost) { A.deny(); return; }
+    save.gold -= next.cost; save.tier++; persist();
+    ui.hideShop(() => evolveCine(next));
+  },
+};
+
+function evolveCine(next) {
+  S.mode = 'cine';
+  camTarget = { pos: new THREE.Vector3(3.2, WALL_H + 3.2, LAUNCH.z + 5.5), look: new THREE.Vector3(0, WALL_H + 1.2, LAUNCH.z - 1), k: 3.5 };
+  const old = launcher;
+  setTimeout(() => {
+    A.evolve();
+    const p = launcherHome;
+    fx.flash(p.x, p.y + 1, p.z, 9, 0.5);
+    for (let i = 0; i < 70; i++) { const a = Math.random() * 6.28, sp = 3 + Math.random() * 7; fx.fire.spawn(p.x, p.y + 0.8, p.z, Math.cos(a) * sp, 3 + Math.random() * 8, Math.sin(a) * sp, 0.8 + Math.random() * 0.6, 0.5, 0.1, COL.yellow, COL.red, 1, 14); }
+    for (let i = 0; i < 20; i++) fx.smoke.spawn(p.x, p.y + 0.5, p.z, (Math.random() - 0.5) * 6, Math.random() * 3, (Math.random() - 0.5) * 6, 1.4, 1, 4, COL.smokeL, COL.smoke, 2, -0.5, 0.7);
+    fx.shake(0.4, 0.6);
+    setLauncher(save.tier);
+    launcher.root.scale.multiplyScalar(0.01);
+    launcher.grow = 0;
+    ui.banner(next.name.toUpperCase(), '', 1500);
+  }, 650);
+  setTimeout(() => { camTarget = { ...camHome, k: 3 }; }, 2300);
+  setTimeout(() => { S.mode = 'shop'; ui.showShop(game, 'Launcher evolved', next.name, false); }, 2900);
+}
+
+// ---------- onboarding ----------
+function showHand() { ui.el.hand.classList.remove('hidden'); }
+function hideHand() { if (!ui.el.hand.classList.contains('hidden')) { ui.el.hand.classList.add('hidden'); save.seenHand = true; persist(); } }
+
+// ---------- title ----------
+ui.el.play.addEventListener('click', () => {
+  A.unlock();
+  ui.el.title.classList.add('gone');
+  ui.el.hud.classList.remove('off');
+  camTarget = { ...camHome, k: 1.6 };
+  setTimeout(() => startWave(), 600);
+});
+ui.el.fight.addEventListener('click', () => {
+  if (performance.now() - (ui.shopOpenAt || 0) < 420) return;
+  A.unlock();
+  ui.hideShop(() => startWave());
+});
+if (save.wave > 1) ui.el.titleSub.textContent = 'Wave ' + save.wave;
+
+// ---------- main loop ----------
+const SPEED = +new URLSearchParams(location.search).get('speed') || 1;
+let lastT = performance.now(), fpsAcc = 0, fpsN = 0, fpsChecked = false;
+const titleCam = { pos: new THREE.Vector3(0, 16, 22), look: new THREE.Vector3(0, 2, -40) };
+camBase.copy(titleCam.pos); camLook.copy(titleCam.look);
+
+function frame(now) {
+  const realDt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  // adaptive resolution: phones that can't hold ~45 fps drop pixel ratio once
+  if (!fpsChecked && S.mode === 'fight') { fpsAcc += realDt; fpsN++; if (fpsAcc > 4) { fpsChecked = true; if (fpsN / fpsAcc < 45 && pixelRatio > 1.25) { pixelRatio = 1.25; layout(); } } }
+  // time: hit-stop, then slow motion
+  if (S.slowT > 0) { S.slowT -= realDt; S.timeScale += (S.slowTo - S.timeScale) * Math.min(1, realDt * 12); }
+  else S.timeScale += (1 - S.timeScale) * Math.min(1, realDt * 3);
+  let dt = realDt * S.timeScale * SPEED;
+  if (S.freeze > 0) { S.freeze -= realDt; dt = 0; }
+  S.t += dt;
+
+  if (S.mode === 'fight') {
+    spawnTick(dt);
+    S.cd -= dt;
+    if (S.queued && S.cd <= 0) { if (S.t <= S.queued.until) fire(S.queued.target, S.queued.power); S.queued = null; }
+    const res = horde.update(dt, S.t);
+    for (const e of res.burnKills) reward(e);
+    if (res.wallDmg > 0) {
+      S.wallHp -= res.wallDmg;
+      S.wallHitT -= dt;
+      if (S.wallHitT <= 0) {
+        S.wallHitT = 0.35; A.wallHit(); ui.wall(S.wallHp / S.wallMax, true);
+        const a = horde.all.find(e => e.state === 'attack' && Math.random() < 0.3);
+        if (a) { fx.debris(a.x, 1.5, -0.6, 1, 3); fx.smoke.spawn(a.x, 1.2, -0.8, 0, 1, 0.5, 0.8, 0.6, 2, COL.dust, COL.smoke, 2, 0, 0.6); }
+      }
+      if (S.wallHp <= 0) { S.wallHp = 0; waveLost(); }
+    }
+    if (S.mode === 'fight' && !S.sandbox && !S.spawnQ.length && horde.alive <= 0 && !shots.length) waveClear();
+    updateTurrets(dt);
+  } else {
+    horde.update(dt, S.t);
+  }
+  // burning ground
+  for (const b of fx.burnData) if (b.t > 0 && b.dps > 0) horde.ignite(b.x, b.z, b.r, b.dps);
+  updateShots(dt);
+  updateBeams(dt);
+  updateLauncher(realDt);
+  if (launcher.grow != null) {
+    launcher.grow += realDt * 2.2;
+    const g = Math.min(1, launcher.grow), o = 1 + Math.sin(g * Math.PI) * 0.25;
+    const base = launcher.baseScale;
+    launcher.root.scale.setScalar(base * Math.max(0.01, g) * o);
+    if (g >= 1) { launcher.root.scale.setScalar(base); launcher.grow = null; }
+  }
+  updatePreview();
+  horde.draw();
+
+  // ambient embers drifting over the field
+  if (Math.random() < 0.6) fx.fire.spawn((Math.random() - 0.5) * 70, Math.random() * 2, -10 - Math.random() * 90, (Math.random() - 0.5), 1.5 + Math.random() * 2, 1 + Math.random(), 3 + Math.random() * 2, 0.35, 0.1, COL.yellow, COL.red, 0.2, -0.3, 0.9);
+  // torches flicker
+  for (const t of world.wall.torches) { const f = 1 + Math.sin(now * 0.02 + t.position.x) * 0.08 + Math.random() * 0.06; t.scale.set(1.6 * f, 1.9 * f, 1); }
+  world.skyMat.uniforms.uT.value = now / 1000;
+  world.lavaMat.uniforms.uT.value = now / 1000;
+
+  // camera: glide toward the cinematic or home framing
+  if (camTarget) {
+    const k = Math.min(1, realDt * camTarget.k);
+    camBase.lerp(camTarget.pos, k); camLook.lerp(camTarget.look, k);
+    if (camBase.distanceTo(camTarget.pos) < 0.01 && camLook.distanceTo(camTarget.look) < 0.01) camTarget = null;
+  } else if (S.mode === 'title') {
+    // slow drift on the title screen
+    camBase.set(Math.sin(now / 5000) * 3, 16, 22);
+  }
+  fx.update(dt, realDt, camBase);
+  camera.lookAt(camLook);
+
+  // HUD
+  if (S.mode !== 'title') {
+    ui.gold(save.gold);
+    ui.wall(S.wallHp / S.wallMax);
+    const prog = S.total ? 1 - (S.spawnQ.length + horde.alive) / S.total : 0;
+    ui.wave(save.wave, S.mode === 'fight' ? prog : 1);
+    const w = weapon();
+    ui.reload(S.cd > 0 ? 1 - S.cd / w.cd : 1, LAUNCHERS[save.tier].name);
+    const hasStrike = save.up.strike > 0 && (S.mode === 'fight');
+    ui.strike(hasStrike, save.charge / strikeNeed(), S.strikeAim);
+    if (hasStrike && !save.seenStrike && save.charge >= strikeNeed() && !S.strikeAim) { ui.tip('Strike ready'); save.seenStrike = true; setTimeout(() => { if (!S.strikeAim) ui.tip(null); }, 2600); }
+    if (S.lord && !S.lord.dead) ui.boss(S.lord.hp / S.lord.max); else if (S.lord === null) ui.boss(null);
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+layout();
+renderer.compile(scene, camera);
+document.getElementById('loading').classList.add('gone');
+requestAnimationFrame(frame);
+
+// test hook for automated playtests
+window.HD = { S, get save() { return save; }, horde, fx, game, fire, startWave, pull, persist, callStrike, THREE,
+  setTier(k) { save.tier = k; setLauncher(k); },
+  clump(n, z, type = 'imp') { for (let i = 0; i < n; i++) horde.spawn(type, (Math.random() - 0.5) * 8, z + (Math.random() - 0.5) * 8, 1).rise = 0; }, reset() { save = fresh(); persist(); location.reload(); } };
