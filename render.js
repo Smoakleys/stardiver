@@ -1020,6 +1020,7 @@ function onEvent(e, s) {
     }
     case 'impact': {
       const col = ACC[e.type] || '#ff6a3a', big = e.type !== 'mite';
+      if (!e.sh && D.bots[e.type] && D.bots[e.type].leak >= 40) ramNum(e.x, e.y, D.bots[e.type].leak);   // Warden / Bulwark hits on the ground
       if (IMG.fireball) explode(e.x, e.y, big ? 7 : 3, big ? 22 : 10, { smoke: big, spk: col });
       flash(e.x, e.y, big ? 30 : 10, 0.4, col, big ? 18 : 8, 1);
       burst(e.x, e.y, Math.round(10 * dd), 90, 0.55, 1, col, 1, 3);
@@ -2437,6 +2438,43 @@ function drawWarnings(s) {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 
+/* Warden rams, readable (round 4 live-play: half of a first run's damage was Warden rams nobody saw coming, and a player
+   focus-fired a Bulwark believing it was the Warden). Every Warden wears corner brackets of a fixed screen size; inside
+   RAM_WARN s of contact a dashed line runs to the spot it will hit, the spot pulses, and the brackets turn red and quicken.
+   A stunned Warden (EMP) shows calm brackets only: the answer worked. */
+const RAM_WARN = 4;
+function drawRamWarn(s) {
+  for (const b of s.bots) {
+    if (b.type !== 'boss' || !(b.hp > 0) || b.state !== 'fly') continue;
+    const r = Math.hypot(b.x, b.y) || 1, ux = b.x / r, uy = b.y / r, contact = P + b.size * 0.35;
+    const tti = b.stun > 0 ? Infinity : (r - contact) / Math.max(1, b.speed || 1), warn = tti < RAM_WARN ? 1 - tti / RAM_WARN : 0;
+    const R = Math.max(b.size * 1.25, 15 * px1), arm = Math.max(R * 0.35, 5 * px1);
+    const beat = warn ? 0.5 + 0.5 * Math.abs(Math.sin(time * (4 + 10 * warn))) : 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = warn ? '#ff4a5e' : ACC.boss; ctx.lineWidth = 1.6 * px1; ctx.globalAlpha = (warn ? 0.65 + 0.35 * beat : 0.7);
+    ctx.beginPath();
+    for (let q = 0; q < 4; q++) { const sx = q & 1 ? 1 : -1, sy = q & 2 ? 1 : -1, cx0 = b.x + sx * R, cy0 = b.y + sy * R;
+      ctx.moveTo(cx0 - sx * arm, cy0); ctx.lineTo(cx0, cy0); ctx.lineTo(cx0, cy0 - sy * arm); }
+    ctx.stroke();
+    if (!warn) continue;
+    const hx = ux * P, hy = uy * P;
+    ctx.setLineDash([4 * px1, 4 * px1]); ctx.lineDashOffset = -time * 30 * px1;
+    ctx.globalAlpha = 0.35 + 0.5 * warn; ctx.lineWidth = 1.2 * px1;
+    ctx.beginPath(); ctx.moveTo(b.x - ux * R, b.y - uy * R); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.setLineDash([]);
+    const a = Math.atan2(uy, ux), span = 0.22 + 0.1 * warn;
+    ctx.globalCompositeOperation = 'lighter'; glow(hx, hy, Math.max(10 * px1, 14 * px1 * beat), '#ff4a5e', 0.35 + 0.45 * warn * beat);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.6 + 0.4 * beat; ctx.lineWidth = 2.4 * px1;
+    ctx.beginPath(); ctx.arc(0, 0, P + 2 * px1, a - span, a + span); ctx.stroke();
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+// a ram landing says what it cost, at the spot, at any zoom
+function ramNum(x, y, v) {
+  const n = nums[nCur]; nCur = (nCur + 1) % MAXN;
+  n.t = 0; n.x = x; n.y = y; n.txt = '\u2212' + fmt(v); n.col = '#ff5a6e'; n.sz = 19;
+}
+
 /* ---------- weapons fx ---------- */
 // Mortar shells fly STRAIGHT from the drawn muzzle (frozen at launch) to the sim's impact point (sh.tx, sh.ty),
 // where the sim's blast happens at p = 1. A slight ease-out (speed 1.12 -> 0.88 of the mean) keeps the speed near-constant.
@@ -3214,6 +3252,7 @@ function frame(s, events, dtReal) {
   flushGlyphs(); flushBlendGlyphs();
   for (const b of s.bots) if (b.boss) drawBot(b, s, dt);
   flushGlyphs();
+  drawRamWarn(s);
   flushWarps();
   drawGhosts(dt);
   { const t = sprLast; sprLast = sprNow; sprNow = t; sprNow.length = 0; }
