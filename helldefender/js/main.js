@@ -6,6 +6,7 @@ import { FX, COL } from './fx.js';
 import { Horde } from './enemies.js';
 import { buildWorld, buildLauncher, buildTurret } from './world.js';
 import { UI, fmt } from './ui.js';
+import { Overlay } from './overlay.js';
 
 // ---------- save ----------
 const KEY = 'helldefender_v1';
@@ -32,6 +33,9 @@ const world = buildWorld(scene);
 const fx = new FX(scene, camera);
 const horde = new Horde(scene);
 const ui = new UI();
+const overlay = new Overlay(document.getElementById('ov'), camera);
+overlay.onCoin = () => A.tick();
+const KIND_COL = { imp: 0xff3a22, runner: 0xe03ab8, brute: 0xd42820, knight: 0x9a8ab8, lord: 0x8a1010 };
 const WALL_H = world.wall.H;
 
 function layout() {
@@ -48,12 +52,14 @@ function layout() {
   const dist = camBase.distanceTo(new THREE.Vector3(0, 2, 0));
   const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * aspect * dist;
   horde.wallHalf = THREE.MathUtils.clamp(halfW * 0.82, 5, 16);
+  overlay.resize();
   placeTurrets();
 }
 window.addEventListener('resize', layout);
 
 // ---------- game state ----------
 const S = {
+  combo: 0, comboT: 0,
   mode: 'title', t: 0, timeScale: 1, slowT: 0, slowTo: 1, freeze: 0,
   wallHp: 100, wallMax: 100, wallHitT: 0,
   spawnQ: [], spawnT: 0, total: 0, killed: 0, earned: 0,
@@ -155,7 +161,7 @@ function updatePreview() {
   const w = weapon();
   const from = muzzleWorld(_v);
   pull.aim.copy(pull.target);
-  pull.locked = !!assist(pull.aim, w, from);
+  pull.locked = false;
   const dist = Math.hypot(pull.aim.x - from.x, pull.aim.z - from.z);
   const t = flightTime(dist, w.shot);
   const v = solve(from, pull.aim, t);
@@ -220,7 +226,6 @@ const endPull = e => {
   }
   if (!pull.valid) return;
   const aim = pull.target.clone();
-  assist(aim, weapon(), muzzleWorld(new THREE.Vector3()));
   if (S.cd <= 0) fire(aim, pull.power);
   else S.queued = { target: aim, power: pull.power, until: S.t + 0.7 };
 };
@@ -273,19 +278,10 @@ function launchShot(kind, from, to, t, opts) {
   shots.push(s); return s;
 }
 
-// Gentle aim assist: a shot released near a demon lands where that demon will be.
-function assist(target, w, from) {
-  const t0 = flightTime(Math.hypot(target.x - from.x, target.z - from.z), w.shot);
-  const rad = Math.max(3.6, w.r * 1.3);
-  let best = null, bd = rad * rad;
-  for (const e of horde.all) {
-    if (e.dead) continue;
-    const pz = e.z + (e.state === 'walk' ? e.speed * t0 : 0);
-    const dx = e.x - target.x, dz = pz - target.z, d = dx * dx + dz * dz;
-    if (d < bd) { bd = d; best = { x: e.x, z: Math.min(pz, -1.5) }; }
-  }
-  if (best) { target.x = best.x; target.z = best.z; }
-  return best;
+// Where flying coins land: the gold counter.
+function goldTarget() {
+  const r = ui.el.goldBox.getBoundingClientRect();
+  return [r.left + 18, r.top + r.height / 2];
 }
 
 function fire(target, power) {
@@ -493,9 +489,11 @@ function reward(e) {
   const g = Math.ceil(e.d.gold * goldMul(save.wave));
   save.gold += g; S.earned += g; S.killed++;
   if (save.up.strike > 0) save.charge = Math.min(strikeNeed(), save.charge + (e.type === 'lord' ? 20 : e.type === 'brute' ? 3 : 1));
-  if (Math.random() < 0.5 || e.type !== 'imp') fx.coins(e.x, e.y, e.z, e.type === 'lord' ? 30 : e.type === 'brute' ? 5 : 1);
-  if (Math.random() < 0.35) fx.blood(e.x, 0.8, e.z, 4);
-  A.coin();
+  overlay.coin(e.x, e.y + 1, e.z, g, goldTarget());
+  // kill streaks
+  S.combo = S.comboT > 0 ? S.combo + 1 : 1; S.comboT = 1.1;
+  const C = [[60, 'APOCALYPSE', 4], [35, 'ANNIHILATION', 3], [20, 'CARNAGE', 3], [12, 'MASSACRE', 2], [7, 'RAMPAGE', 1], [4, 'MULTI KILL', 0]];
+  for (const [n, text, tier] of C) if (S.combo === n) { overlay.callout(text, tier); A.combo(tier); if (tier >= 2) { slow(0.4, 0.35); fx.shake(0.25, 0.6); } break; }
   if (e.type === 'brute') { S.freeze = Math.max(S.freeze, 0.035); }
   if (e.type === 'lord') { S.freeze = 0.12; slow(0.25, 1.2); fx.explode(e.x, e.z, 7, 5); A.boom(2.5); haptic([60, 30, 100]); S.lord = null; ui.boss(null); }
 }
@@ -530,8 +528,8 @@ function spawnTick(dt) {
   S.spawnT += dt;
   while (S.spawnQ.length && S.spawnQ[0].t <= S.spawnT) {
     const s = S.spawnQ.shift();
-    const z = -74 - Math.random() * 14;
-    const halfAtZ = 10 + (-z) * 0.32;
+    const z = -56 - Math.random() * 12;
+    const halfAtZ = 8 + (-z) * 0.3;
     const x = THREE.MathUtils.clamp(s.cx * halfAtZ + (Math.random() - 0.5) * 9, -halfAtZ, halfAtZ);
     const e = horde.spawn(s.type, x, z, hpMul(save.wave));
     // demons claw up out of the burning ground
@@ -699,6 +697,27 @@ function frame(now) {
   }
   updatePreview();
   horde.draw();
+  // damage numbers (one per demon hit, capped so a hellbomb doesn't paint the sky)
+  if (horde.hits.length) {
+    // hits close together this frame read as one number: the blast's total
+    const groups = [];
+    for (const h of horde.hits) {
+      const g = groups.find(g => Math.abs(g.x - h.x) < 5 && Math.abs(g.z - h.z) < 5);
+      if (g) { g.dmg += h.dmg; g.n++; g.kill = g.kill || h.kill; g.y = Math.max(g.y, h.y); }
+      else groups.push({ ...h, n: 1 });
+    }
+    for (const g of groups.slice(0, 6)) overlay.num(g.x, g.y + 0.5, g.z, g.dmg, g.kill);
+    horde.hits.length = 0;
+  }
+  // bodies bursting as they slam down
+  for (const p of horde.pops) {
+    fx.pop(p.x, p.z, KIND_COL[p.type], p.s, p.hard);
+    A.splat(Math.min(2, p.s - 0.3));
+    fx.shake(0.04 * p.s, 0.35);
+  }
+  horde.pops.length = 0;
+  S.comboT -= realDt;
+  overlay.update(realDt);
 
   // ambient embers drifting over the field
   if (Math.random() < 0.6) fx.fire.spawn((Math.random() - 0.5) * 70, Math.random() * 2, -10 - Math.random() * 90, (Math.random() - 0.5), 1.5 + Math.random() * 2, 1 + Math.random(), 3 + Math.random() * 2, 0.35, 0.1, COL.yellow, COL.red, 0.2, -0.3, 0.9);
@@ -724,7 +743,7 @@ function frame(now) {
   world.wall.mat.color.setRGB(0.78 - wd * 0.4, 0.8 - wd * 0.48, 0.82 - wd * 0.5);
   // HUD
   if (S.mode !== 'title') {
-    ui.gold(save.gold);
+    ui.gold(save.gold - overlay.pending);
     ui.wall(S.wallHp / S.wallMax);
     const prog = S.total ? 1 - (S.spawnQ.length + horde.alive) / S.total : 0;
     ui.wave(save.wave, S.mode === 'fight' ? prog : 1);

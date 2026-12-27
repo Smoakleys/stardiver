@@ -2,6 +2,7 @@
 import * as THREE from '../lib/three.js';
 import { mergeGeometries } from '../lib/three.js';
 import { ENEMIES, STOP_Z } from './data.js';
+import { toon, inkMat } from './style.js';
 
 function part(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
   geo = geo.toNonIndexed();
@@ -19,8 +20,8 @@ function model(kind) {
   const P = [];
   const eye = 0xffe04a;
   if (kind === 'imp') {
-    P.push(part(new B.CylinderGeometry(0.28, 0.36, 0.7, 6), 0xe0301a, 0, 0.75, 0));
-    P.push(part(new B.SphereGeometry(0.26, 7, 5), 0xf04428, 0, 1.25, 0.04));
+    P.push(part(new B.CylinderGeometry(0.28, 0.36, 0.7, 6), 0xff3a22, 0, 0.75, 0));
+    P.push(part(new B.SphereGeometry(0.26, 7, 5), 0xff5a30, 0, 1.25, 0.04));
     P.push(part(new B.ConeGeometry(0.07, 0.3, 4), 0x2a1410, -0.15, 1.5, 0, 0, 0, 0.4));
     P.push(part(new B.ConeGeometry(0.07, 0.3, 4), 0x2a1410, 0.15, 1.5, 0, 0, 0, -0.4));
     P.push(part(new B.BoxGeometry(0.08, 0.05, 0.04), eye, -0.09, 1.28, 0.25));
@@ -31,8 +32,8 @@ function model(kind) {
     P.push(part(new B.CylinderGeometry(0.06, 0.05, 0.5, 5), 0x8a2014, 0.36, 0.8, 0.1, 0.5, 0, -0.3));
     P.push(part(new B.ConeGeometry(0.05, 0.5, 4), 0x701810, 0, 0.6, -0.35, -1.1));
   } else if (kind === 'runner') {
-    P.push(part(new B.CylinderGeometry(0.2, 0.26, 0.75, 6), 0xb02a90, 0, 0.8, 0, 0.45));
-    P.push(part(new B.ConeGeometry(0.22, 0.5, 6), 0xd040b0, 0, 1.25, 0.3, 1.5));
+    P.push(part(new B.CylinderGeometry(0.2, 0.26, 0.75, 6), 0xe03ab8, 0, 0.8, 0, 0.45));
+    P.push(part(new B.ConeGeometry(0.22, 0.5, 6), 0xff5ad8, 0, 1.25, 0.3, 1.5));
     P.push(part(new B.BoxGeometry(0.06, 0.04, 0.04), 0x9cff5a, -0.07, 1.27, 0.48));
     P.push(part(new B.BoxGeometry(0.06, 0.04, 0.04), 0x9cff5a, 0.07, 1.27, 0.48));
     P.push(part(new B.CylinderGeometry(0.07, 0.05, 0.55, 5), 0x3a1028, -0.12, 0.25, 0));
@@ -40,8 +41,8 @@ function model(kind) {
     P.push(part(new B.ConeGeometry(0.05, 0.5, 4), 0xd8d0c0, -0.28, 0.85, 0.35, 1.3));
     P.push(part(new B.ConeGeometry(0.05, 0.5, 4), 0xd8d0c0, 0.28, 0.85, 0.35, 1.3));
   } else if (kind === 'brute') {
-    P.push(part(new B.BoxGeometry(0.95, 0.85, 0.7), 0xa82418, 0, 0.95, 0));
-    P.push(part(new B.SphereGeometry(0.55, 8, 6), 0xc0301c, 0, 1.35, -0.05, 0, 0, 0, 1.2, 0.8, 1));
+    P.push(part(new B.BoxGeometry(0.95, 0.85, 0.7), 0xd42820, 0, 0.95, 0));
+    P.push(part(new B.SphereGeometry(0.55, 8, 6), 0xe83a28, 0, 1.35, -0.05, 0, 0, 0, 1.2, 0.8, 1));
     P.push(part(new B.SphereGeometry(0.22, 7, 5), 0x8a2a1a, 0, 1.55, 0.35));
     P.push(part(new B.ConeGeometry(0.1, 0.5, 5), 0xe8dcc0, -0.32, 1.85, 0.2, 0.3, 0, 0.5));
     P.push(part(new B.ConeGeometry(0.1, 0.5, 5), 0xe8dcc0, 0.32, 1.85, 0.2, 0.3, 0, -0.5));
@@ -55,8 +56,8 @@ function model(kind) {
     P.push(part(new B.CylinderGeometry(0.2, 0.17, 0.55, 6), 0x3a0e0a, 0.25, 0.27, 0));
     for (let i = 0; i < 4; i++) P.push(part(new B.ConeGeometry(0.08, 0.35, 4), 0xe8dcc0, -0.3 + i * 0.2, 1.45, -0.4, -0.8));
   } else if (kind === 'knight') {
-    P.push(part(new B.CylinderGeometry(0.3, 0.36, 0.8, 7), 0x5a5a62, 0, 0.8, 0));
-    P.push(part(new B.CylinderGeometry(0.24, 0.26, 0.38, 7), 0x6a6a72, 0, 1.38, 0));
+    P.push(part(new B.CylinderGeometry(0.3, 0.36, 0.8, 7), 0x9a8ab8, 0, 0.8, 0));
+    P.push(part(new B.CylinderGeometry(0.24, 0.26, 0.38, 7), 0xb0a0d0, 0, 1.38, 0));
     P.push(part(new B.BoxGeometry(0.34, 0.06, 0.05), 0xff3a10, 0, 1.38, 0.25));
     P.push(part(new B.ConeGeometry(0.06, 0.35, 4), 0x2a2a2e, 0, 1.7, 0));
     P.push(part(new B.BoxGeometry(0.65, 0.85, 0.1), 0x3a3a42, 0.05, 0.85, 0.42));
@@ -94,15 +95,7 @@ export class Horde {
   constructor(scene) {
     this.scene = scene;
     this.kinds = {};
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    // rim light: a bright warm edge so every demon reads as a silhouette at any distance
-    mat.onBeforeCompile = sh => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>',
-        `#include <dithering_fragment>
-        float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.2);
-        gl_FragColor.rgb += vec3(1.0, 0.55, 0.25) * rim * 0.75 + diffuseColor.rgb * 0.18;`);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n#ifndef FLAT_SHADED\n#endif');
-    };
+    const mat = toon({ vertexColors: true });
     const shadowTex = (() => {
       const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
       const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -116,7 +109,11 @@ export class Horde {
       mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
       mesh.count = 0; mesh.frustumCulled = false;
       scene.add(mesh);
-      this.kinds[k] = { mesh, list: [] };
+      // ink outline shares the body's instance matrices
+      const ink = new THREE.InstancedMesh(mesh.geometry, inkMat(0.045), CAP[k]);
+      ink.instanceMatrix = mesh.instanceMatrix; ink.count = 0; ink.frustumCulled = false;
+      scene.add(ink);
+      this.kinds[k] = { mesh, ink, list: [] };
       total += CAP[k];
     }
     this.shadow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
@@ -125,6 +122,8 @@ export class Horde {
     this.shadow.frustumCulled = false; this.shadow.renderOrder = 1; this.shadow.count = 0;
     scene.add(this.shadow);
     this.all = [];        // every live or tumbling body
+    this.pops = [];       // bodies that just burst, for main to dress with effects
+    this.hits = [];       // damage dealt this frame, for the numbers
     this.alive = 0;
     this.wallHalf = 7;
   }
@@ -159,8 +158,10 @@ export class Horde {
       if (y > 3 && e.type !== 'lord') continue;
       const d = Math.sqrt(d2);
       const fall = Math.max(0.35, 1 - Math.max(0, d - er) / r * 0.65);
+      const dealt = Math.min(e.hp, dmg * fall);
       e.hp -= dmg * fall;
       e.flash = 0.09;
+      this.hits.push({ x: e.x, y: e.y + 1.4 * e.d.s, z: e.z, dmg: dealt, kill: e.hp <= 0 });
       if (burnDps > 0) { e.burn = Math.max(e.burn, 2.2); e.burnDps = Math.max(e.burnDps, burnDps); }
       const nx = d > 0.01 ? dx / d : Math.random() - 0.5, nz = d > 0.01 ? dz / d : Math.random() - 0.5;
       const push = knock * fall / e.d.mass;
@@ -187,6 +188,7 @@ export class Horde {
 
   hitOne(e, dmg) {
     if (e.dead) return false;
+    this.hits.push({ x: e.x, y: e.y + 1.4 * e.d.s, z: e.z, dmg: Math.min(e.hp, dmg), kill: e.hp <= dmg });
     e.hp -= dmg; e.flash = 0.07;
     if (e.hp <= 0) { this.kill(e, 0, -1, 3, false); return true; }
     return false;
@@ -195,7 +197,7 @@ export class Horde {
   kill(e, nx, nz, push, blast) {
     e.dead = true; this.alive--;
     e.state = 'fly'; e.t = 0;
-    const up = blast ? Math.min(28, 5 + push * 1.1) : 3;
+    const up = blast ? Math.min(30, 8 + push * 1.3) : 5;
     const out = blast ? Math.min(22, push) : 1.5;
     e.vx = nx * out + (Math.random() - 0.5) * 3; e.vz = nz * out + (Math.random() - 0.5) * 3 - (blast ? 0 : 2);
     e.vy = up * (0.7 + Math.random() * 0.5);
@@ -252,10 +254,10 @@ export class Horde {
         e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt;
         e.rx += e.wx * dt; e.rz += e.wz * dt;
         if (e.z > STOP_Z - 0.3 && e.y < 3.6) { e.z = STOP_Z - 0.3; e.vz = -Math.abs(e.vz) * 0.3; }
-        if (e.y <= 0) {
-          e.y = 0;
-          if (e.vy < -6 && e.type !== 'lord') { e.vy = -e.vy * 0.25; e.vx *= 0.5; e.vz *= 0.5; e.wx *= 0.5; e.wz *= 0.5; }
-          else { e.state = 'corpse'; e.t = 0; e.vy = 0; e.rx = Math.PI / 2 * (Math.random() < 0.5 ? 1 : -1); }
+        // the body bursts the moment it slams back into the ground
+        if (e.y <= 0 && e.t > 0.05) {
+          this.pops.push({ x: e.x, z: e.z, type: e.type, s: e.d.s, hard: Math.min(1, -e.vy / 25) });
+          this.remove(i); continue;
         }
       } else if (e.state === 'sink') {
         e.t += dt; e.y -= dt * 2.2 * e.d.s;
@@ -301,7 +303,7 @@ export class Horde {
           _m.compose(_p, _q, _s); this.shadow.setMatrixAt(si++, _m);
         }
       }
-      mesh.count = list.length;
+      mesh.count = list.length; this.kinds[k].ink.count = list.length;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }

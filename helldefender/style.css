@@ -1,6 +1,7 @@
 :root { --gold: #ffcf3a; --red: #ff4a1c; --ink: #fff3e6; --panel: rgba(28, 8, 5, .92); --edge: rgba(255, 140, 60, .28); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1a0503; color: var(--ink); font: 600 15px/1.2 Inter, system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none; }
+canvas#ov { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
 .hidden { display: none !important; }
@@ -34,7 +35,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #boss .bar { height: 10px; margin-top: 2px; }
 #boss .bar i { background: linear-gradient(#ff6a3a, #b0100a); }
 
-#weapon { position: absolute; left: 12px; bottom: calc(env(safe-area-inset-bottom) + 14px); display: flex; align-items: center; gap: 8px; font: 600 22px/1 Teko, sans-serif; letter-spacing: 1px; color: #ffd9b8; text-shadow: 0 1px 2px #000; }
+#weapon { position: absolute; left: 12px; bottom: calc(env(safe-area-inset-bottom) + 14px); display: flex; align-items: center; gap: 8px; background: rgba(20, 6, 16, .7); border-radius: 999px; padding: 4px 14px 2px 4px; font: 600 22px/1 Teko, sans-serif; letter-spacing: 1px; color: #ffd9b8; text-shadow: 0 1px 2px #000; }
 #weapon svg { width: 34px; height: 34px; transform: rotate(-90deg); }
 .trk { fill: rgba(0, 0, 0, .45); stroke: rgba(255, 255, 255, .15); stroke-width: 4; }
 .rl { fill: none; stroke: #ffb040; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 107; stroke-dashoffset: 0; }

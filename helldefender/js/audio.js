@@ -82,6 +82,25 @@ export function hit() {
   noise(t, 0.07, 1400, 300, 1.5, 0.18, 'bandpass');
 }
 
+export function splat(size = 1) {
+  if (!ctx || !gate('splat', 35)) return;
+  const t = ctx.currentTime;
+  noise(t, 0.09 + size * 0.05, 2600, 400, 1.2, 0.22 + size * 0.06, 'bandpass');
+  tone(t, 0.12 + size * 0.06, 180 - size * 40, 50, 0.3 + size * 0.1, 'sine');
+}
+
+export function tick() {
+  if (!ctx || !gate('tick', 45)) return;
+  const t = ctx.currentTime;
+  tone(t, 0.05, 2100 + Math.random() * 300, 2100, 0.035, 'square');
+}
+
+export function combo(tier) {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  [523, 659, 784, 1047, 1319].slice(0, 2 + tier).forEach((f, i) => tone(t + i * 0.04, 0.22, f, f, 0.08, 'sawtooth'));
+}
+
 export function wallHit() {
   if (!ctx || !gate('wall', 120)) return;
   const t = ctx.currentTime;

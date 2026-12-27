@@ -1,5 +1,6 @@
 // Particles, flashes, shockwaves, scorch marks, debris and screen shake.
 import * as THREE from '../lib/three.js';
+import { toon, inkMat } from './style.js';
 
 const VERT = `
 attribute float aSize; attribute float aAlpha; attribute vec3 aColor;
@@ -101,7 +102,7 @@ const C = (h) => new THREE.Color(h);
 export const COL = {
   white: C(0xfff6e0), yellow: C(0xffd24a), orange: C(0xff7a1a), red: C(0xd42a0a), deep: C(0x5a0c02),
   smoke: C(0x3a302c), smokeL: C(0x75665c), ash: C(0x1a1615), blood: C(0x7a0a0a), gold: C(0xffcf3a),
-  blue: C(0x7fd8ff), green: C(0x9cff5a), dust: C(0x6b4a36),
+  blue: C(0x7fd8ff), green: C(0x9cff5a), dust: C(0x5a4a5e), bone: C(0xf0e6d0), ink: C(0x1a0a14),
 };
 
 export class FX {
@@ -149,6 +150,16 @@ export class FX {
     scene.add(this.deb);
     this.debData = []; this.debI = 0;
     for (let i = 0; i < this.debN; i++) { this.deb.setMatrixAt(i, zero); this.debData.push({ t: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), s: 1 }); }
+    // gibs: chunky inked pieces in the demon's own colour
+    this.gibN = 420;
+    this.gib = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), toon({ color: 0xffffff }), this.gibN);
+    this.gib.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.gib.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.gibN * 3).fill(1), 3);
+    this.gib.frustumCulled = false; scene.add(this.gib);
+    const gInk = new THREE.InstancedMesh(this.gib.geometry, inkMat(0.06), this.gibN);
+    gInk.instanceMatrix = this.gib.instanceMatrix; gInk.frustumCulled = false; scene.add(gInk);
+    this.gibData = []; this.gibI = 0;
+    for (let i = 0; i < this.gibN; i++) { this.gib.setMatrixAt(i, zero); this.gibData.push({ t: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), s: 1, sx: 1, sy: 1, sz: 1 }); }
     this.light = new THREE.PointLight(0xff8a3a, 0, 60, 1.6);
     this.light.position.set(0, 6, -20); scene.add(this.light);
     this.lightE = 0;
@@ -232,6 +243,30 @@ export class FX {
     const e = 4 + r * 7;
     if (e >= this.lightE * 0.6) { this.light.position.set(x, 3 + r * 0.5, z); this.lightE = e; this.light.distance = 18 + r * 7; }
     this.shake(0.08 + big * 0.45 + tier * 0.03, 0.4 + big * 0.6);
+  }
+
+  // A demon bursting: chunks, a hot flash, embers, a puff of black smoke.
+  pop(x, z, color, s = 1, hard = 0.5) {
+    const c = new THREE.Color(color), bone = COL.bone;
+    const n = Math.round(6 + s * 3);
+    for (let k = 0; k < n; k++) {
+      const d = this.gibData[this.gibI], i = this.gibI; this.gibI = (this.gibI + 1) % this.gibN;
+      const a = Math.random() * 6.28, sp = (3 + Math.random() * 6) * (0.7 + hard * 0.6) * Math.sqrt(s);
+      d.p.set(x + (Math.random() - 0.5) * s * 0.6, 0.4 + Math.random() * s * 0.8, z + (Math.random() - 0.5) * s * 0.6);
+      d.v.set(Math.cos(a) * sp, 5 + Math.random() * 7 * (0.6 + hard), Math.sin(a) * sp);
+      d.w.set((Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20);
+      d.t = 1.1 + Math.random() * 0.7; d.s = (0.5 + Math.random() * 0.8) * Math.sqrt(s);
+      d.sx = 0.6 + Math.random() * 0.8; d.sy = 0.6 + Math.random() * 0.8; d.sz = 0.6 + Math.random() * 0.8;
+      this.gib.setColorAt(i, k < 2 ? bone : k === 2 ? COL.ink : c);
+    }
+    this.gib.instanceColor.needsUpdate = true;
+    this.flash(x, 0.8 * s, z, 2.2 * s + 1, 0.1);
+    for (let k = 0; k < 10 + s * 4; k++) {
+      const a = Math.random() * 6.28, sp = 2 + Math.random() * 5;
+      this.fire.spawn(x, 0.6 * s, z, Math.cos(a) * sp, 3 + Math.random() * 6, Math.sin(a) * sp, 0.4 + Math.random() * 0.4, 0.6, 0.1, COL.yellow, COL.red, 1.5, 6, 1);
+    }
+    for (let k = 0; k < 3; k++) this.smoke.spawn(x + (Math.random() - 0.5) * s, 0.6 * s, z + (Math.random() - 0.5) * s, (Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2, 0.7, 0.8 * s, 2.2 * s, COL.ink, COL.smoke, 2, 0, 0.6);
+    this.scorchAt(x, z, 0.8 * s);
   }
 
   // A rock landing: dust and grit, no fire.
@@ -368,6 +403,19 @@ export class FX {
       m.compose(d.p, q, s); this.deb.setMatrixAt(i, m);
     }
     if (dirty) this.deb.instanceMatrix.needsUpdate = true;
+    dirty = false;
+    for (let i = 0; i < this.gibN; i++) {
+      const d = this.gibData[i];
+      if (d.t <= 0) continue; d.t -= dt; dirty = true;
+      d.v.y -= 30 * dt; d.p.addScaledVector(d.v, dt);
+      if (d.p.y < 0.15) { d.p.y = 0.15; d.v.y *= -0.4; d.v.x *= 0.55; d.v.z *= 0.55; d.w.multiplyScalar(0.5); }
+      d.r.x += d.w.x * dt; d.r.y += d.w.y * dt; d.r.z += d.w.z * dt;
+      q.setFromEuler(d.r);
+      const k = d.t <= 0 ? 0 : d.s * Math.min(1, d.t * 3);
+      s.set(k * d.sx, k * d.sy, k * d.sz);
+      m.compose(d.p, q, s); this.gib.setMatrixAt(i, m);
+    }
+    if (dirty) this.gib.instanceMatrix.needsUpdate = true;
     this.lightE *= Math.max(0, 1 - realDt * 7);
     this.light.intensity = this.lightE * 6;
     // shake (real time so slow-motion keeps a readable rumble)
