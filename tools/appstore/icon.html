@@ -1,0 +1,45 @@
+<!DOCTYPE html><!-- App icon, drawn from the game's own art. Rendered to ios/.../icon.png by icon.js -->
+<body style="margin:0;background:#000"><canvas id="c" width="1024" height="1024"></canvas><script>
+const load = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = '../../assets/' + n; });
+(async () => {
+  const [planet, clouds, dread, dreadGlow, stars] = await Promise.all(['planet_base.png', 'planet_clouds.png', 'en_dread.png', 'en_dread_glow.png', 'stars_near.png'].map(load));
+  const g = document.getElementById('c').getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  let r = g.createRadialGradient(400, 640, 100, 512, 512, 900);
+  r.addColorStop(0, '#12375e'); r.addColorStop(.55, '#0a1a36'); r.addColorStop(1, '#050a18');
+  g.fillStyle = r; g.fillRect(0, 0, 1024, 1024);
+  g.globalAlpha = .7; g.drawImage(stars, 0, 0, 1024, 1024); g.globalAlpha = 1;
+
+  const px = 325, py = 715, pr = 405, sr = 482;               // planet, shield
+  r = g.createRadialGradient(px, py, pr * .95, px, py, pr * 1.45);
+  r.addColorStop(0, 'rgba(90,180,255,.55)'); r.addColorStop(1, 'rgba(90,180,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 1024, 1024);
+  g.drawImage(planet, px - pr, py - pr, pr * 2, pr * 2);
+  g.globalAlpha = .75; g.drawImage(clouds, px - pr, py - pr, pr * 2, pr * 2); g.globalAlpha = 1;
+
+  const ex = 782, ey = 240, a = Math.atan2(ey - py, ex - px);  // enemy, and the line of fire to it
+  g.lineCap = 'round';
+  g.strokeStyle = '#4dff9a'; g.shadowColor = '#4dff9a'; g.shadowBlur = 34; g.lineWidth = 30;
+  g.beginPath(); g.arc(px, py, sr, a + .16, a - .16 + Math.PI * 2); g.stroke();
+  g.shadowBlur = 0; g.strokeStyle = 'rgba(225,255,238,.85)'; g.lineWidth = 9;
+  g.beginPath(); g.arc(px, py, sr, a + .16, a - .16 + Math.PI * 2); g.stroke();
+
+  const FRAME = +(new URLSearchParams(location.search).get("frame") || 6), S = 240, col = FRAME % 4, row = FRAME >> 2, d = 480;
+  g.save(); g.shadowColor = '#ff4a5e'; g.shadowBlur = 55; g.filter = 'brightness(1.7) contrast(1.08)';
+  g.drawImage(dread, col * S, row * S, S, S, ex - d / 2, ey - d / 2, d, d); g.restore();
+  g.globalCompositeOperation = 'lighter';
+  g.drawImage(dreadGlow, col * dreadGlow.width / 4, row * dreadGlow.height / 4, dreadGlow.width / 4, dreadGlow.height / 4, ex - d / 2, ey - d / 2, d, d);
+  g.globalCompositeOperation = 'source-over';
+
+  const x0 = px + Math.cos(a) * (pr + 6), y0 = py + Math.sin(a) * (pr + 6), x1 = ex - Math.cos(a) * 104, y1 = ey - Math.sin(a) * 104;
+  for (const [w, c, b] of [[46, 'rgba(255,170,50,.45)', 50], [26, '#ffc65a', 30], [10, '#fffbe8', 0]]) {
+    g.strokeStyle = c; g.lineWidth = w; g.shadowColor = '#ffb13c'; g.shadowBlur = b; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+  }
+  for (const [x, y, R] of [[x1, y1, 84], [x0, y0, 70]]) {
+    r = g.createRadialGradient(x, y, 0, x, y, R); g.shadowBlur = 0;
+    r.addColorStop(0, '#fffdf0'); r.addColorStop(.25, 'rgba(255,214,120,.9)'); r.addColorStop(1, 'rgba(255,150,40,0)');
+    g.fillStyle = r; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill();
+  }
+  document.title = 'ready';
+})();
+</script></body>

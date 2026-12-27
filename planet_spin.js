@@ -3,7 +3,7 @@
    night side round with it. tools/make_planet_spin.py splits it into the bare surface (planet_albedo.jpg) and the
    fixed light it sits under (planet_maps.png: gain | offset | cloud shade). A tiny WebGL pass turns the surface and
    the clouds under that fixed light and render.js copies the result into its own canvases a few times a second.
-   No WebGL, or a lost context: render() returns null and render.js draws the still planet as before. */
+   No WebGL: render() returns null and render.js draws the still planet. Lost context: the last picture holds until it is back. */
 (function (root) {
   'use strict';
   const VS = 'attribute vec2 p; varying vec2 v; void main(){ v = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p, 0.0, 1.0); }';
@@ -35,7 +35,7 @@
     '  }',
     '}'].join('\n');
 
-  let gl = null, cv = null, prog = null, tex = null, srcs = null, dead = false, U = null;
+  let gl = null, cv = null, prog = null, tex = null, srcs = null, dead = false, lost = false, U = null;
   const out = { surf: null, clouds: null };
 
   function compile(type, src) { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; }
@@ -52,7 +52,8 @@
     const opt = { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false, stencil: false };
     gl = cv.getContext('webgl', opt) || cv.getContext('experimental-webgl', opt);
     if (!gl) return false;
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = true; }, false);
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; }, false);   // iOS takes the context from a backgrounded page:
+    cv.addEventListener('webglcontextrestored', () => { gl = null; lost = false; }, false);              // hold the last planet, rebuild when it is given back
     prog = gl.createProgram();
     gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
     gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
@@ -65,8 +66,9 @@
     ['uAlb', 'uMaps', 'uBase', 'uCloud'].forEach((n, i) => { gl.uniform1i(gl.getUniformLocation(prog, n), i); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); });
     U = { rot: gl.getUniformLocation(prog, 'uRot'), mode: gl.getUniformLocation(prog, 'uMode') };
     gl.viewport(0, 0, S, S); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0);
-    out.surf = doc.createElement('canvas'); out.surf.width = out.surf.height = S;
-    out.clouds = doc.createElement('canvas'); out.clouds.width = out.clouds.height = S;
+    if (!out.surf) { out.surf = doc.createElement('canvas'); out.clouds = doc.createElement('canvas'); }
+    out.surf.width = out.surf.height = S;
+    out.clouds.width = out.clouds.height = S;
     srcs = imgs;
     return !gl.getError();
   }
@@ -79,6 +81,7 @@
   // clockwise on screen). Returns { surf, clouds } (S x S canvases, the disc filling them like planet_base.png) or null.
   function render(imgs, angG, angC, S) {
     if (dead) return null;
+    if (lost || (gl && gl.isContextLost())) return out.surf ? out : null;
     try {
       if (!gl) { if (!init(S, imgs)) { dead = true; return null; } }
       if (srcs.alb !== imgs.alb) { dead = true; return null; }

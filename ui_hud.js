@@ -47,7 +47,7 @@
     '#stack{margin-top:6px}',
     // tap targets: 44 pt hit areas without growing what is drawn (invisible ::after pads)
     '#sndBtn,#gearBtn{width:30px;height:30px;min-height:30px;position:relative}#sndBtn{margin-right:4px}',
-    '#sndBtn::after,#gearBtn::after{content:"";position:absolute;left:-7px;right:-7px;top:-7px;bottom:-7px}',
+    '#sndBtn::after,#gearBtn::after{content:"";position:absolute;left:-9px;right:-9px;top:-9px;bottom:-9px}',
     '#recenter{position:relative}#recenter::after{content:"";position:absolute;left:-4px;right:-4px;top:-6px;bottom:-10px}',
     '#dockRow .up{min-height:64px}.side{position:relative}',
     '#speedBtn::after{content:"";position:absolute;left:-3px;right:-6px;top:-16px;bottom:-3px}',
@@ -60,13 +60,15 @@
     '#waveLbl{flex-direction:column;align-items:center;gap:0;font-size:10px;letter-spacing:.32em;padding-left:.32em;line-height:1;color:var(--dim)}',
     '#waveNum{display:block;font-size:34px;font-weight:700;letter-spacing:-.01em;line-height:1;margin-top:2px;color:#fff;',
     'text-shadow:0 0 14px rgba(143,216,255,.35),0 1px 2px rgba(0,0,0,.9);transition:color .3s,text-shadow .3s}',
-    '#waveNum.bump{animation:sdhBump .55s var(--ease)}@keyframes sdhBump{0%{transform:scale(1.35);color:var(--accent)}100%{transform:scale(1)}}',
+    '#waveNum.bump{animation:sdhBump .55s var(--ease)}@keyframes sdhBump{0%{transform:scale(1)}18%{transform:scale(1.3);color:var(--accent)}100%{transform:scale(1)}}',
     '#hudC.dread #waveNum{color:#ff6b80;text-shadow:0 0 16px rgba(226,52,79,.6),0 1px 2px rgba(0,0,0,.9)}#hudC.dread #waveLbl{color:#ff8a9b}',
     '#waveLbl #sdModTag{font-size:10px;line-height:1;margin-top:4px;letter-spacing:.2em;padding-left:.2em}',
     '#hudC #prog{width:112px;margin:7px 0 0;gap:2px}#hudC #notch{display:none}',
     '#pips,#sndBtn,#spacer{display:none !important}',
     // planet health: number over the health bar, the shield bar under it
     '#sdhHpRow{display:flex;align-items:center;gap:6px;height:16px}',
+    // named, like WAVE in the middle (round 3: four of five testers read the bare 800 as money, or could not tell the two bars apart)
+    '#sdhLbl{font-size:10px;letter-spacing:.24em;line-height:1;color:var(--dim);margin-bottom:3px;white-space:nowrap}#sdhLbl i{font-style:normal;color:rgba(120,200,255,.9)}',
     '#sdhHpRow svg{width:13px;height:13px;flex:none;fill:none;stroke:var(--dim);stroke-width:1.5}',
     '#sdhHp{font-size:15px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:nowrap;transition:color .3s}',
     '#sdhHp.low{color:var(--crimson)}#sdhHp.hit{color:#ff8a9b}',
@@ -74,7 +76,9 @@
     '#sdhHpBar{height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}',
     '#sdhHpBar i{display:block;height:100%;background:rgba(233,238,246,.85);transform-origin:left center;transition:transform .25s linear,background .3s}',
     '#sdhHpBar.low i{background:var(--crimson)}',
-    '#hudL #shield{position:static;height:3px;display:block}#hudL #shield b{display:none}#hudL #shield .tr{height:3px;border-radius:2px}',
+    '#hudL #shield{position:static;height:3px;display:block}#hudL #shield b{display:none}#hudL #shield .tr{height:3px;border-radius:2px;background:rgba(120,200,255,.14)}',
+    '#hudL #shield .tr i{background:rgba(120,200,255,.9);box-shadow:0 0 6px rgba(120,200,255,.5)}',
+    '#hudL #shield.down .tr{background:rgba(226,52,79,.16)}#hudL #shield.hit .tr i{background:#e6f6ff}',
     // scrap over SP, right-aligned
     '#hudR #res{flex-direction:column;align-items:flex-end;gap:3px;padding-top:0}',
     '#hudR #scrapVal{font-size:15px;line-height:16px}#hudR #spBox{font-size:11px;letter-spacing:.1em}',
@@ -87,8 +91,8 @@
     // stats + pause buttons under the top strip, right edge
     '#sdhRail{position:absolute;right:calc(var(--sar) + 8px);top:100%;margin-top:10px;display:flex;flex-direction:column;gap:8px;pointer-events:none}',
     '#sdhRail button{pointer-events:auto;position:relative;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;border-color:var(--hair2);',
-    'background:var(--glass);color:var(--dim);display:flex;align-items:center;justify-content:center;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}',
-    '#sdhRail button::after{content:"";position:absolute;left:-4px;right:-4px;top:-4px;bottom:-4px}',
+    'background:var(--glass);color:var(--dim);display:flex;align-items:center;justify-content:center}',
+    '#sdhRail button::after{content:"";position:absolute;left:-6px;right:-6px;top:-6px;bottom:-6px}',
     '#sdhRail button.on{color:var(--accent);border-color:rgba(143,216,255,.5)}#sdhRail svg{width:16px;height:16px}',
     // paused card
     '#sdhPaused{position:absolute;inset:0;z-index:13;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}',
@@ -103,7 +107,8 @@
     '.up .sdh-gain{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;letter-spacing:.01em}',
     '.up .sdh-gain.x2{color:var(--gold);font-weight:600}',
     // settings rows
-    '#settings .sdh-opt{min-height:36px;padding:0 10px;font-size:11px;font-weight:600;letter-spacing:.14em;border-color:var(--hair);background:transparent;color:var(--dim)}',
+    '#settings .sdh-opt{min-height:36px;min-width:64px;padding:0 10px;position:relative;white-space:nowrap;font-size:11px;font-weight:600;letter-spacing:.14em;border-color:var(--hair);background:transparent;color:var(--dim)}',
+    '#settings .sdh-opt::after{content:"";position:absolute;inset:-6px}#settings .sdh-opt.danger{color:#ff8a9b;border-color:rgba(226,52,79,.45)}',
     '#settings .sdh-opt.on{color:var(--accent);border-color:rgba(143,216,255,.4)}',
     // reduce flashes / motion: no shaking or scaling UI animations either
     '.sdh-calm .up.shake,.sdh-calm .pip.hit,.sdh-calm .up.pulse,.sdh-calm .side.pulse,.sdh-calm .seg.cur i{animation:none !important}',
@@ -123,6 +128,7 @@
     var bars = el('div'); bars.id = 'sdhBars';
     hpBar = el('div'); hpBar.id = 'sdhHpBar'; hpBar.appendChild(el('i')); bars.appendChild(hpBar);
     var shEl = $('shield'); if (shEl) bars.appendChild(shEl);
+    var lb = el('div'); lb.id = 'sdhLbl'; lb.innerHTML = 'PLANET <i>\u00b7 SHIELD</i>'; L.appendChild(lb);
     L.appendChild(hr); L.appendChild(bars);
     C.appendChild(waveLbl); var pg = $('prog'); if (pg) C.appendChild(pg);
     var res = $('res'), gear = $('gearBtn'); if (res) R.appendChild(res); if (gear) R.appendChild(gear);
@@ -155,7 +161,7 @@
     return (s && s.meta ? Sim.pref(s, wp) : (m && m.pref && m.pref[wp])) || 'closest'; }
   function toast(text) {
     var box = $('toasts'); if (!box) return;
-    var old = box.querySelector('.sdh-toast'); if (old) old.remove();
+    var old = box.querySelector('.sdh-toast'); if (old) { if (window.SDMotion) window.SDMotion.leave(old); else old.remove(); }
     var t = el('div', 'toast sdh-toast'); t.textContent = text; box.appendChild(t);
     setTimeout(function () { t.remove(); }, 2700);
   }
@@ -164,7 +170,7 @@
     var P = Sim.PREFS, n = P[(P.indexOf(curPref(wp)) + 1) % P.length];
     if (!Sim.setPref(meta, wp, n)) return;
     if (u.save) u.save();
-    toast(wpName(wp, btn) + ' targets: ' + n + ' first');
+    toast(wpName(wp, btn) + ' target: ' + (PSHORT[n] || n));
     refresh();
   }
   function scan() {
@@ -215,7 +221,7 @@
       '" aria-label="Reduce flashes and shake: ' + calmLabel() + '">' + calmLabel() + '</button></span></div>' +
       (HP && HP.available() ? '<div class="stat"><span class="dim">Vibration</span><span><button data-hud="hap" class="sdh-opt' + (HP.on() ? ' on' : '') +
       '" aria-label="Vibration">' + (HP.on() ? 'ON' : 'OFF') + '</button></span></div>' : '') +
-      (statsOpen() ? '<div class="stat"><span class="dim">Battle stats and run history</span><span><button data-hud="stats" class="sdh-opt">OPEN</button></span></div>' : '');
+      (statsOpen() ? '<div class="stat"><span class="dim">Battle stats</span><span><button data-hud="stats" class="sdh-opt">OPEN</button></span></div>' : '');
   };
   var modal = $('modal');
   if (modal) modal.addEventListener('click', function (ev) {
