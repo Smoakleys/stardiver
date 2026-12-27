@@ -122,6 +122,9 @@ function doPrestige(s, forced) {
 }
 
 /* ---------- waves ---------- */
+// mid-run Wardens last: x(1 + up) from wave bossMid.from, ramping in over `over` waves (round 3: a wave-16 Warden went 100% to 9%
+// in about 3 s, and five of five testers said nothing threatened them between Dreadnoughts)
+function bossMid(w) { const M = D.wave.bossMid; return M && w >= M.from ? 1 + M.up * Math.min(1, (w - M.from + 1) / Math.max(1, M.over)) : 1; }
 function hpm(w) { const L = D.wave.hpLate; return Math.pow(D.wave.hpGrowth, w - 1) * (L && w > L.from ? Math.pow(L.mult, w - L.from) : 1); }
 function rwm(w) { return Math.pow(D.wave.scrapGrowth, w - 1); }
 // calm opening: 0 at wave 1, 1 from wave ramp.until on
@@ -260,7 +263,7 @@ function stepSquads(s, dt) {
 // each Dreadnought after the first gets tougher on top of the normal wave scaling (wave 20 is a wall on run 1)
 function superStep(w) { const k = D.bots.super.tierStep || 0, n = Math.max(0, Math.floor(w / D.wave.superEvery) - 1); return 1 + k * Math.pow(n, D.bots.super.tierExp || 1); }   // tierExp < 1 softens the late steps (n = 1 unchanged)
 function spawnBot(s, type, elite, ang, x, y) {
-  const b = D.bots[type], m = hpm(s.wave) * (type === 'super' ? superStep(s.wave) : type === 'boss' ? rampLerp(s.wave, 'bossHp0') : 1);
+  const b = D.bots[type], m = hpm(s.wave) * (type === 'super' ? superStep(s.wave) : type === 'boss' ? rampLerp(s.wave, 'bossHp0') * bossMid(s.wave) : 1);
   const R = D.world.spawnR;
   const bot = { id: s.nextId++, type, elite, x: x !== undefined ? x : Math.cos(ang) * R, y: y !== undefined ? y : Math.sin(ang) * R,
     hp: b.hp * m, maxhp: b.hp * m, armor: (b.armor || 0) * hpm(s.wave), speed: b.speed * rampSpeed(s.wave) * opening(s.wave, 'speed'), size: b.size, boss: type === 'boss' || type === 'super', bombCd: b.bombEvery || 0,

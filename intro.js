@@ -170,6 +170,7 @@ function pickNext(s, mode) {
     if (bi < 0 || rank(q) < rank(queue[bi])) bi = i; }
   return bi < 0 ? null : queue.splice(bi, 1)[0];
 }
+function bossLive(s) { if (!s || !s.bots) return false; for (var i = 0; i < s.bots.length; i++) { var b = s.bots[i]; if (b.hp > 0 && (b.boss || b.type === 'super' || b.type === 'boss')) return true; } return false; }
 function defWaiting() { for (var i = 0; i < queue.length; i++) if (queue[i].def) return true; return false; }
 function bossWaiting() { for (var i = 0; i < queue.length; i++) if (isBoss(queue[i]) && queue[i].bot.hp > 0) return true; return false; }
 function gapOK() { return gapT <= 0 || (BREATHE - gapT >= DEF_GAP && defWaiting()) || (BREATHE - gapT >= BOSS_GAP && bossWaiting()); }
@@ -287,7 +288,8 @@ function handle(evs, s, meta, dtReal) {
   // a second gun that could not play on its buy (round 3: "Second Railgun" landed 5-7 s later, over whatever came next, once
   // over a boss's arrival) is said in a line instead of taking the screen late
   for (var gi = queue.length - 1; gi >= 0; gi--) { var gq = queue[gi]; if (!gq.gun2) continue; gq.age = (gq.age || 0) + dt;
-    if (gq.age > GUN2_LATE) { seenMap(meta)[gq.key] = 1; queue.splice(gi, 1); var Ut = root.SDUI; if (Ut && Ut.toast) { try { Ut.toast(gq.tag.name.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }) + ' \u00b7 two guns now'); } catch (e) { /* never breaks the intro */ } } } }
+    // (and never over a live boss: round 4, "Second Tesla Coil" hid a Dreadnought's death)
+    if (gq.age > GUN2_LATE || bossLive(lastS)) { seenMap(meta)[gq.key] = 1; queue.splice(gi, 1); var Ut = root.SDUI; if (Ut && Ut.toast) { try { Ut.toast(gq.tag.name.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }) + ' \u00b7 two guns now'); } catch (e) { /* never breaks the intro */ } } } }
   for (var qi = queue.length - 1; qi >= 0; qi--) { var qq = queue[qi]; if (qq.def) continue; qq.age = (qq.age || 0) + dt; if (qq.age > STALE) { seenMap(meta)[qq.key] = 1; queue.splice(qi, 1); } }
   if (dire && !defWaiting()) { hudSync(); return; }
   if (!cur && gapOK() && queue.length && nowS() - lastDown < TAP_CALM) calmWait += dt; else if (cur || !queue.length) calmWait = 0;
