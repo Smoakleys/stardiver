@@ -1,5 +1,5 @@
 // Particles, flashes, shockwaves, scorch marks, debris and screen shake.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 
 const VERT = `
 attribute float aSize; attribute float aAlpha; attribute vec3 aColor;

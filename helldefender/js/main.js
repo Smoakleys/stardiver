@@ -1,5 +1,5 @@
 // Helldefender: hold the wall, pull the sling, grow into a hellbomb.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { G, LAUNCH, MIN_RANGE, MAX_RANGE, LAUNCHERS, STRIKE, ENEMIES, UPGRADES, TURRET_TIERS, hpMul, goldMul, waveRecipe, waveBonus } from './data.js';
 import * as A from './audio.js';
 import { FX, COL } from './fx.js';
@@ -18,7 +18,7 @@ A.setMuted(save.muted);
 // ---------- renderer ----------
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 const scene = new THREE.Scene();
@@ -60,7 +60,7 @@ const S = {
   cd: 0, queued: null, aiming: false, strikeAim: false,
   lord: null, done: false,
 };
-const pull = { active: false, sx: 0, sy: 0, x: 0, y: 0, power: 0, angle: 0, target: new THREE.Vector3(), valid: false, id: null };
+const pull = { active: false, sx: 0, sy: 0, x: 0, y: 0, power: 0, angle: 0, target: new THREE.Vector3(), aim: new THREE.Vector3(), locked: false, valid: false, id: null };
 
 const eff = id => UPGRADES.find(u => u.id === id).eff(save.up[id] || 0);
 const weapon = () => {
@@ -71,7 +71,7 @@ const strikeNeed = () => Math.min(90, STRIKE.kills + save.wave * 1.2);
 
 // ---------- launcher ----------
 let launcher = null;
-const launcherHome = new THREE.Vector3(LAUNCH.x, WALL_H + 0.5, LAUNCH.z);
+const launcherHome = new THREE.Vector3(LAUNCH.x, WALL_H + 0.45, LAUNCH.z);
 const sling = { off: new THREE.Vector3(), vel: new THREE.Vector3(), ammoT: 1 };
 function setLauncher(tier) {
   if (launcher) scene.remove(launcher.root);
@@ -125,7 +125,7 @@ function updateLauncher(dt) {
 
 // ---------- aim preview ----------
 const dotN = 26;
-const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 6, 4), new THREE.MeshBasicMaterial({ color: 0xfff0d0, transparent: true, opacity: 0.85, depthWrite: false }), dotN);
+const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false }), dotN);
 dots.frustumCulled = false; dots.renderOrder = 5; dots.visible = false; scene.add(dots);
 const ringTex = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -140,7 +140,7 @@ const _m = new THREE.Matrix4();
 
 function flightTime(dist, kind) {
   if (kind === 'rocket') return 0.45 + dist * 0.008;
-  return 0.6 + dist * 0.014;
+  return 0.45 + dist * 0.011;
 }
 function solve(from, to, t) {
   return new THREE.Vector3((to.x - from.x) / t, (to.y - from.y + 0.5 * G * t * t) / t, (to.z - from.z) / t);
@@ -154,9 +154,11 @@ function updatePreview() {
   if (!show) return;
   const w = weapon();
   const from = muzzleWorld(_v);
-  const dist = Math.hypot(pull.target.x - from.x, pull.target.z - from.z);
+  pull.aim.copy(pull.target);
+  pull.locked = !!assist(pull.aim, w, from);
+  const dist = Math.hypot(pull.aim.x - from.x, pull.aim.z - from.z);
   const t = flightTime(dist, w.shot);
-  const v = solve(from, pull.target, t);
+  const v = solve(from, pull.aim, t);
   for (let i = 0; i < dotN; i++) {
     const tt = (i + 1) / (dotN + 1) * t;
     _v2.set(from.x + v.x * tt, from.y + v.y * tt - 0.5 * G * tt * tt, from.z + v.z * tt);
@@ -164,10 +166,10 @@ function updatePreview() {
     _m.makeScale(s, s, s).setPosition(_v2); dots.setMatrixAt(i, _m);
   }
   dots.instanceMatrix.needsUpdate = true;
-  reticle.position.copy(pull.target).setY(0.1);
+  reticle.position.copy(pull.aim).setY(0.1);
   const r = w.r * (w.cluster ? 1.8 : w.volley ? 1.5 : 1);
   reticle.scale.setScalar(Math.max(1.2, r));
-  reticle.material.color.set(S.cd > 0 ? 0xb08060 : 0xff6a2a);
+  reticle.material.color.set(S.cd > 0 ? 0x8a9aa8 : pull.locked ? 0xffd24a : 0x7fe8ff);
 }
 
 // ---------- input ----------
@@ -217,8 +219,10 @@ const endPull = e => {
     return;
   }
   if (!pull.valid) return;
-  if (S.cd <= 0) fire(pull.target.clone(), pull.power);
-  else S.queued = { target: pull.target.clone(), power: pull.power, until: S.t + 0.7 };
+  const aim = pull.target.clone();
+  assist(aim, weapon(), muzzleWorld(new THREE.Vector3()));
+  if (S.cd <= 0) fire(aim, pull.power);
+  else S.queued = { target: aim, power: pull.power, until: S.t + 0.7 };
 };
 canvas.addEventListener('pointerup', endPull);
 canvas.addEventListener('pointercancel', e => { if (e.pointerId === pull.id) pull.active = false; });
@@ -272,7 +276,7 @@ function launchShot(kind, from, to, t, opts) {
 // Gentle aim assist: a shot released near a demon lands where that demon will be.
 function assist(target, w, from) {
   const t0 = flightTime(Math.hypot(target.x - from.x, target.z - from.z), w.shot);
-  const rad = Math.max(2.8, w.r * 0.9);
+  const rad = Math.max(3.6, w.r * 1.3);
   let best = null, bd = rad * rad;
   for (const e of horde.all) {
     if (e.dead) continue;
@@ -280,14 +284,13 @@ function assist(target, w, from) {
     const dx = e.x - target.x, dz = pz - target.z, d = dx * dx + dz * dz;
     if (d < bd) { bd = d; best = { x: e.x, z: Math.min(pz, -1.5) }; }
   }
-  if (best) { target.x += (best.x - target.x) * 0.75; target.z += (best.z - target.z) * 0.75; }
-  return target;
+  if (best) { target.x = best.x; target.z = best.z; }
+  return best;
 }
 
 function fire(target, power) {
   const w = weapon();
   const from = muzzleWorld(new THREE.Vector3());
-  assist(target, w, from);
   const dist = Math.hypot(target.x - from.x, target.z - from.z);
   S.cd = w.cd; S.queued = null;
   sling.ammoT = 0;
@@ -717,8 +720,8 @@ function frame(now) {
   camera.lookAt(camLook);
 
   // the wall darkens and reddens as it takes damage
-  const wd = S.mode === 'title' ? 0 : 1 - Math.max(0, S.wallHp / S.wallMax);
-  world.wall.mat.color.setRGB(0.72 - wd * 0.3, 0.65 - wd * 0.4, 0.6 - wd * 0.42);
+  const wd = S.mode === 'title' ? 0 : THREE.MathUtils.clamp(1 - S.wallHp / S.wallMax, 0, 1);
+  world.wall.mat.color.setRGB(0.78 - wd * 0.4, 0.8 - wd * 0.48, 0.82 - wd * 0.5);
   // HUD
   if (S.mode !== 'title') {
     ui.gold(save.gold);

@@ -9,7 +9,7 @@ export const MIN_RANGE = 7, MAX_RANGE = 115;
 // Launcher tiers. The launcher itself is rebuilt each time it evolves.
 // dmg = blast damage at the centre, r = blast radius, cd = seconds between shots.
 export const LAUNCHERS = [
-  { id: 'sling',  name: 'Slingshot',   cost: 0,      dmg: 14,  r: 1.7,  cd: 0.42, shot: 'stone'  },
+  { id: 'sling',  name: 'Slingshot',   cost: 0,      dmg: 14,  r: 2.3,  cd: 0.36, shot: 'stone'  },
   { id: 'pot',    name: 'Firepot',     cost: 120,    dmg: 18,  r: 3.0,  cd: 0.55, shot: 'pot',    burn: 8 },
   { id: 'bomb',   name: 'Bombard',     cost: 450,    dmg: 40,  r: 4.4,  cd: 0.70, shot: 'bomb'   },
   { id: 'mortar', name: 'Mortar',      cost: 1500,   dmg: 55,  r: 4.6,  cd: 0.85, shot: 'shell',  cluster: 6 },
@@ -41,7 +41,7 @@ export const goldMul = w => Math.pow(1.15, w - 1);
 // Wave recipe: returns a list of [type, delay] groups.
 export function waveRecipe(w) {
   const out = [];
-  const n = Math.round(8 + w * 4 + Math.pow(w, 1.5));
+  const n = Math.round(6 + w * 3 + Math.pow(w, 1.55));
   const runners = w >= 3 ? Math.round(n * Math.min(0.3, 0.06 * (w - 2))) : 0;
   const brutes = w >= 5 ? Math.round(1 + (w - 5) * 0.55 + Math.pow(w, 1.1) * 0.08) : 0;
   const knights = w >= 8 ? Math.round(n * Math.min(0.25, 0.03 * (w - 7))) : 0;
@@ -63,13 +63,13 @@ export function waveRecipe(w) {
 
 // Upgrades bought between waves. lvl -> cost, effect.
 export const UPGRADES = [
-  { id: 'dmg',    icon: 'dmg',    name: 'Power',   max: 60, cost: l => 30 * Math.pow(1.42, l),  eff: l => Math.pow(1.22, l) },
-  { id: 'rate',   icon: 'rate',   name: 'Reload',  max: 12, cost: l => 45 * Math.pow(1.7, l),   eff: l => Math.pow(0.92, l) },
-  { id: 'blast',  icon: 'blast',  name: 'Blast',   max: 12, cost: l => 55 * Math.pow(1.65, l),  eff: l => 1 + 0.09 * l },
-  { id: 'wall',   icon: 'wall',   name: 'Wall',    max: 40, cost: l => 40 * Math.pow(1.45, l),  eff: l => 100 * Math.pow(1.3, l) },
-  { id: 'towers', icon: 'towers', name: 'Turrets', max: 6,  cost: l => 120 * Math.pow(2.3, l),  eff: l => l },
-  { id: 'tpow',   icon: 'tpow',   name: 'Turret power', max: 60, cost: l => 70 * Math.pow(1.45, l), eff: l => Math.pow(1.24, l), need: 'towers' },
-  { id: 'strike', icon: 'strike', name: 'Strike',  max: 14, cost: l => 180 * Math.pow(1.9, l),  eff: l => l },
+  { id: 'dmg',    icon: 'dmg',    name: 'Power', desc: 'Hit harder', from: 1,   max: 60, cost: l => 30 * Math.pow(1.42, l),  eff: l => Math.pow(1.22, l) },
+  { id: 'rate',   icon: 'rate',   name: 'Reload', desc: 'Fire faster', from: 1,  max: 12, cost: l => 45 * Math.pow(1.7, l),   eff: l => Math.pow(0.92, l) },
+  { id: 'blast',  icon: 'blast',  name: 'Blast', desc: 'Bigger explosions', from: 2,   max: 12, cost: l => 55 * Math.pow(1.65, l),  eff: l => 1 + 0.09 * l },
+  { id: 'wall',   icon: 'wall',   name: 'Wall', desc: 'Tougher wall', from: 1,    max: 40, cost: l => 40 * Math.pow(1.45, l),  eff: l => 200 * Math.pow(1.3, l) },
+  { id: 'towers', icon: 'towers', name: 'Turret', desc: 'Shoots on its own', from: 3, max: 6,  cost: l => 120 * Math.pow(2.3, l),  eff: l => l },
+  { id: 'tpow',   icon: 'tpow',   name: 'Turret power', desc: 'Stronger turrets', from: 3, max: 60, cost: l => 70 * Math.pow(1.45, l), eff: l => Math.pow(1.24, l), need: 'towers' },
+  { id: 'strike', icon: 'strike', name: 'Strike', desc: 'Bigger strike', from: 3,  max: 14, cost: l => 180 * Math.pow(1.9, l),  eff: l => l },
 ];
 
 // Turret looks step up with turret power level.

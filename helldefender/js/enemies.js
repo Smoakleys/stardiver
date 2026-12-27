@@ -1,6 +1,6 @@
 // The horde. One instanced mesh per enemy kind; bodies get flung by blasts.
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as THREE from '../lib/three.js';
+import { mergeGeometries } from '../lib/three.js';
 import { ENEMIES, STOP_Z } from './data.js';
 
 function part(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
@@ -19,8 +19,8 @@ function model(kind) {
   const P = [];
   const eye = 0xffe04a;
   if (kind === 'imp') {
-    P.push(part(new B.CylinderGeometry(0.28, 0.36, 0.7, 6), 0xb0281a, 0, 0.75, 0));
-    P.push(part(new B.SphereGeometry(0.26, 7, 5), 0xc83420, 0, 1.25, 0.04));
+    P.push(part(new B.CylinderGeometry(0.28, 0.36, 0.7, 6), 0xe0301a, 0, 0.75, 0));
+    P.push(part(new B.SphereGeometry(0.26, 7, 5), 0xf04428, 0, 1.25, 0.04));
     P.push(part(new B.ConeGeometry(0.07, 0.3, 4), 0x2a1410, -0.15, 1.5, 0, 0, 0, 0.4));
     P.push(part(new B.ConeGeometry(0.07, 0.3, 4), 0x2a1410, 0.15, 1.5, 0, 0, 0, -0.4));
     P.push(part(new B.BoxGeometry(0.08, 0.05, 0.04), eye, -0.09, 1.28, 0.25));
@@ -31,8 +31,8 @@ function model(kind) {
     P.push(part(new B.CylinderGeometry(0.06, 0.05, 0.5, 5), 0x8a2014, 0.36, 0.8, 0.1, 0.5, 0, -0.3));
     P.push(part(new B.ConeGeometry(0.05, 0.5, 4), 0x701810, 0, 0.6, -0.35, -1.1));
   } else if (kind === 'runner') {
-    P.push(part(new B.CylinderGeometry(0.2, 0.26, 0.75, 6), 0x5a1a40, 0, 0.8, 0, 0.45));
-    P.push(part(new B.ConeGeometry(0.22, 0.5, 6), 0x7a2458, 0, 1.25, 0.3, 1.5));
+    P.push(part(new B.CylinderGeometry(0.2, 0.26, 0.75, 6), 0xb02a90, 0, 0.8, 0, 0.45));
+    P.push(part(new B.ConeGeometry(0.22, 0.5, 6), 0xd040b0, 0, 1.25, 0.3, 1.5));
     P.push(part(new B.BoxGeometry(0.06, 0.04, 0.04), 0x9cff5a, -0.07, 1.27, 0.48));
     P.push(part(new B.BoxGeometry(0.06, 0.04, 0.04), 0x9cff5a, 0.07, 1.27, 0.48));
     P.push(part(new B.CylinderGeometry(0.07, 0.05, 0.55, 5), 0x3a1028, -0.12, 0.25, 0));
@@ -40,8 +40,8 @@ function model(kind) {
     P.push(part(new B.ConeGeometry(0.05, 0.5, 4), 0xd8d0c0, -0.28, 0.85, 0.35, 1.3));
     P.push(part(new B.ConeGeometry(0.05, 0.5, 4), 0xd8d0c0, 0.28, 0.85, 0.35, 1.3));
   } else if (kind === 'brute') {
-    P.push(part(new B.BoxGeometry(0.95, 0.85, 0.7), 0x6a1a12, 0, 0.95, 0));
-    P.push(part(new B.SphereGeometry(0.55, 8, 6), 0x7a2416, 0, 1.35, -0.05, 0, 0, 0, 1.2, 0.8, 1));
+    P.push(part(new B.BoxGeometry(0.95, 0.85, 0.7), 0xa82418, 0, 0.95, 0));
+    P.push(part(new B.SphereGeometry(0.55, 8, 6), 0xc0301c, 0, 1.35, -0.05, 0, 0, 0, 1.2, 0.8, 1));
     P.push(part(new B.SphereGeometry(0.22, 7, 5), 0x8a2a1a, 0, 1.55, 0.35));
     P.push(part(new B.ConeGeometry(0.1, 0.5, 5), 0xe8dcc0, -0.32, 1.85, 0.2, 0.3, 0, 0.5));
     P.push(part(new B.ConeGeometry(0.1, 0.5, 5), 0xe8dcc0, 0.32, 1.85, 0.2, 0.3, 0, -0.5));
@@ -66,8 +66,8 @@ function model(kind) {
     P.push(part(new B.BoxGeometry(0.05, 1.1, 0.05), 0xc0c0c8, -0.42, 1.0, 0.2, 0.4));
   } else {
     // demon lord
-    P.push(part(new B.CylinderGeometry(0.5, 0.7, 1.1, 8), 0x3a0808, 0, 1.05, 0));
-    P.push(part(new B.SphereGeometry(0.42, 9, 7), 0x4a0c0a, 0, 1.85, 0.05));
+    P.push(part(new B.CylinderGeometry(0.5, 0.7, 1.1, 8), 0x8a1010, 0, 1.05, 0));
+    P.push(part(new B.SphereGeometry(0.42, 9, 7), 0xa01810, 0, 1.85, 0.05));
     P.push(part(new B.SphereGeometry(0.2, 8, 6), 0xff6a10, 0, 1.2, 0.48));
     P.push(part(new B.ConeGeometry(0.12, 0.9, 6), 0x1a0806, -0.35, 2.35, 0, -0.2, 0, 0.7));
     P.push(part(new B.ConeGeometry(0.12, 0.9, 6), 0x1a0806, 0.35, 2.35, 0, -0.2, 0, -0.7));
@@ -78,8 +78,8 @@ function model(kind) {
     P.push(part(new B.CylinderGeometry(0.22, 0.18, 0.6, 7), 0x1a0404, -0.28, 0.3, 0));
     P.push(part(new B.CylinderGeometry(0.22, 0.18, 0.6, 7), 0x1a0404, 0.28, 0.3, 0));
     // wings
-    P.push(part(new B.ConeGeometry(0.7, 1.6, 3), 0x2a0404, -0.9, 1.7, -0.35, 0, 0, 1.0, 1, 1, 0.12));
-    P.push(part(new B.ConeGeometry(0.7, 1.6, 3), 0x2a0404, 0.9, 1.7, -0.35, 0, 0, -1.0, 1, 1, 0.12));
+    P.push(part(new B.ConeGeometry(0.7, 1.6, 3), 0x5a0a2a, -0.9, 1.7, -0.35, 0, 0, 1.0, 1, 1, 0.12));
+    P.push(part(new B.ConeGeometry(0.7, 1.6, 3), 0x5a0a2a, 0.9, 1.7, -0.35, 0, 0, -1.0, 1, 1, 0.12));
     // great blade
     P.push(part(new B.BoxGeometry(0.12, 1.8, 0.3), 0xff5a10, 0.85, 1.4, 0.4, 0.3));
   }
@@ -94,7 +94,15 @@ export class Horde {
   constructor(scene) {
     this.scene = scene;
     this.kinds = {};
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3a0a04 });
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    // rim light: a bright warm edge so every demon reads as a silhouette at any distance
+    mat.onBeforeCompile = sh => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>',
+        `#include <dithering_fragment>
+        float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.2);
+        gl_FragColor.rgb += vec3(1.0, 0.55, 0.25) * rim * 0.75 + diffuseColor.rgb * 0.18;`);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n#ifndef FLAT_SHADED\n#endif');
+    };
     const shadowTex = (() => {
       const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
       const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)');

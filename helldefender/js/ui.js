@@ -113,23 +113,26 @@ export class UI {
     if (next) {
       const can = st.gold >= next.cost;
       ev.className = '';
+      ev.className = can ? 'can' : '';
       ev.innerHTML = `<div class="pic">${L_ICONS[st.tier + 1]}</div>
-        <div><div class="nm">${next.name}</div><div class="sub">Evolve your launcher</div></div>
-        <button class="btn-buy ${can ? '' : 'no'}" id="evBuy"><span class="cost">${fmt(next.cost)}</span></button>
-        <div class="prog" style="width:${Math.min(100, st.gold / next.cost * 100)}%"></div>`;
+        <div><div class="sub">Next weapon</div><div class="nm">${next.name}</div>
+          <div class="pbar"><i style="width:${Math.min(100, st.gold / next.cost * 100)}%"></i></div></div>
+        <button class="btn-buy ${can ? '' : 'no'}" id="evBuy">${can ? 'EVOLVE' : ''}<span class="cost">${fmt(next.cost)}</span></button>`;
       ev.querySelector('#evBuy').onclick = () => game.evolve();
     } else {
       ev.className = 'max';
       ev.innerHTML = `<div class="pic">${L_ICONS[st.tier]}</div><div><div class="nm">${LAUNCHERS[st.tier].name}</div><div class="sub">Maximum firepower</div></div>`;
     }
     const cheapest = game.hintCard();
-    this.el.cards.innerHTML = UPGRADES.filter(u => (!u.need || st.up[u.need] > 0) && (u.id !== 'strike' || st.up.strike > 0)).map(u => {
+    const reached = Math.max(st.wave, st.best || 1);
+    this.el.cards.innerHTML = UPGRADES.filter(u => (!u.need || st.up[u.need] > 0) && (u.id !== 'strike' || st.up.strike > 0) && reached >= u.from).map(u => {
       const l = st.up[u.id] || 0, max = l >= u.max;
       const cost = u.cost(l), can = !max && st.gold >= cost;
+      const lv = u.id === 'towers' ? l + ' of 6' : 'Lv ' + l;
       return `<button class="card ${max ? 'maxed' : can ? 'can' : 'no'} ${cheapest === u.id ? 'hint' : ''}" data-u="${u.id}">
         <span class="ci">${ICONS[u.icon]}</span>
-        <span class="cn">${u.name}<em>${u.id === 'towers' ? l + '/6' : 'Lv ' + l}</em></span>
-        <span class="cost">${max ? 'MAX' : fmt(cost)}</span></button>`;
+        <span class="ct"><span class="cn">${u.name} <em>${lv}</em></span><span class="cd">${u.desc}</span></span>
+        <span class="btn-buy ${can ? '' : 'no'}"><span class="cost">${max ? 'MAX' : fmt(cost)}</span></span></button>`;
     }).join('');
     this.el.cards.querySelectorAll('.card').forEach(c => c.onclick = () => game.buy(c.dataset.u, c));
   }

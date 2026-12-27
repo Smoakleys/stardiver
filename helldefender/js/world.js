@@ -1,5 +1,5 @@
 // The stage: sky, hellscape, the wall, the launcher and turrets.
-import * as THREE from 'three';
+import * as THREE from '../lib/three.js';
 import { LAUNCH } from './data.js';
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -7,17 +7,17 @@ function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 10139
 function groundTexture() {
   const N = 1024, c = document.createElement('canvas'); c.width = c.height = N;
   const x = c.getContext('2d'); const r = rng(7);
-  x.fillStyle = '#231a17'; x.fillRect(0, 0, N, N);
+  x.fillStyle = '#3a3c40'; x.fillRect(0, 0, N, N);
   // mottled rock
   for (let i = 0; i < 2600; i++) {
     const px = r() * N, py = r() * N, s = 4 + r() * 40;
     const l = 10 + r() * 22;
-    x.fillStyle = `hsla(${15 + r() * 15},${8 + r() * 14}%,${l}%,${0.04 + r() * 0.07})`;
+    x.fillStyle = `hsla(${210 + r() * 30},${4 + r() * 8}%,${l + 8}%,${0.05 + r() * 0.08})`;
     x.beginPath(); x.ellipse(px, py, s, s * (0.5 + r() * 0.5), r() * 3, 0, 6.28); x.fill();
   }
   // pebbles
   for (let i = 0; i < 2200; i++) {
-    x.fillStyle = `hsla(15,20%,${8 + r() * 20}%,0.7)`;
+    x.fillStyle = `hsla(220,6%,${14 + r() * 24}%,0.7)`;
     x.fillRect(r() * N, r() * N, 1 + r() * 3, 1 + r() * 2);
   }
   // glowing cracks
@@ -30,7 +30,7 @@ function groundTexture() {
       pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.stroke();
     }
   };
-  for (let i = 0; i < 12; i++) crack(r() * N, r() * N, 6 + r() * 18, 0.8 + r() * 1.4);
+  for (let i = 0; i < 8; i++) crack(r() * N, r() * N, 6 + r() * 18, 0.8 + r() * 1.4);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(7, 7);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
@@ -40,9 +40,9 @@ function groundTexture() {
 function stoneTexture() {
   const N = 256, c = document.createElement('canvas'); c.width = c.height = N;
   const x = c.getContext('2d'); const r = rng(3);
-  x.fillStyle = '#7a6a60'; x.fillRect(0, 0, N, N);
+  x.fillStyle = '#8a8c90'; x.fillRect(0, 0, N, N);
   for (let i = 0; i < 900; i++) {
-    x.fillStyle = `hsla(20,10%,${30 + r() * 40}%,${0.08 + r() * 0.15})`;
+    x.fillStyle = `hsla(215,6%,${30 + r() * 40}%,${0.08 + r() * 0.15})`;
     x.fillRect(r() * N, r() * N, 2 + r() * 14, 2 + r() * 8);
   }
   // mortar lines
@@ -56,8 +56,8 @@ function stoneTexture() {
 }
 
 export function buildWorld(scene) {
-  scene.background = new THREE.Color(0x2a0806);
-  scene.fog = new THREE.Fog(0x4a1408, 70, 210);
+  scene.background = new THREE.Color(0x1a1016);
+  scene.fog = new THREE.Fog(0x2a1c22, 70, 200);
 
   // sky dome
   const skyMat = new THREE.ShaderMaterial({
@@ -69,7 +69,7 @@ export function buildWorld(scene) {
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       void main(){
         float y = vP.y;
-        vec3 top = vec3(0.07,0.015,0.02), mid = vec3(0.42,0.07,0.03), hor = vec3(0.95,0.38,0.10);
+        vec3 top = vec3(0.04,0.03,0.06), mid = vec3(0.16,0.07,0.09), hor = vec3(0.62,0.22,0.10);
         vec3 c = mix(hor, mid, smoothstep(-0.02, 0.16, y));
         c = mix(c, top, smoothstep(0.12, 0.6, y));
         vec2 q = vP.xz/(y+0.25)*2.0 + vec2(uT*0.01, uT*0.004);
@@ -83,16 +83,16 @@ export function buildWorld(scene) {
   scene.add(sky);
 
   // lights
-  const hemi = new THREE.HemisphereLight(0xffc8a0, 0x30201a, 1.5); scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffb27a, 2.0); sun.position.set(-20, 30, -40); scene.add(sun);
-  const back = new THREE.DirectionalLight(0xff5a2a, 1.1); back.position.set(10, 10, 30); scene.add(back);
+  const hemi = new THREE.HemisphereLight(0xfff0e0, 0x404858, 1.7); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffe2c8, 2.4); sun.position.set(-20, 30, -40); scene.add(sun);
+  const back = new THREE.DirectionalLight(0x8aa0ff, 0.8); back.position.set(10, 10, 30); scene.add(back);
 
   // ground
   const gTex = groundTexture();
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshLambertMaterial({ map: gTex }));
   ground.rotation.x = -Math.PI / 2; ground.position.z = -150; scene.add(ground);
   // emissive crack layer drawn above the ground so cracks glow in the dark
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ map: gTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.22, depthWrite: false }));
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ map: gTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.14, depthWrite: false }));
   glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.01, -150); scene.add(glow);
 
   // lava rivers either side of the killing field
@@ -118,7 +118,7 @@ export function buildWorld(scene) {
   }
 
   // jagged mountains + volcano
-  const mtnMat = new THREE.MeshLambertMaterial({ color: 0x1c0a08 });
+  const mtnMat = new THREE.MeshLambertMaterial({ color: 0x1c1820 });
   const r = rng(11);
   for (let i = 0; i < 46; i++) {
     const a = (i / 46) * Math.PI * 1.25 - Math.PI * 1.125;
@@ -135,7 +135,7 @@ export function buildWorld(scene) {
   crater.rotation.x = -Math.PI / 2; crater.position.set(40, 68, -270); scene.add(crater);
 
   // rock spires on the field edges
-  const rockMat = new THREE.MeshLambertMaterial({ color: 0x3a2018 });
+  const rockMat = new THREE.MeshLambertMaterial({ color: 0x34343a });
   for (let i = 0; i < 40; i++) {
     const side = i % 2 ? 1 : -1;
     const z = -10 - r() * 170;
@@ -153,8 +153,8 @@ export function buildWorld(scene) {
 function buildWall(scene) {
   const g = new THREE.Group(); scene.add(g);
   const tex = stoneTexture(); tex.repeat.set(16, 1);
-  const mat = new THREE.MeshStandardMaterial({ map: tex, color: 0xb8a79a, roughness: 0.95, metalness: 0 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x4a3c34, roughness: 1 });
+  const mat = new THREE.MeshStandardMaterial({ map: tex, color: 0xc8ccd2, roughness: 0.95, metalness: 0 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x4a4c52, roughness: 1 });
   const H = 3.4, D = 3.2, W = 90;
   const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), mat);
   body.position.set(0, H / 2, D / 2); g.add(body);
@@ -239,7 +239,10 @@ export function buildLauncher(tier) {
     bands.visible = false;
     L.sling = { tips, pouch, ammo, straps, rest: new THREE.Vector3(0, 1.82 * s, -0.05), s };
     L.muzzle.position.set(0, 1.88 * s, 0); pitch.add(L.muzzle);
-    root.scale.setScalar(1.1);
+    // stand the sling on a post so it sits proud of the wall
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.9, 8), wm); post.position.y = 0.45; root.add(post);
+    pitch.position.y = 0.9;
+    root.scale.setScalar(1.55);
   } else if (tier === 2) {
     const carriage = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 1.8), wood()); carriage.position.y = 0.45; root.add(carriage);
     for (const sx of [-0.75, 0.75]) for (const sz of [-0.55, 0.55]) {

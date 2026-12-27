@@ -2,7 +2,7 @@
 
 A 3D wall-defense game for phones. Pull back the slingshot on top of the wall to lob shots at the demon horde. Earn gold, evolve the launcher (Slingshot → Firepot → Bombard → Mortar → Rocket Pod → Hellcannon → Hellbomb), add turrets and call in Strikes.
 
-Plain ES modules, no build step. three.js 0.187.0 loads from jsdelivr via the import map in `index.html`.
+Plain ES modules, no build step. three.js 0.187.0 (plus BufferGeometryUtils) is vendored as one file, `lib/three.js`, so the game needs no CDN.
 
 - `js/data.js` – every balance number (launchers, enemies, waves, upgrade costs)
 - `js/main.js` – loop, input (pull to aim), shots, turrets, waves, shop actions
