@@ -87,7 +87,8 @@ function wpMult(s, wp) {
 // start small: the first levels cost less (x costEarly.f0 at level 0, back to full price by costEarly.until), so the opening buys come fast
 function costEarly(L) { const E = D.power.costEarly; return E && L < E.until ? E.f0 + (1 - E.f0) * (L / E.until) : 1; }
 function upgradeCost(s, wp) { if (wp === 'mortar' && !built(s, wp)) return 0;   // the first Mortar is free
-  const L = s.levels[wp] || 0; return Math.ceil((D.weapons[wp] || D.weapons2[wp]).costBase * Math.pow(D.power.costGrowth, L) * costEarly(L)); }
+  const L = s.levels[wp] || 0, W = D.weapons[wp]; if (L === 0 && W && W.cost0) return W.cost0;   // the very first upgrade comes within seconds of the first kills
+  return Math.ceil((D.weapons[wp] || D.weapons2[wp]).costBase * Math.pow(D.power.costGrowth, L) * costEarly(L)); }
 function buy(s, wp) { if (W2 && W2.isW2(wp)) { if (!W2.unlocked(s.meta, wp)) return false; W2.ensure(s); }   // weapons 4-7: only once unlocked
   if (!unlocked(s, wp)) return false;   // Command Core: not open yet
   if (!built(s, wp)) { const b = upgradeCost(s, wp); if (s.scrap < b) return false;   // the first purchase builds it (costs what level 1 would)
@@ -96,7 +97,8 @@ function buy(s, wp) { if (W2 && W2.isW2(wp)) { if (!W2.unlocked(s.meta, wp)) ret
   const c = upgradeCost(s, wp); if (s.scrap < c) return false; s.scrap -= c; s.levels[wp]++;
   s.events.push({ k: 'upgrade', wp, L: s.levels[wp], tier: s.levels[wp] % 25 === 0 }); if (wp === 'station') syncDrones(s); layoutMounts(s); return true; }
 
-function spFor(W) { if (W < D.prestige.minWave) return 0; return Math.max(1, Math.floor(Math.pow(W - 10, D.prestige.exp) / D.prestige.div)); }
+function spFor(W) { if (W < D.prestige.minWave) return 0; const L = D.prestige.late, k = L && W > L.from ? 1 + (W - L.from) / L.per : 1;
+  return Math.max(1, Math.floor(Math.pow(W - 10, D.prestige.exp) / D.prestige.div * k)); }
 function prestigeValue(s, forced) { const v = Math.max(0, spFor(s.highestCleared) - warpCredit(s)); const g = forced ? (v > 0 ? Math.max(1, Math.floor(v * D.prestige.overrunShare)) : 0) : v;
   return g > 0 ? Math.max(g, firstRunFloor(s.meta)) : g; }
 // the first run that pays always buys one tier-1 node: a wave-16 overrun alone pays ~1 SP against a 5 SP node
@@ -120,7 +122,10 @@ function doPrestige(s, forced) {
 }
 
 /* ---------- waves ---------- */
-function hpm(w) { return Math.pow(D.wave.hpGrowth, w - 1); }
+// mid-run Wardens last: x(1 + up) from wave bossMid.from, ramping in over `over` waves (round 3: a wave-16 Warden went 100% to 9%
+// in about 3 s, and five of five testers said nothing threatened them between Dreadnoughts)
+function bossMid(w) { const M = D.wave.bossMid; return M && w >= M.from ? 1 + M.up * Math.min(1, (w - M.from + 1) / Math.max(1, M.over)) : 1; }
+function hpm(w) { const L = D.wave.hpLate; return Math.pow(D.wave.hpGrowth, w - 1) * (L && w > L.from ? Math.pow(L.mult, w - L.from) : 1); }
 function rwm(w) { return Math.pow(D.wave.scrapGrowth, w - 1); }
 // calm opening: 0 at wave 1, 1 from wave ramp.until on
 function rampF(w) { const R = D.wave.ramp; if (!R) return 1; return Math.max(0, Math.min(1, (w - 1) / Math.max(1, R.until - 1))); }
@@ -171,10 +176,14 @@ function bossType(w) { return w < (D.wave.bossFrom || 1) ? null : w % D.wave.sup
 // a wave with no boss pays its Warden's kill scrap into the clear bonus instead, so the opening economy stays as it was
 function noBossScrap(w) { return bossType(w) ? 0 : killScrap('boss', w); }
 function buildMortar(s) { if (!built(s, 'mortar')) buy(s, 'mortar'); }   // never fight without one (tutorial skipped or a stale save)
+function windowOf(w) { const T = D.wave.tighten, W = D.wave.spawnWindow; return T ? W + (T.window - W) * Math.max(0, Math.min(1, (w - T.from) / (T.to - T.from))) : W; }
+// waves already beaten in an earlier run come faster while the player is on top of them (D.wave.rush): a hit on the planet brings the
+// next wave back to normal pace, and new ground always plays at full length
+function rushed(s, w) { const R = D.wave.rush, best = s.meta && s.meta.bestWave || 0; return !!R && best > 0 && w <= best - R.margin && !s.leakedThisWave && w % D.wave.superEvery !== 0; }
 function startWave(s) {
   buildMortar(s);
   s.snap = runSnapshot(s);   // start-of-wave save point (a reload replays this wave from here, it never keeps mid-wave gains)
-  s.wave++; s.win = (CMD && CMD.early(s.wave, s.meta)) || D.wave.spawnWindow; s.phase = 'spawning'; s.phaseT = s.win; s.leakedThisWave = false; s.waveScrap = 0; s.bossOut = false; s.boss = null;
+  s.wave++; s.win = (CMD && CMD.early(s.wave, s.meta)) || windowOf(s.wave) * (rushed(s, s.wave) ? D.wave.rush.window : 1); s.phase = 'spawning'; s.phaseT = s.win; s.leakedThisWave = false; s.waveScrap = 0; s.bossOut = false; s.boss = null;
   if (CMD) cmdClear(s);   // Command Core: reaching a wave opens what it unlocks (before this wave's enemies are picked)
   if (E2) E2.onWave(s);   // wave modifier (s.mod)
   const BT = D.battle, list = waveSquads(s.wave, s);
@@ -183,9 +192,9 @@ function startWave(s) {
   let nF = BT.fronts(s.wave), rot = rnd(s) * TAU; const n = list.length;
   // Command Core: early on a wave comes from fewer directions, each one aimed at one of the planet's guns
   const fc = cmdOn() ? CMD.fronts(s.meta) : 0;
-  if (fc > 0) { if (!s.mounts || !s.mounts.length) layoutMounts(s); const ms = s.mounts.filter(m => m.wp === 'mortar'); nF = Math.max(1, Math.min(nF, fc, ms.length || 1)); if (ms.length) rot = ms[0].ang + (rnd(s) - 0.5) * 0.3; }
+  if (fc > 0) { if (!s.mounts || !s.mounts.length) layoutMounts(s); const ms = s.mounts.filter(m => m.wp === 'mortar'); nF = Math.max(1, Math.min(nF, fc, ms.length || 1)); if (ms.length) rot = ms[0].base + (rnd(s) - 0.5) * 0.3; }
   list.forEach((q, i) => { const big = q.kind !== 'wing'; q.at = (big ? 0.7 : 0.85) * (s.win || D.wave.spawnWindow) * (i + rnd(s)) / n;
-    q.ang = rot + (i % nF) * TAU / nF + (rnd(s) - 0.5) * 2 * BT.frontJitter * (fc > 0 ? 0.5 : 1); q.type = q.members[0].type; });
+    q.ang = rot + (i % nF) * TAU / nF + (rnd(s) - 0.5) * 2 * BT.frontJitter * (fc > 0 ? 0.5 : 1); q.type = q.members[0].type; q.gnd = fc > 0; });
   list.sort((a, b) => a.at - b.at);
   s.queue = list; s.queueBots = list.reduce((a, q) => a + q.members.length, 0); s.squads = s.squads || []; s.pulseCd = BT.pulseFirst;
   s.fronts = { n: nF, rot, aim: fc > 0 };
@@ -254,7 +263,7 @@ function stepSquads(s, dt) {
 // each Dreadnought after the first gets tougher on top of the normal wave scaling (wave 20 is a wall on run 1)
 function superStep(w) { const k = D.bots.super.tierStep || 0, n = Math.max(0, Math.floor(w / D.wave.superEvery) - 1); return 1 + k * Math.pow(n, D.bots.super.tierExp || 1); }   // tierExp < 1 softens the late steps (n = 1 unchanged)
 function spawnBot(s, type, elite, ang, x, y) {
-  const b = D.bots[type], m = hpm(s.wave) * (type === 'super' ? superStep(s.wave) : type === 'boss' ? rampLerp(s.wave, 'bossHp0') : 1);
+  const b = D.bots[type], m = hpm(s.wave) * (type === 'super' ? superStep(s.wave) : type === 'boss' ? rampLerp(s.wave, 'bossHp0') * bossMid(s.wave) : 1);
   const R = D.world.spawnR;
   const bot = { id: s.nextId++, type, elite, x: x !== undefined ? x : Math.cos(ang) * R, y: y !== undefined ? y : Math.sin(ang) * R,
     hp: b.hp * m, maxhp: b.hp * m, armor: (b.armor || 0) * hpm(s.wave), speed: b.speed * rampSpeed(s.wave) * opening(s.wave, 'speed'), size: b.size, boss: type === 'boss' || type === 'super', bombCd: b.bombEvery || 0,
@@ -264,7 +273,10 @@ function spawnBot(s, type, elite, ang, x, y) {
 }
 
 /* ---------- zones ---------- */
-function zoneAt(a) { return Math.floor(a / (TAU / D.world.zones)) % D.world.zones; }
+// the planet turns (D.world.spinT s a turn, clockwise on screen); guns and zones are fixed to the ground, so their
+// world angle is their ground angle plus spinOf(s). It follows the run clock, so a reload or a replay lands on the same turn.
+function spinOf(s) { const T = D.world.spinT; return T > 0 ? ((s.t || 0) % T) * TAU / T : 0; }
+function zoneAt(a, s) { const n = D.world.zones; let q = ((a - (s ? spinOf(s) : 0)) % TAU + TAU) % TAU; return Math.floor(q / (TAU / n)) % n; }
 function hurtZone(s, z, amt) {
   let left = amt, tries = 0;
   while (left > 0 && tries < D.world.zones) {
@@ -454,8 +466,16 @@ function layEase(ms, ks) {
       ms[i].ang = ideal[i] + Math.max(-lim, Math.min(lim, ms[i].ang + push[i] - ideal[i])); }
   }
 }
+// lays guns out on the ground (m.base, planet frame); m.ang is where that spot is right now
 function layoutMounts(s) {
   if (!s.mounts) s.mounts = [];
+  for (const m of s.mounts) if (isFinite(m.base)) m.ang = m.base;
+  layoutGround(s);
+  const sp = spinOf(s);
+  for (const m of s.mounts) { m.base = m.ang; m.ang = m.base + sp; }
+}
+function spinMounts(s) { const sp = spinOf(s); for (const m of s.mounts || []) if (isFinite(m.base)) m.ang = m.base + sp; }
+function layoutGround(s) {
   // weapons 4-7 (weapons2.js) join the same layout once built
   const kinds = W2 ? ['mortar', 'railgun'].concat(W2.LIST) : ['mortar', 'railgun'], want = {}, have = {};
   let changed = false, n = 0;
@@ -729,9 +749,22 @@ function stepBots(s, dt) {
         if (b.type === 'mite' && b.skR && r <= b.skR) { b.state = 'skirm'; continue; }
         b.x -= ux * v * dt; b.y -= uy * v * dt;
         if (b.type === 'mite') { b.wob += dt * 5; const w = Math.cos(b.wob) * 4 * dt * 5; b.x += -uy * w; b.y += ux * w; }
-        const contact = P + b.size * 0.35;
-        if (Math.hypot(b.x, b.y) <= contact) {
-          const z = zoneAt(angOf(b.x, b.y));
+        const contact = P + b.size * 0.35, sh = s.shield, rr = Math.hypot(b.x, b.y);
+        // a rammer meets the shield first (Vega calls it the thing that "takes the hits"; rams used to pass through it to the
+        // ground): the shield soaks leak x ram (x wave growth), and only what it can't hold reaches the zone. Droppers land
+        // through it and bosses smash through it, as their intros say.
+        if (sh && sh.hp > 0 && D.shield.ram && b.type !== 'dropper' && !b.boss && b.type !== 'boss' && b.type !== 'super' && rr <= sh.r) {
+          const k = D.shield.ram[b.type] || D.shield.ram.any || 1, e = eDmg(s), full = (D.bots[b.type].leak || 0) * k * e, take = Math.min(sh.hp, full);
+          const hx = b.x / (rr || 1) * sh.r, hy = b.y / (rr || 1) * sh.r;
+          sh.hp = Math.max(0, sh.hp - take); sh.cd = sh.regenDelay; sh.hitT = 0.4; b.hp = 0; if (b === s.boss) s.boss = null;
+          s.events.push({ k: 'shieldhit', x: hx, y: hy, dmg: take, hp: sh.hp, type: 'ram', ram: b.type });
+          s.events.push({ k: 'impact', x: hx, y: hy, type: b.type, sh: true });
+          if (sh.hp <= 0) { sh.cd = D.shield.downDelay; s.events.push({ k: 'shielddown' }); }
+          if (full > take) { b.leaked = true; hurtZone(s, zoneAt(angOf(b.x, b.y), s), (full - take) / (k * e)); }
+          continue;
+        }
+        if (rr <= contact) {
+          const z = zoneAt(angOf(b.x, b.y), s);
           if (b.type === 'dropper') { b.state = 'landed'; b.zone = z; const a = angOf(b.x, b.y); b.x = Math.cos(a) * (P + 8); b.y = Math.sin(a) * (P + 8); s.events.push({ k: 'land', z }); }
           else { hurtZone(s, z, D.bots[b.type].leak); b.hp = 0; b.leaked = true; if (b === s.boss) s.boss = null; s.events.push({ k: 'impact', x: b.x, y: b.y, type: b.type }); }
         }
@@ -754,7 +787,7 @@ function stepBots(s, dt) {
           const m = spawnBot(s, 'mite', false, 0, Math.cos(fa) * fr, Math.sin(fa) * fr); m.fromHive = true;
           if (D.battle) { const H = D.battle.hiveSkirm; m.skR = rr - 6 - 8 * rnd(s); m.skT = H[0] + (H[1] - H[0]) * rnd(s); m.skDir = rnd(s) < 0.5 ? -1 : 1; } }
         s.events.push({ k: 'hivelaunch', x: b.x, y: b.y, type: b.type }); }
-      if (B.bombEvery) { b.bombCd -= dt; if (b.bombCd <= 0) { b.bombCd = B.bombEvery; const z = zoneAt(a);
+      if (B.bombEvery) { b.bombCd -= dt; if (b.bombCd <= 0) { b.bombCd = B.bombEvery; const z = zoneAt(a, s);
         s.events.push({ k: 'bomb', x: b.x, y: b.y, z }); const P = D.world.planetR;
         planetHit(s, 'bomb', Math.cos(a) * P, Math.sin(a) * P, B.bombDmg * eDmg(s), null, b.id, undefined, undefined, B.bombDmg); } }
     }
@@ -815,7 +848,7 @@ function planetHit(s, type, x, y, dmg, mountId, src, hx, hy, zdmg) {
     return;
   }
   if (sh) sh.cd = S ? (sh.hp <= 0 ? Math.max(sh.cd, S.regenDelay) : S.regenDelay) : 0;
-  const z = zoneAt(angOf(x, y)); let hitMount = 0;
+  const z = zoneAt(angOf(x, y), s); let hitMount = 0;
   hurtZone(s, z, (zdmg !== undefined ? zdmg : dmg) * (S ? S.zoneMult : 1));
   if (S) { const P = D.world.planetR;
     for (const m of s.mounts || []) { const mx = Math.cos(m.ang) * P, my = Math.sin(m.ang) * P;
@@ -851,21 +884,24 @@ function restoreShield(s) { const sh = s.shield; if (!sh || !D.shield) return; s
   if (was <= 0) s.events.push({ k: 'shieldup' }); }
 
 /* ---------- main step ---------- */
+// a front aimed at a gun is kept on the ground (it turns with the planet) and led by spinLead s, so the squad arrives
+// where that gun will be rather than where it was when the wave began
+function qAng(s, q) { return q.gnd ? q.ang + spinOf(s) + (D.world.spinT > 0 ? (D.world.spinLead || 0) * TAU / D.world.spinT : 0) : q.ang; }
 function step(s, dt) {
   if (s.overrun) return;
-  s.t += dt;
+  s.t += dt; spinMounts(s);
   // hold: only before wave 1 (nothing is attacking yet), so the tutorial can wait for the player's tap. Once a wave has
   // started the clock never waits for anything (the owner's rule: no pause, ever).
   if (s.phase === 'break') { if (!(s.hold && s.wave === 0)) s.phaseT -= dt; if (s.phaseT <= 0) startWave(s); }
   else {
     s.phaseT -= dt;
     const W = s.win || D.wave.spawnWindow, el = W - s.phaseT;
-    while (s.queue.length && s.queue[0].at <= el) { const q = s.queue.shift(); if (q.members) { spawnSquad(s, q); s.queueBots -= q.members.length; } else spawnBot(s, q.type, q.elite, q.ang); }
+    while (s.queue.length && s.queue[0].at <= el) { const q = s.queue.shift(); q.ang = qAng(s, q); q.gnd = false; if (q.members) { spawnSquad(s, q); s.queueBots -= q.members.length; } else spawnBot(s, q.type, q.elite, q.ang); }
     // the boss warps in at bossAt of the spawn window, or early once the last regular bot has spawned and the rest are dead
     if (!s.bossOut && (el >= (D.wave.bossAt || 1) * W || (!s.queue.length && !s.bots.length))) {
       s.bossOut = true; const bt = bossType(s.wave);
       if (bt) {
-      const F = s.fronts, ba = F && F.aim ? F.rot + Math.floor(rnd(s) * F.n) * TAU / F.n + (rnd(s) - 0.5) * 0.3 : rnd(s) * TAU;   // Command Core: aimed at a gun early on
+      const F = s.fronts, ba = F && F.aim ? qAng(s, { gnd: true, ang: F.rot + Math.floor(rnd(s) * F.n) * TAU / F.n + (rnd(s) - 0.5) * 0.3 }) : rnd(s) * TAU;   // Command Core: aimed at a gun early on
       if (D.battle) { const r = spawnSquad(s, Object.assign(bossSquad(s.wave, bt), { ang: ba })); s.boss = r.lead; } else s.boss = spawnBot(s, bt, false, rnd(s) * TAU);
       s.events.push({ k: 'boss', type: bt, name: D.bots[bt].name, w: s.wave });
       }
@@ -878,7 +914,7 @@ function step(s, dt) {
       const bonus = Math.ceil(D.wave.clearBonus * full * (perfect ? D.wave.perfectMult : 1) + noBossScrap(s.wave));
       s.scrap += bonus; s.earned += bonus; s.highestCleared = s.wave;
       s.events.push({ k: 'clear', w: s.wave, bonus, perfect });
-      s.phase = 'break'; s.phaseT = s.breakTime && s.wave <= ((D.perm && D.perm.deploy && D.perm.deploy.until) || 1e9) ? s.breakTime : D.wave.breakTime; restoreShield(s); if (E2) E2.onClear(s);   // Defense repair
+      s.phase = 'break'; s.phaseT = rushed(s, s.wave + 1) ? D.wave.rush.break : s.breakTime && s.wave <= ((D.perm && D.perm.deploy && D.perm.deploy.until) || 1e9) ? s.breakTime : D.wave.breakTime; restoreShield(s); if (E2) E2.onClear(s);   // Defense repair
       if (CMD) cmdClear(s);   // Command Core level-ups (and what they open) on this clear
     }
   }
@@ -907,7 +943,7 @@ function cmdClear(s) {
 function upcoming(s) { // warp-in warnings
   if (s.phase !== 'spawning') return [];
   const el = (s.win || D.wave.spawnWindow) - s.phaseT;
-  return s.queue.filter(q => q.at - el < D.world.warnTime).map(q => ({ ang: q.ang, type: q.type, p: 1 - (q.at - el) / D.world.warnTime }));
+  return s.queue.filter(q => q.at - el < D.world.warnTime).map(q => ({ ang: qAng(s, q), type: q.type, p: 1 - (q.at - el) / D.world.warnTime }));
 }
 
 /* ---------- warp start: skip the waves you already crush ----------
@@ -923,9 +959,19 @@ function waveScrapFull(w) {
   let full = 0; for (const e of list.concat(bt ? [{ type: bt }] : [])) full += D.bots[e.type].scrap * (e.type === 'mite' && D.battle ? D.battle.miteScrapMult : 1);
   return kills + Math.ceil(D.wave.clearBonus * full * rwm(w) * D.wave.perfectMult);
 }
+// scrap for `secs` away from a run at wave w (D.idle: a cap, and what the cap is worth)
+// time away pays a share of what this run earns per second of play (D.idle.awayRate; the coordinator's pick on 2026-12-25 after
+// nine of eleven live-play testers found "one wave for 8 hours" not worth coming back for), at least the old one-wave floor
+function liveRate(s) { const t = +s.t || 0, e = (+s.earned || 0) - (+s.earned0 || 0); if (t >= 60 && e > 0) return e / t;
+  return waveScrapFull(Math.max(1, s.wave)) / 60; }   // under a minute in: about a wave's scrap a minute
+function awayScrap(s, secs) { const I = D.idle; if (!I || !I.payCap || !(secs >= I.welcomeAfter)) return 0;
+  const t = Math.min(secs, I.payCap), w = Math.max(1, s.wave), floor = waveScrapFull(w) * I.payWaves * t / I.payCap;
+  const n = Math.max(1, Math.round((I.awayWavesPerHour || 0) * t / 3600)); let cap = 0;
+  for (let k = 0; k < n; k++) cap += waveScrapFull(w + k);   // no more than the next n waves would pay (n grows with the time away)
+  return Math.floor(Math.max(floor, Math.min(cap, liveRate(s) * (I.awayRate || 0) * t))); }
 function warpScrap(W) { let t = 0; for (let w = 1; w < W; w++) t += waveScrapFull(w); return Math.floor(t * D.warp.scrapShare); }
 function applyWarp(s, W) {
-  s.scrap = warpScrap(W); s.earned = s.scrap; s.warp = W;
+  s.scrap = warpScrap(W); s.earned = s.scrap; s.earned0 = s.earned; s.warp = W;
   // spend it cheapest-first on every weapon this player can buy (weapons 4-7 only once unlocked: buy() refuses the rest)
   let pool = ['mortar', 'station', 'railgun'].concat(W2 && D.weapons2 ? Object.keys(D.weapons2).filter(k => W2.isW2(k) && W2.unlocked(s.meta, k)) : []);
   while (pool.length) { let k = pool[0]; for (const wp of pool) if (upgradeCost(s, wp) < upgradeCost(s, k)) k = wp;
@@ -942,7 +988,9 @@ function nextPayWave(s) { const c = warpCredit(s); let w = Math.max(D.prestige.m
 
 /* ---------- save points and the away rule ----------
    runSnapshot: the state at the start of a wave (or live, during a break). Never holds mid-wave scrap, shield or field.
-   restoreRun: rebuild a run from one. A snapshot taken mid-wave restarts that wave from its first second, same seed.
+   saveState: mid-wave, the snapshot plus `live` (scrap, levels, planet, shield as they are now).
+   restoreRun: rebuild a run from one. A snapshot taken mid-wave restarts that wave from its first second, same seed, with
+   what `live` holds; s.replay then keeps that untouched while resolveWave replays up to the moment of the save.
    resolveWave: the owner's idle rule. The wave in progress plays out on its own (no buying), until it is won or lost
    or maxT sim seconds pass, then stops. Never starts another wave. */
 function runSnapshot(s) {
@@ -953,13 +1001,19 @@ function saveState(s) {   // what a save should hold right now
   // perks and the strike charge are kept live (a reload never re-rolls an offer or refills the strike)
   const xs = { perks: PRK ? PRK.save(s) : null, strike: STK ? STK.save(s) : null };
   if (s.phase === 'break' || !s.snap) return Object.assign(runSnapshot(s), { mid: false }, xs);
-  return Object.assign({}, s.snap, { mid: true, into: s.t - s.snap.t }, xs);
+  // live: what the player holds right now. A phone closes a backgrounded game at any moment, and upgrades bought mid-wave
+  // must survive it (they used to roll back to the start of the wave)
+  const r = s.replay, live = { scrap: r ? r.scrap : s.scrap, earned: r ? r.earned : s.earned, levels: Object.assign({}, s.levels), built: Object.assign({}, s.built || {}),
+    def: s.defense || 0, zones: (r ? r.zones : s.zones).slice(), shield: r ? r.shield : s.shield ? s.shield.hp : null, leaked: !!(r ? r.leaked : s.leakedThisWave) };
+  return Object.assign({}, s.snap, { mid: true, into: Math.max(r ? r.to - s.snap.t : 0, s.t - s.snap.t), live }, xs);
 }
-function restoreRun(meta, p) {
+function restoreRun(meta, p0) {
+  const lv = p0.mid && p0.live && typeof p0.live === 'object' ? p0.live : null;
+  const p = lv ? Object.assign({}, p0, { scrap: lv.scrap, earned: lv.earned, levels: lv.levels, built: lv.built, def: lv.def, zones: lv.zones }) : p0;
   const s = newRun(meta), n = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
   s.wave = Math.max(0, n(p.wave, 0) | 0); s.highestCleared = Math.max(0, Math.min(s.wave, n(p.hc, s.wave) | 0));
   s.scrap = Math.max(0, n(p.scrap, 0)); s.earned = Math.max(s.scrap, n(p.earned, 0)); s.t = Math.max(0, n(p.t, 0));
-  s.warp = Math.max(0, n(p.warp, 0) | 0);
+  s.warp = Math.max(0, n(p.warp, 0) | 0); if (s.warp > 1) s.earned0 = warpScrap(s.warp);   // (the warp's head start isn't earned by play: away pay leaves it out)
   if (p.built && typeof p.built === 'object') for (const k of ['station', 'railgun']) if (p.built[k]) s.built[k] = 1;   // Command Core builds
   if (n(p.def, 0) > 0) s.defense = Math.max(0, n(p.def, 0) | 0);   // Defense level (enemies2.js)
   if (p.levels) for (const wp in p.levels) if (D.weapons[wp] || (D.weapons2 && D.weapons2[wp])) s.levels[wp] = Math.max(0, n(p.levels[wp], 0) | 0);
@@ -969,22 +1023,37 @@ function restoreRun(meta, p) {
   if (n(p.seed, 0) > 0) s.seed = p.seed >>> 0 || 1;
   s.drones = []; syncDrones(s); s.mounts = []; layoutMounts(s); s.shield = newShield(s);
   if (PRK && p.perks) PRK.restore(s, p.perks); if (STK && p.strike) STK.restore(s, p.strike);   // in-run decisions (#3)
-  if (p.mid) startWave(s); else s.phaseT = Math.max(0.5, Math.min(D.wave.breakTime, n(p.phaseT, 1.5)));
+  if (p.mid) { startWave(s);
+    // the part of the wave already played is fought again only to put the enemies back: it pays nothing and costs nothing
+    if (lv && n(p.into, 0) > 0) s.replay = { to: s.t + p.into, scrap: s.scrap, earned: s.earned, zones: s.zones.slice(), leaked: !!lv.leaked,
+      shield: s.shield ? Math.max(0, Math.min(s.shield.max, n(lv.shield, s.shield.max))) : 0, strike: p.strike || null };
+  } else s.phaseT = Math.max(0.5, Math.min(D.wave.breakTime, n(p.phaseT, 1.5)));
   s.events.length = 0;
   return s;
 }
-function resolveWave(s, maxT, dt, onEvents) {
-  const out = { ran: 0, cleared: false, overrun: false, w: s.wave, bonus: 0, perfect: false };
+// during a replay (restoreRun) the player's scrap, planet, shield and EMP charge stay as they were when the game closed; only a clear pays
+function holdReplay(s) {
+  const r = s.replay, c = s.events.find(e => e.k === 'clear'), bonus = c ? c.bonus : 0;
+  s.scrap = r.scrap + bonus; s.earned = r.earned + bonus; s.overrun = false;
+  if (!c) { s.zones = r.zones.slice(); s.leakedThisWave = r.leaked; if (s.shield) s.shield.hp = r.shield; }
+  if (STK && r.strike) STK.restore(s, r.strike);
+  if (c || s.t >= r.to - 1e-6) s.replay = null;
+}
+function resolveWave(s, maxT, dt, onEvents, stopIf) {
+  const out = { ran: 0, cleared: false, overrun: false, held: false, w: s.wave, bonus: 0, perfect: false };
   if (s.overrun || s.phase === 'break') return out;
   dt = dt || 1 / 30;
   while (out.ran < maxT) {
     step(s, dt); out.ran += dt;
+    if (s.replay) holdReplay(s);
     for (const e of s.events) if (e.k === 'clear') { out.cleared = true; out.bonus = e.bonus; out.perfect = e.perfect; }
     if (onEvents) onEvents(s.events, s);
     s.events.length = 0;
     if (s.overrun) { out.overrun = true; break; }
     if (out.cleared) break;
+    if (stopIf && stopIf(s)) { out.held = true; break; }   // the caller stops it here (away play: the planet nearly lost)
   }
+  s.replay = null;
   return out;
 }
 
@@ -992,9 +1061,9 @@ const API = { init(d) { D = d; if (CMD) CMD.init(d);
     const cm = { unlocked, cmdOn, cmdHas, cmdMounts: (meta, wp) => cmdOn() ? CMD.mounts(meta, wp) : Infinity };
     if (W2) W2.bind(d, Object.assign({ rnd, damage, shootDown, mountSees, clearLine, pref, prefScore, lvlMult, prestigePower, PREF_DEFAULT }, cm));
     if (STK) STK.bind(d, Object.assign({ blast, hpm, damage, shoveOut, shootDown }, cm)); if (PRK) PRK.bind(d, Object.assign({ droneCount, stationPos, w2Available: m => !!(W2 && W2.available && W2.available(m).length) }, cm));
-    if (E2) E2.bind(d, Object.assign({ rnd, hpm, eDmg, spawnBot, enemyGun, mountSees, planetHit }, cm)); }, bossType, buildMortar, newMeta, newRun, step, buy, upgradeCost, doPrestige, prestigeValue, spFor, buyTier, tierCost, setPick, has,
-  waveList, upcoming, mortarRange, warpWave, warpScrap, warpCredit, nextPayWave, runSnapshot, saveState, restoreRun, resolveWave, wpMult, hpm, rwm, droneCount, syncDrones, stationPos, layoutMounts, mountCount, nearestMount,
-  mountXY, mountSees, seenBy, clearLine, stationSees, railRange, mortarRate, railEvery, rampCount, rampSpeed, shieldMax, eDmg,
+    if (E2) E2.bind(d, Object.assign({ rnd, hpm, eDmg, spawnBot, enemyGun, mountSees, planetHit, zoneAt }, cm)); }, bossType, buildMortar, newMeta, newRun, step, buy, upgradeCost, doPrestige, prestigeValue, spFor, buyTier, tierCost, setPick, has,
+  waveList, upcoming, mortarRange, warpWave, warpScrap, awayScrap, warpCredit, nextPayWave, runSnapshot, saveState, restoreRun, resolveWave, wpMult, prestigePower, hpm, rwm, droneCount, syncDrones, stationPos, layoutMounts, mountCount, nearestMount,
+  mountXY, mountSees, seenBy, spinOf, zoneAt, clearLine, stationSees, railRange, mortarRate, railEvery, rampCount, rampSpeed, shieldMax, eDmg,
   pref, setPref, cyclePref, PREFS, waveSquads, unlocked, cmdHas, cmdOn, built, levelCap, get CMD() { return CMD; } };
 if (typeof module !== 'undefined') module.exports = API; else root.SDSim = API;
 })(this);

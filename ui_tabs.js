@@ -11,9 +11,9 @@
      Beam Lance as they open, Defense), each about the panel's height with scroll snap: the defense's art, its name if it fits,
      level / cap, the one or two stats the next level changes (exact, "22 → 23"), the target choice once Target Orders is open,
      and one big buy button with the scrap cost (tap = one level, hold = keep buying; BUILD when not built yet). The next locked
-     unlock is one short last section: a lock and its Command Core level number. The section at the top is the current one: it
-     is lit, and the camera eases (0.5 s) so that defense sits centred in the visible part of the screen above the panel
-     (SDCamera.pinTo). A pinch or drag by the player takes over; closing the panel recenters unless the player moved the camera.
+     unlock is one short last section: a lock, its name and the wave that opens it. The section at the top is the current one: it
+     is lit. While the panel is open the camera eases (0.5 s) so the whole planet sits centred in the visible part of the
+     screen above it, with room for the fight (SDCamera.pinTo). A pinch or drag by the player takes over; closing the panel recenters unless the player moved the camera.
    - Research: the same panel, holding the permanent progression bought with SP (skill tree tiers, Mastery, Depot, Awards). SP is
      spent only between runs (sim rule: SP never raises the power of a run in progress, see longterm.js), so in a run every price
      shows with an "after this run" state, and the skill-tree screen (between runs) uses this same look and buys.
@@ -93,23 +93,18 @@
     '#sheet{position:absolute;left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px);max-width:' + SH_MAXW + 'px;margin:0 auto;',
     'bottom:' + BAR_H + 'px;height:' + Math.round(SH_VH * 100) + 'vh;max-height:' + Math.round(SH_MAXF * 100) + 'vh;display:flex;flex-direction:column;overflow:hidden;pointer-events:auto;',
     'background:var(--panel);border:1px solid var(--edge);border-radius:20px;',
-    'box-shadow:0 -12px 40px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,240,200,.08);color:var(--ww);animation:shIn .34s cubic-bezier(.2,.9,.25,1);transition:transform .22s var(--ease);will-change:transform}',
-    '@keyframes shIn{0%{transform:translateY(48px);opacity:0}55%{opacity:1}100%{transform:none;opacity:1}}#sheet.drag{transition:none}',
-    // closing slides it back down (it used to vanish in one frame); taps pass through while it goes
-    '#sheet.shOut{animation:shOut .2s cubic-bezier(.4,0,1,1) forwards;pointer-events:none}@keyframes shOut{from{transform:none;opacity:1}to{transform:translateY(56px);opacity:0}}',
-    // switching Upgrades / Research: the new page fades up instead of snapping in
-    '#upPane:not(.hidden),#resPane:not(.hidden){animation:paneIn .24s cubic-bezier(.2,.9,.25,1)}@keyframes paneIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}',
-    // the details bubble grows out of its notch
-    '#gbBub:not(.hidden){animation:bubIn .2s cubic-bezier(.2,.9,.25,1);transform-origin:48px 100%}#gbBub.below:not(.hidden){transform-origin:48px 0}',
-    '@keyframes bubIn{from{opacity:0;transform:scale(.94) translateY(4px)}to{opacity:1;transform:none}}',
+    'box-shadow:0 -12px 40px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,240,200,.08);color:var(--ww);transition:transform .22s var(--ease);will-change:transform}',
+    '#sheet.drag{transition:none}',
+    // the sheet, its two pages and the details bubble ease in and out in ui_motion.js; the bubble grows out of its notch
+    '#gbBub{transform-origin:48px 100%}#gbBub.below{transform-origin:48px 0}',
     // presses: a quick, soft give under the finger
     '.ds .buy,#tabUp,#tabRes,#shMul,#shX,.gb{transition:transform .12s cubic-bezier(.2,.9,.25,1),border-color .2s,box-shadow .2s,background .2s,filter .2s}',
     '.ds .buy:active,#tabUp:active,#tabRes:active,#shMul:active,#shX:active{transform:scale(.95)}',
-    '.sdh-calm #sheet.shOut,.sdh-calm #upPane,.sdh-calm #resPane,.sdh-calm #gbBub{animation:none !important}',
     '#shHead{flex:none;height:' + HEAD_H + 'px;position:relative;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab}',
     '#shHead .grab{width:46px;height:5px;border-radius:3px;background:rgba(255,240,200,.34);pointer-events:none}',
     '#shX{position:absolute;right:6px;top:3px;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:1px solid rgba(255,240,200,.16);background:rgba(22,19,16,.6);',
     'color:var(--wd);display:flex;align-items:center;justify-content:center}#shX::after{content:"";position:absolute;inset:-6px}',
+    '#shX::after{inset:-3px -6px -8px}#cmdLine{position:relative}#cmdLine::after{content:"";position:absolute;left:0;right:0;top:-15px;bottom:-11px}',
     '#shX svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}',
     '#shBody{flex:1;min-height:0;position:relative}',
     '#upList,#resPane{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none;padding:0 ' + LPAD + 'px}',
@@ -147,18 +142,18 @@
     '.ds .buy .bl{flex:none;font-weight:700;letter-spacing:.1em;margin-right:6px;color:var(--ww);white-space:nowrap}',
     '.ds .buy .mk{flex:none;display:inline-block;width:7px;height:7px;margin-right:6px;background:currentColor;transform:rotate(45deg)}',
     '.ds .buy em{font-style:normal;font-weight:700;white-space:nowrap}',
-    '.ds .buy .sv{position:absolute;left:8px;right:8px;bottom:4px;height:3px;border-radius:2px;background:rgba(255,198,90,.14);overflow:hidden;display:none}',
+    '.ds .buy .sv{position:absolute;left:8px;right:8px;bottom:4px;height:3px;border-radius:2px;background:rgba(255,198,90,.14);overflow:hidden;opacity:0;transition:opacity .2s}',
     '.ds .buy .sv i{display:block;height:100%;background:rgba(255,198,90,.7);transform-origin:left center}',
     '.ds .buy.can{border-color:var(--rg);background:var(--goldfill);color:#1d1710;box-shadow:0 0 14px rgba(255,198,90,.3),inset 0 1px 0 rgba(255,250,230,.6)}',
     '.ds .buy.can .bl{color:#1d1710}.ds .buy.can .mk{background:#1d1710}',
-    '.ds .buy.poor{color:rgba(255,198,90,.55)}.ds .buy.poor .sv{display:block}',
+    '.ds .buy.poor{color:rgba(255,198,90,.55)}.ds .buy.poor .sv{opacity:1}',
     '.ds .buy.max{border-style:dashed;border-color:rgba(255,240,200,.2);background:transparent;color:var(--wd)}.ds .buy.max .mk,.ds .buy.max svg{display:none}',
     '.ds .buy.held{filter:brightness(1.12)}',
-    '.ds .buy.flash{animation:gbFlash .6s ease-out}.ds .buy.shake{animation:shake .25s}',
+    '.ds .buy.flash{animation:gbFlash .6s ease-out}.ds .buy.shake{animation:shake .25s}.ds .pop.need{color:#ffb4a0;white-space:nowrap;font-size:12px !important}',
     '.ds .pop{position:absolute;right:' + Math.round(BUYW / 2) + 'px;top:8px;transform:translateX(50%);font-weight:800;font-size:15px;color:var(--ww);text-shadow:0 0 8px rgba(255,198,90,.9);pointer-events:none;animation:dsPop .7s ease-out forwards}',
     '@keyframes dsPop{0%{opacity:0;transform:translate(50%,8px) scale(.7)}20%{opacity:1;transform:translate(50%,0) scale(1.15)}100%{opacity:0;transform:translate(50%,-18px) scale(1)}}',
     '.ds.lock{justify-content:center;gap:10px;height:' + LOCK_H + 'px;border-style:dashed;border-color:rgba(255,240,200,.22);background:transparent;color:var(--wd)}',
-    '.ds.lock svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.ds.lock b{font-weight:700;color:var(--ww)}',
+    '.ds.lock svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.ds.lock b{font-weight:700;letter-spacing:.08em;color:var(--ww)}.ds.lock .lw{font-weight:700;letter-spacing:.1em}',
     '.ds-pad{height:4px}',
     // buy amount (×1 / ×10 / MAX), top left of the panel
     '#shMul{position:absolute;left:8px;top:4px;height:32px;min-height:32px;min-width:58px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,198,90,.5);',
@@ -176,18 +171,17 @@
     '.gb .lv{position:absolute;right:' + PADX + 'px;top:6px;height:22px;line-height:22px;font-weight:600;white-space:nowrap;text-align:right;pointer-events:none}',
     '.gb .lv svg{width:20px;height:20px;margin-top:2px;stroke-width:2.2;color:var(--rg);fill:none;stroke:currentColor;stroke-linecap:round}',
     '.gb.wide .art{opacity:.35}',
+    '.gb .tn{position:absolute;left:' + PADX + 'px;right:' + PADX + 'px;top:6px;font-size:11px;line-height:12.5px;font-weight:600;color:var(--ww);white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;pointer-events:none;hyphens:auto}',
+    '.gb .tn~.lv{display:none}.gb:has(.tn) .art{display:none}.gb.far .tn{color:var(--wd)}.gb.own .tn{color:var(--em)}',
     '.gb .ct{position:absolute;left:' + PADX + 'px;right:' + PADX + 'px;bottom:7px;height:20px;display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--rg);white-space:nowrap;pointer-events:none}',
     '.gb .ct .mk{flex:none;display:inline-block;width:7px;height:7px;margin-right:6px;background:var(--rg);transform:rotate(45deg)}',
     '.gb .ct.spc{color:var(--sp)}.gb .ct.spc .mk{background:var(--sp)}.gb .ct em,.rs-sp em,#tabBar .dot,#tabBar .lk7{font-style:normal}',
     '.gb .ct .mk.sp{transform:none;width:8px;height:9px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}',
     '.gb .ct svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-    '.gb .sv{position:absolute;left:8px;right:8px;bottom:3px;height:3px;border-radius:2px;background:rgba(255,198,90,.16);overflow:hidden;display:none}',
+    '.gb .sv{position:absolute;left:8px;right:8px;bottom:3px;height:3px;border-radius:2px;background:rgba(255,198,90,.16);overflow:hidden;opacity:0;transition:opacity .2s}',
     '.gb .sv i{display:block;height:100%;background:rgba(255,198,90,.7);transform-origin:left center}',
-    '.gb .inf{position:absolute;right:5px;top:28px;width:16px;height:16px;border-radius:50%;border:1px solid rgba(255,240,200,.34);color:var(--wd);display:flex;align-items:center;justify-content:center;background:rgba(22,19,16,.6)}',
-    '.gb .inf::after{content:"";position:absolute;inset:-8px -6px -6px -8px}',
-    '.gb .inf svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}',
     '.gb.can{border-color:rgba(255,198,90,.75);box-shadow:0 0 14px rgba(255,198,90,.22),inset 0 0 14px rgba(255,198,90,.08)}',
-    '.gb.poor .ct{color:rgba(255,198,90,.5)}.gb.poor .ct .mk{background:rgba(255,198,90,.5)}.gb.poor .art{opacity:.6}.gb.poor .lv{color:var(--wd)}.gb.poor .sv{display:block}',
+    '.gb.poor .ct{color:rgba(255,198,90,.5)}.gb.poor .ct .mk{background:rgba(255,198,90,.5)}.gb.poor .art{opacity:.6}.gb.poor .lv{color:var(--wd)}.gb.poor .sv{opacity:1}',
     '.gb.max .ct{color:var(--wd);letter-spacing:.12em}.gb.max .ct .mk{display:none}',
     '.gb.new::after{content:"";position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:var(--em);box-shadow:0 0 6px var(--em)}',
     '.gb.new .lv{right:14px}',
@@ -209,8 +203,8 @@
     '#tabBar .tab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
     '#tabBar .tab .tl{font-weight:600;white-space:nowrap;line-height:1}',
     '#tabBar .tab.on{border-color:rgba(255,198,90,.75);background:linear-gradient(180deg,rgba(255,198,90,.2),rgba(255,198,90,.06));color:var(--rg)}#tabBar .tab.on .tl{color:var(--ww)}',
-    '#tabBar .tab .dot{position:absolute;right:6px;top:5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--rg);color:#1a1612;font-size:11px;font-weight:700;line-height:16px;text-align:center;display:none}',
-    '#tabBar .tab .dot.on{display:block}',
+    '#tabBar .tab .dot{position:absolute;right:6px;top:5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--rg);color:#1a1612;font-size:11px;font-weight:700;line-height:16px;text-align:center;opacity:0;transform:scale(.5);transition:opacity .18s,transform .22s cubic-bezier(.3,1.5,.5,1)}',
+    '#tabBar .tab .dot.on{opacity:1;transform:none}',
     '#tabBar .tab .lk7{position:absolute;right:8px;top:6px;font-size:12px;font-weight:700;color:var(--ww)}',
     '#tabRes.locked{border-style:dashed}',
     '#tabMid{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px}',
@@ -218,7 +212,9 @@
     '#tabMid .side::after{left:-4px;right:-4px;top:-4px;bottom:-4px}',
     '#tabMid #speedBtn{font-size:14px}#tabMid #speedBtn.fast{color:#1a1612;background:var(--rg);border-color:var(--rg)}',
     '#tabMid #prestigeBtn{width:72px;flex-direction:row;gap:4px}#tabMid #prestigeBtn .pv{font-size:12px;white-space:nowrap}',
+    '@media (max-width:350px){#tabBar .tab{width:78px}#tabMid .side{width:44px}#tabMid #prestigeBtn{width:58px}}',
     '#tabMid #prestigeBtn.ready{color:var(--rg);border-color:rgba(255,198,90,.6);box-shadow:0 0 12px rgba(255,198,90,.2)}',
+    '@media (max-width:350px){#tabBar .tab{width:80px}#tabMid{gap:6px}#tabMid .side{width:42px}#tabMid #prestigeBtn{width:58px}}',
     // research sheet
     '#resPane{display:flex;flex-direction:column;gap:6px}',
     '#resPane .rs-grid{display:grid;grid-template-columns:repeat(4,minmax(' + BTN_W + 'px,1fr));gap:8px}#resPane .rs-grid .gb{min-width:0;width:100%}',
@@ -236,14 +232,14 @@
     '.rs-lock{display:flex;justify-content:center}.rs-lock .gb{flex:none}',
     // the tree screen uses the same research look (a grid instead of a rail)
     '#tree #tabs,#tree #sdlRow,#tree #treeBody{display:none !important}',
-    '#tree{background:linear-gradient(112deg,rgba(6,7,10,.28) 45%,rgba(6,7,10,.86) 92%),url(assets/planet_base.png) 50% calc(100% + 62vw)/min(128vw,620px) no-repeat,url(assets/stars_near.png) center/512px,url(assets/bg_space.jpg) center/cover #0b0a09}#treeFoot{background:linear-gradient(180deg,rgba(22,19,16,.78),rgba(22,19,16,.94));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-top-color:rgba(255,198,90,.16)}#treeHead{border-bottom-color:rgba(255,198,90,.16)}',
+    '#tree{background:linear-gradient(112deg,rgba(6,7,10,.28) 45%,rgba(6,7,10,.86) 92%),url(assets/planet_base.png) 50% calc(100% + 62vw)/min(128vw,620px) no-repeat,url(assets/stars_near.png) center/512px,url(assets/bg_space.jpg) center/cover #0b0a09}#treeFoot{background:linear-gradient(180deg,rgba(22,19,16,.9),rgba(22,19,16,.97));border-top-color:rgba(255,198,90,.16)}#treeHead{border-bottom-color:rgba(255,198,90,.16)}',
     '#rsTree{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;',
     'padding:12px calc(var(--sar) + 14px) 18px calc(var(--sal) + 14px);color:var(--ww)}',
     // the header already shows the balance, so the tabs take the whole row
     '#rsTree .rs-top{margin-bottom:10px;height:46px}#rsTree .rs-sp{display:none}#rsTree .rs-secs{flex:1}#rsTree .rs-sec{flex:1;width:auto;height:46px}#rsTree .rs-sec .art{left:50%;top:5px;margin-left:-16px}',
     '#rsTree .rs-grid{display:grid;grid-template-columns:repeat(4,minmax(' + BTN_W + 'px,1fr));gap:8px}#rsTree .rs-grid .gb{min-width:0;width:100%}',
     // locked nodes stay solid there, so stars do not shine through them
-    '#rsTree .gb.far{opacity:1;background:#171512}#rsTree .gb.far>*{opacity:.5}',
+    '#rsTree .gb.far{opacity:1;background:#171512}#rsTree .gb.far>*{opacity:.68}',
     // details bubble (shared)
     '#gbBub{position:absolute;z-index:25;width:' + BUB_W + 'px;padding:12px;border-radius:16px;background:rgba(22,19,16,.95);border:1px solid rgba(255,198,90,.5);',
     'box-shadow:0 14px 34px rgba(0,0,0,.55);color:#fff0c8;font-variant-numeric:tabular-nums;pointer-events:auto}',
@@ -262,6 +258,10 @@
     '#gbBub .tsel button.on{border-color:var(--rg);background:rgba(255,198,90,.14);color:var(--rg)}',
     '#gbBub .tsel.opt button{height:auto;min-height:46px;padding:6px 6px}#gbBub .tsel.opt button em{font-size:12px;letter-spacing:.02em;line-height:1.25;text-align:center;white-space:normal}',
     '#gbBub .tsel button.off{opacity:.55}',
+    '#gbBub .tsel.opt{border:0;background:none;padding:0;min-height:0}@media (max-width:350px){#rsTree .rs-grid,#resPane .rs-grid{grid-template-columns:repeat(4,1fr) !important}}',
+    '#gbBub .rsbuy{width:100%;height:48px;min-height:48px;margin-top:12px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:16px;font-weight:700;letter-spacing:.06em;',
+    'border:1px solid rgba(255,198,90,.35);background:rgba(255,198,90,.06);color:rgba(255,198,90,.55)}#gbBub .rsbuy .mk{width:9px;height:10px;background:currentColor;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}',
+    '#gbBub .rsbuy.can{border-color:var(--rg);background:var(--goldfill);color:#1d1710}',
     '#gbBub .when{margin-top:10px;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;letter-spacing:.14em;color:rgba(255,198,90,.85);white-space:nowrap}',
     '#gbBub .when svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
     '#gbBub .notch{position:absolute;bottom:-7px;width:12px;height:12px;transform:rotate(45deg);background:rgba(22,19,16,.95);border-right:1px solid rgba(255,198,90,.5);border-bottom:1px solid rgba(255,198,90,.5)}',
@@ -273,6 +273,7 @@
     '#cmdLine .hex{display:none}',   // one number (owner 2026-12-16): the wave IS the level, so the line only shows the next unlock
     '#cmdLine .cbar{flex:1;height:4px;border-radius:2px;background:rgba(255,198,90,.18);overflow:hidden}#cmdLine .cbar i{display:block;height:100%;background:#ffc65a;transform-origin:left center}',
     '#cmdLine .cgoal{font-size:11px;font-weight:600;letter-spacing:.1em;white-space:nowrap;font-variant-numeric:tabular-nums}',
+    '#cmdLine.foe .cgoal{color:#ff8a9b}',
     '#cmdLine .crew{position:relative;width:22px;height:22px;flex:none;border-radius:50%;border:1px dashed rgba(255,198,90,.6);color:#ffc65a;overflow:hidden}',
     '#cmdLine .crew i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background-size:800% 400%;background-repeat:no-repeat}',
     '#cmdLine .crew svg{position:absolute;inset:3px;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}',
@@ -346,7 +347,9 @@
     var out = [];
     if (!s || !s.levels) return out;
     for (var i = 0; i < ALLW.length; i++) if (wOpen(s, ALLW[i])) out.push(ALLW[i]);
-    if (defOn() && E2.defOpen(s)) out.push('defense');
+    // Defense keeps one place (third, where it opens), and each new gun joins at the end: rows never move down under the
+    // thumb (2026-12-25 review: five testers pressed where Defense had been and bought the gun inserted above it)
+    if (defOn() && E2.defOpen(s)) out.splice(Math.min(2, out.length), 0, 'defense');
     return out;
   }
   function isBuilt(s, k) {
@@ -389,9 +392,12 @@
   function statLines(s, k) {
     var out = [], ir = IR();
     if (k === 'defense') {
-      var L = s.defense || 0, rep0 = E2.repairOf(s), sh0 = Sim.shieldMax ? Sim.shieldMax(s) : 0, sh1, rep1;
-      s.defense = L + 1; try { rep1 = E2.repairOf(s); sh1 = Sim.shieldMax ? Sim.shieldMax(s) : 0; } finally { s.defense = L; }
-      if (Math.round(sh1) !== Math.round(sh0)) out.push(['Shield', commas(Math.round(sh0)), commas(Math.round(sh1))]);
+      // the shield as Defense's own boost: the shield itself also grows with the guns and the wave and refills as it is hit, so
+      // "64 -> 80" drifted with no buy (round 3: three testers thought it was a bug)
+      var L = s.defense || 0, rep0 = E2.repairOf(s), sh0 = E2.shieldMult(s), sh1, rep1;
+      s.defense = L + 1; try { rep1 = E2.repairOf(s); sh1 = E2.shieldMult(s); } finally { s.defense = L; }
+      var pc = function (m) { return '+' + Math.round((m - 1) * 100) + '%'; };
+      if (pc(sh1) !== pc(sh0)) out.push(['Shield', pc(sh0), pc(sh1)]);
       out.push(['Repair per wave', String(rep0), String(rep1)]);
       return out;
     }
@@ -403,6 +409,24 @@
       if (m1 !== m0) out.unshift(['Guns', String(m0), String(m1)]);
     }
     return out;
+  }
+  // the one change a row has room for: a new gun or drone, else the stat that grows most (a Mortar's first levels are about fire
+  // rate, +30% a level, and the row used to say damage 10 → 11)
+  function biggest(ls) {
+    var best = null, bg = -1;
+    for (var i = 0; i < ls.length; i++) {
+      if (ls[i][0] === 'Guns' || ls[i][0] === 'Drones') return ls[i];
+      var a = parseFloat(String(ls[i][1]).replace(/,/g, '')), b = parseFloat(String(ls[i][2]).replace(/,/g, '')), g = a > 0 && b > 0 ? Math.max(a / b, b / a) : 0;
+      if (g > bg + 1e-6) { bg = g; best = ls[i]; }
+    }
+    return best;
+  }
+  // a row keeps naming the same stat while that stat still changes (round 3: the Mortar's line flipped RATE / DAMAGE / GUNS
+  // between levels and buy amounts, and players could not tell what they were buying); a new gun or drone still wins
+  function sticky(t, ls) {
+    for (var i = 0; i < ls.length; i++) if (ls[i][0] === 'Guns' || ls[i][0] === 'Drones') return ls[i];
+    if (t._lab) for (var j = 0; j < ls.length; j++) if (ls[j][0] === t._lab) return ls[j];
+    var b = biggest(ls); if (b) t._lab = b[0]; return b;
   }
   // the stats n levels from now (what a ×10 / MAX press gives), exact
   function statLinesAt(s, k, n) {
@@ -439,7 +463,7 @@
       var tb = ev.target.closest ? ev.target.closest('[data-tgt]') : null; if (!tb) return;
       var u = U(), meta = u && u.meta; if (!meta) return;
       var m = tb.getAttribute('data-tgt');
-      if (Sim.setPref(meta, k, m)) { if (u.toast) u.toast(title(k) + ' targets: ' + m + ' first'); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
+      if (Sim.setPref(meta, k, m)) { if (u.toast) u.toast(title(k) + ' target: ' + (TGT[m] ? TGT[m][0] : m)); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
       t._tg = null; refresh();
     });
     // tap the picture or the name: this defense becomes the current one (the camera goes to it) and its details open
@@ -453,15 +477,15 @@
     return t;
   }
   function makeLock() {
-    var sec = el('section', 'ds lock', '<svg viewBox="0 0 22 22">' + G.lock + '</svg><b></b>');
+    var sec = el('section', 'ds lock', '<svg viewBox="0 0 22 22">' + G.lock + '</svg><b></b><span class="lw"></span>');
     sec.setAttribute('data-sec', 'lock'); sec.setAttribute('role', 'listitem');
-    var t = { sec: sec, btn: sec, ct: sec.querySelector('b') };
+    var t = { sec: sec, btn: sec, ct: sec.querySelector('b'), lw: sec.querySelector('.lw') };
     sec.addEventListener('click', function () { if (lockTile && lockTile.tz) toggleBubble({ kind: 'lock', tz: lockTile.tz }, sec); });
     return t;
   }
 
   /* ---------- buying: tap = one level, press and hold = keep buying (driven by the frame clock) ---------- */
-  var HOLD_MS = 320, REPEAT_MS = 120, TAP_MOVE = 10;
+  var HOLD_MS = 320, REPEAT_MS = 120, TAP_MOVE = 10, HOLD_MOVE = 36;
   var press = null, lastNow = 0;
   function bindHold(t) {
     var b = t.btn;
@@ -471,7 +495,9 @@
       press = { t: t, x: ev.clientX, y: ev.clientY, n: 0, next: lastNow + HOLD_MS };
       setCls(b, 'held', true);
     });
-    b.addEventListener('pointermove', function (ev) { if (press && press.t === t && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > TAP_MOVE) stopHold(); });
+    b.addEventListener('pointermove', function (ev) { if (press && press.t === t && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > (press.n ? HOLD_MOVE : TAP_MOVE)) stopHold(); });
+    // a thumb rolls while it holds: once a hold is buying, the list must not scroll away under it
+    b.addEventListener('touchmove', function (ev) { if (press && press.t === t && press.n && ev.cancelable) ev.preventDefault(); }, { passive: false });
     b.addEventListener('pointerup', function (ev) {
       if (!press || press.t !== t) return;
       var p = press; stopHold();
@@ -490,7 +516,9 @@
   }
   function anim(b, c) { b.classList.remove(c); void b.offsetWidth; b.classList.add(c); }
   // buy amount: x1, x10 or as many as you can afford (MAX); one tap buys that many, or nothing if x10 is not affordable yet
-  var MULT = [1, 10, 'max'], multI = 0;
+  var MULT = [1, 10, 'max'], MUL_KEY = 'stardiver_pd_buymul', multI = 0;   // the buy amount is the player's setting: kept across runs and app restarts
+  try { multI = Math.max(0, Math.min(MULT.length - 1, +localStorage.getItem(MUL_KEY) || 0)); } catch (e) { multI = 0; }
+  function keepMul() { try { localStorage.setItem(MUL_KEY, String(multI)); } catch (e) { /* storage blocked */ } }
   function setLv(s, k, L) { if (k === 'defense') s.defense = L; else s.levels[k] = L; }
   // what one press buys now: n levels for cost (exact), and whether it can
   function plan(s, k) {
@@ -513,15 +541,17 @@
     var pl = plan(s, k), got = 0;
     if (pl.can) for (var i = 0; i < pl.n; i++) { if (!buy1(s, k)) break; got++; }
     var ok = got > 0, t = tiles[k];
-    if (t) { if (ok) { anim(t.btn, 'flash'); popLv(t, got); } else if (!quiet) anim(t.btn, 'shake'); }
+    if (t) { if (ok) { anim(t.btn, 'flash'); popLv(t, got); }
+      else if (!quiet) { anim(t.btn, 'shake'); if (!maxed(s, k)) popLv(t, 0, Math.max(1, Math.ceil(pl.cost - s.scrap)));   // can't pay: say how much more, at the finger
+        if (window.SDAudio) window.SDAudio.cue('deny'); if (window.SDHaptics) window.SDHaptics.play('deny'); } }
     if (ok) seenNew[k] = 1;
     refresh();
     return ok;
   }
   // "+1" / "+10" rises off the button
-  function popLv(t, n) {
-    if (document.body.classList.contains('sdh-calm')) return;
-    var p = el('i', 'pop', '+' + n); p.style.fontSize = '15px'; p.setAttribute('data-room', String(BUYW)); t.sec.appendChild(p);
+  function popLv(t, n, need) {
+    if (document.body.classList.contains('sdh-calm') && !need) return;
+    var p = el('i', 'pop' + (need ? ' need' : ''), need ? '\u25c6 ' + fmt(need) + ' more' : '+' + n); p.style.fontSize = '15px'; p.setAttribute('data-room', String(BUYW)); t.sec.appendChild(p);
     setTimeout(function () { if (p.parentNode) p.parentNode.removeChild(p); }, 750);
   }
 
@@ -543,20 +573,27 @@
       return '<button type="button" data-tgt="' + m + '" class="' + (m === p ? 'on' : '') + '" aria-label="Target ' + m + ' first"><svg viewBox="0 0 24 16">' + tt[1] + '</svg>' +
         (fp ? '<em style="font-size:' + fp + 'px" data-room="' + room + '" data-ls="0.08">' + tt[0] + '</em>' : '') + '</button>'; }).join('') + '</div>';
   }
+  var lastRows = null;
   function renderSections(s) {
     var list = items(s), tz = teaser(s), key = list.join(',') + '|' + (tz ? tz.k + tz.lv : '') + '|' + LY.secIn;
     if (key !== order) {
+      var had = lastRows, keepY = listBox.scrollTop || 0; lastRows = list.slice();
       order = key; listBox.innerHTML = '';
-      for (var i = 0; i < list.length; i++) { var t0 = tiles[list[i]] || makeTile(list[i]); t0._k = null; listBox.appendChild(t0.sec); }
-      if (tz) { lockTile = lockTile || makeLock(); lockTile.tz = tz; lockTile.sec.setAttribute('aria-label', 'Opens at level ' + (tz.wave || 1)); listBox.appendChild(lockTile.sec); }
+      for (var i = 0; i < list.length; i++) { var t0 = tiles[list[i]] || makeTile(list[i]); t0._k = null; listBox.appendChild(t0.sec);
+        if (had && had.indexOf(list[i]) < 0 && t0.sec.animate) t0.sec.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' }); }   // unlocked while the panel is open: it comes in, not pops in
+      if (tz) { lockTile = lockTile || makeLock(); lockTile.tz = tz; lockTile.sec.setAttribute('aria-label', 'Opens at wave ' + (tz.wave || 1)); listBox.appendChild(lockTile.sec); }
       else lockTile = null;
       listBox.appendChild(padEl);
       sizeSections();
+      if (keepY && listBox.scrollTop !== keepY) listBox.scrollTop = keepY;   // emptying the list reset its scroll: the rows jumped under the finger when something unlocked with the panel open
       if (bub.on && bub.on.kind === 'lock' && !tz) closeBubble();
+      if (had && window.SDMotion && window.SDMotion.hold) window.SDMotion.hold(listBox, 500);   // rows moved: a tap aimed at the old row lands on nothing
     }
     var R = secRooms();
     for (var j = 0; j < list.length; j++) {
       var k = list[j], t = tiles[k], b = isBuilt(s, k), mx = maxed(s, k), pl = plan(s, k), c = pl.cost, can = pl.can, L = levelOf(s, k), cp = capOf(s, k), fin = isFinite(cp) && cp < 1e8;
+      if (t._b === false && b && window.SDMotion && window.SDMotion.hold) window.SDMotion.hold(t.sec, 500);   // BUILD just became a buy (maybe ×10 or MAX): not for the double tap
+      t._b = b;
       // level / cap on the right of the first line, the name in what is left (short name if the long one does not fit)
       var lvRoom = Math.min(70, Math.floor(R.mid * 0.42));
       if (b) lvlHtml(t.lvl, L >= 10000 ? fmt(L) : L, fin ? cp : 0, lvRoom); else { setHtml(t.lvl, '<svg viewBox="0 0 16 16">' + I16.plus + '</svg>'); t.lvl.removeAttribute('data-room'); }
@@ -585,7 +622,7 @@
         if (ns && ns.rows[0]) rows = oneRow(ns.rows[0][0], trimNum(ns.rows[0][1]), R.row, 13);
       } else {
         var ls = pl.n > 1 ? statLinesAt(s, k, pl.n) : statLines(s, k);
-        if (ls[0]) rows = rowHtml(ls[0][0], ls[0][1], ls[0][2], R.row, 13);
+        var bl = k === 'defense' ? ls[0] : sticky(t, ls); if (bl) rows = rowHtml(bl[0], bl[1], bl[2], R.row, 13);
       }
       setHtml(t.st, rows);
       if (t._tg !== '') { t._tg = ''; setHtml(t.tg, ''); }
@@ -602,7 +639,7 @@
       var lbl = title(k) + (b ? ', level ' + L : ', not built') + (mx ? ', at its cap' : ', ' + (b ? 'upgrade' + (pl.n > 1 ? ' ' + pl.n + ' levels' : '') : 'build') + ' for ' + Math.ceil(c) + ' scrap');
       if (t._lbl !== lbl) { t._lbl = lbl; t.btn.setAttribute('aria-label', lbl); }
     }
-    if (lockTile) fitText(lockTile.ct, String(lockTile.tz.wave || 1), 60, 16, 11, 0);
+    if (lockTile) { fitText(lockTile.ct, String(CMD.info(lockTile.tz.k).name || '').toUpperCase(), 170, 13, 10, 0.08); fitText(lockTile.lw, 'WAVE ' + (lockTile.tz.wave || 1), 80, 11, 10, 0.1); }
     pickCur();
   }
 
@@ -627,7 +664,8 @@
   window.addEventListener('resize', function () { layout(); if (tab === 'up') { camKey = ''; pickCur(true); } });
 
   /* ---------- the current section: the one at the top of the scroll view (worked out from the known section height) ---------- */
-  var curK = '', camKey = '', camMount = null, tookAt = -1, camOwn = false, revealed = '';
+  var curK = '', camKey = '', tookAt = -1, camOwn = false, revealed = '', revealAt = 0, listTapAt = -1e9, LIST_BUSY = 2500;
+  function inView(k) { var i = upKeys().indexOf(k), top = i * stride(), y = listBox.scrollTop || 0; return i < 0 || (top >= y - 2 && top + RH <= y + (listBox.clientHeight || LY.view) + 2); }
   function stride() { return RH + RGAP; }
   function upKeys() { var u = U(), s = u && u.state; return s && s.levels ? items(s) : []; }
   // the current row: the one you tapped; while you scroll, the list's scroll position walks it from the first row (top) to the last (bottom)
@@ -664,53 +702,42 @@
     if (tapK && nowMs() > progUntil && Math.abs((listBox.scrollTop || 0) - scrollFrom) > RH * 0.6) tapK = '';
     pickCur();
   }, { passive: true });
+  listBox.addEventListener('pointerdown', function () { revealAt = 0; listTapAt = nowMs(); }, { passive: true });
   // the list scrolls on a phone (the page blocks touchmove otherwise)
   listBox.addEventListener('touchmove', function (e) { if (!(e.touches && e.touches.length > 1)) e.stopPropagation(); }, { passive: true });
 
-  /* ---------- the camera follows the current defense: centred in the visible part of the screen above the panel ---------- */
+  /* ---------- the camera holds the planet centred in the visible part of the screen above the panel ---------- */
   function Cam() { var c = window.SDCamera; return c && c.pinTo && c.get ? c : null; }
   function visArea() {
     var tb = topEl && topEl.getBoundingClientRect ? topEl.getBoundingClientRect().bottom : 0, cl = cmdLine && cmdLine.getBoundingClientRect ? cmdLine.getBoundingClientRect().bottom : 0;
     var top = Math.max(tb || 0, cl || 0); if (!(top > 0)) top = 64;
     return { top: top, bottom: LY.top, x: LY.W / 2, y: Math.round((top + LY.top) / 2) };
   }
-  // the world point a defense is shown by: its mount nearest the view (the one already chosen stays chosen), the station, the planet
-  function secPoint(s, k) {
-    var P = D.world.planetR;
-    if (k === 'defense' || !isBuilt(s, k)) return { x: 0, y: 0, id: 'planet' };
-    if (k === 'station' && Sim.stationPos) { var sp = Sim.stationPos(s, 0); return { x: sp.x, y: sp.y, id: 'station' }; }
-    var ms = (s.mounts || []).filter(function (m) { return m.wp === k; }); if (!ms.length) return { x: 0, y: 0, id: 'planet' };
-    var m = null, i;
-    if (camMount !== null) for (i = 0; i < ms.length; i++) if (ms[i].id === camMount) m = ms[i];
-    if (!m) { var c = Cam(), va = visArea(), at = c && c.screenToWorld ? c.screenToWorld(va.x, va.y) : { x: 0, y: 0 }, bd = Infinity;
-      for (i = 0; i < ms.length; i++) { var d = Math.hypot(Math.cos(ms[i].ang) * P - at.x, Math.sin(ms[i].ang) * P - at.y); if (d < bd) { bd = d; m = ms[i]; } } }
-    return { x: Math.cos(m.ang) * P, y: Math.sin(m.ang) * P, id: m.id };
-  }
-  // a little zoom, never so much that the planet leaves the visible part
   function aimZoom(va) { var R = window.SDRender, v = R && R.getView ? R.getView() : null, base = v && v.K > 0 && v.zoom > 0 ? v.K / v.zoom : 0.88;
-    return Math.max(1, Math.min(1.25, (va.bottom - va.top) / (4.4 * D.world.planetR * base))); }
+    return Math.max(0.5, Math.min(1, (va.bottom - va.top) / (2 * ROOM_R * base))); }
   var PAN_T = 0.5;
+  // The panel keeps the whole planet, centred, with room around it for the fight (it used to centre the defense being bought:
+  // the view swung round with the orbiting station, or sat on the Railgun with the attack out of sight)
+  var ROOM_R = 118;   // world radius kept in view above the panel, as far as the screen allows
   function aim(k) {
     var c = Cam(), u = U(), s = u && u.state; if (!c || !s || !live() || !k) return;
-    if (k !== camKey) camMount = null;
-    var p = secPoint(s, k), va = visArea();
-    camMount = typeof p.id === 'number' ? p.id : null;
-    c.pinTo(p.x, p.y, va.x, va.y, aimZoom(va), PAN_T, k + ':' + p.id);
+    var va = visArea();
+    c.pinTo(0, 0, va.x, va.y, aimZoom(va), PAN_T, 'planet');
     camKey = k; tookAt = c.get().took; camOwn = true;
   }
-  // per tick: keep the held point on a moving target (the orbiting station, a mount that glides); stop once the player moved the camera
+  // per tick: keep the planet centred if the visible part changes (rotation, the unlock line going); stop once the player moved the camera
   function keepAim() {
     var c = Cam(); if (!c || tab !== 'up' || !camOwn || !camKey) return;
     if (window.SDIntro && window.SDIntro.active && window.SDIntro.active()) return;   // an enemy intro holds the camera; it pins back here when done
     var g = c.get(); if (!g.pinned || g.took !== tookAt) return;
     var u = U(), s = u && u.state; if (!s || !live()) return;
-    var p = secPoint(s, camKey), va = visArea();
-    c.pinTo(p.x, p.y, va.x, va.y, g.pin ? g.pin.z : aimZoom(va), PAN_T, camKey + ':' + p.id);
+    var va = visArea();
+    c.pinTo(0, 0, va.x, va.y, g.pin ? g.pin.z : aimZoom(va), PAN_T, 'planet');
   }
   // closing: back to the normal view, unless the player moved the camera since the last pan
   function releaseCam() {
     var c = Cam(); if (!c || !camOwn) { camOwn = false; return; }
-    camOwn = false; camKey = ''; camMount = null;
+    camOwn = false; camKey = '';
     if (c.get().took === tookAt) c.recenter(); else if (c.unpin) c.unpin();
   }
 
@@ -756,7 +783,7 @@
     var rroom = BUB_IN - (nm ? measure(nm, np, 0.14) + 8 : 0);
     return '<div class="r1"><b style="font-size:' + (np || 11) + 'px" data-room="' + room + '" data-ls="0.14">' + esc(nm) + '</b><span style="font-size:' + rightPx + 'px" data-room="' + rroom + '">' + right + '</span></div>';
   }
-  function whenHtml() { return '<div class="when">' + svg16('flag') + '<span style="font-size:11px" data-room="' + (BUB_IN - 18) + '" data-ls="0.14">AFTER THIS RUN</span></div>'; }
+  function whenHtml() { return '<div class="when">' + svg16('flag') + '<span style="font-size:11px" data-room="' + (BUB_IN - 18) + '" data-ls="0.14">BUY BETWEEN RUNS</span></div>'; }
   function renderBubble() {
     var it = bub.on; if (!it) return;
     var u = U(), s = u && u.state, meta = u && u.meta, h = '';
@@ -781,13 +808,14 @@
     } else if (it.kind === 'lock') {
       var tz = it.tz;
       var goal = tz.sp && tz.wave <= (CMD.best(s && s.meta, s) || 0) ? commas(tz.sp) + ' SP' : '';
-      h += headHtml('LEVEL ' + (tz.wave || 1), esc(goal));
+      h += headHtml('WAVE ' + (tz.wave || 1), esc(goal));
       h += '<div class="tx" data-wrap="1">' + esc(CMD.info(tz.k).name || '') + '</div>';
     } else if (it.kind === 'cmd') {
       var n = CMD.next(meta, s);
-      if (!n) { h += headHtml('LEVEL ' + CMD.commander(meta, s), 'MAX'); }
+      var g = CMD.goal(meta, s);
+      if (!n) { h += headHtml('WAVE ' + (g ? g.wave : CMD.commander(meta, s)), g ? '+' + g.sp + ' SP' : ''); if (g) h += '<div class="tx" data-wrap="1">Clear it to earn the award.</div>'; }
       else {
-        h += headHtml('LEVEL ' + Math.max(1, n.wave), n.sp && n.have >= n.wave ? commas(n.sp) + ' SP' : '');
+        h += headHtml('WAVE ' + Math.max(1, n.wave), n.sp && n.have >= n.wave ? commas(n.sp) + ' SP' : '');
         h += '<div class="tx" data-wrap="1">' + n.adds.concat(n.foes).map(function (k2) { return esc(CMD.info(k2).name); }).join(' · ') + '</div>';
       }
     } else h += researchBubble(it, meta);
@@ -798,18 +826,23 @@
   bubEl.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
   bubEl.addEventListener('click', function (ev) {
     var u = U(), meta = u && u.meta; if (!meta || !bub.on) return;
+    // a tap on the bubble's words (not one of its buttons) puts it away: it can sit over a buy button, and taps on it used to do
+    // nothing at all until the player found empty space (2026-12-25 review, first minute of play)
+    if (ev.target.closest && !ev.target.closest('button,[data-tgt],[data-pick],[data-title],.rsbuy')) { closeBubble(); return; }
     var tb = ev.target.closest ? ev.target.closest('[data-tgt]') : null;
     if (tb && bub.on.kind === 'gun') {
       var wp = bub.on.k, m = tb.getAttribute('data-tgt');
-      if (Sim.setPref(meta, wp, m)) { if (u.toast) u.toast(title(wp) + ' targets: ' + m + ' first'); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
+      if (Sim.setPref(meta, wp, m)) { if (u.toast) u.toast(title(wp) + ' target: ' + (TGT[m] ? TGT[m][0] : m)); if (u.save) u.save(); if (window.SDHud && window.SDHud.refresh) window.SDHud.refresh(); }
       renderBubble(); return;
     }
-    // the node's own button in its details: tapping the option already chosen (or the only one) buys the node; it used to do
-    // nothing (blind review 2026-12-23: "a big gold button that does nothing")
-    var ob = ev.target.closest ? ev.target.closest('.tsel.opt button') : null;
-    if (ob && bub.on.kind === 'tier' && treeMode() && (!ob.hasAttribute('data-pick') || ob.classList.contains('on')) && !bub.on.own) {
-      if (rsCan(meta, bub.on)) { if (rsBuy(meta, bub.on)) { closeBubble(); refreshTree(); } }
-      else if (u.toast) u.toast(bub.on.next === false ? 'Buy the tier before it first' : 'Need ' + commas(bub.on.cost) + ' SP');
+    // BUY in a research node's details (SP is permanent, so the player reads what it does before paying)
+    if (ev.target.closest && ev.target.closest('.rsbuy')) {
+      var it0 = bub.on;
+      if (!rsCan(meta, it0)) { if (u.toast) u.toast('Need ' + commas(it0.cost) + ' SP'); return; }
+      if (!rsBuy(meta, it0)) return;
+      renderView(treeView);
+      var nb = treeView.btns[it0.id]; if (nb) anim(nb, 'flash');
+      if (it0.kind === 'tier' || !nb) closeBubble(); else { bub.on = nb._it; bub.anchor = nb; renderBubble(); }   // levels: stay open for the next one
       return;
     }
     var pk = ev.target.closest ? ev.target.closest('[data-pick]') : null;
@@ -870,31 +903,37 @@
   function permPair(k, lv) {
     var a = permVal(k, lv), b = permVal(k, lv + 1);
     if (k === 'supply') return ['START SCRAP', a === null ? '0' : '+' + a, '+' + b];
-    if (k === 'deploy') return ['BREAK', (a === null ? 6 : a) + ' s', b + ' s'];
+    if (k === 'deploy') return ['WAVE BREAK', (a === null ? 6 : a) + ' s', b + ' s'];
     if (k === 'overdrive') return ['TOP SPEED', a === null ? '2×' : a + '×', b + '×'];
     if (k === 'briefing') { var c = (D.perks && D.perks.choices) || 3; return ['PERK CHOICES', String(c + (a || 0)), String(c + b)]; }
     return ['LEVEL', String(lv), String(lv + 1)];
+  }
+  // the one button that spends SP (tree screen only)
+  function rsBuyHtml(it, meta) {
+    return '<button type="button" class="rsbuy ' + (rsCan(meta, it) ? 'can' : 'poor') + '">BUY<i class="mk"></i>' + commas(it.cost) + '</button>';
   }
   function researchBubble(it, meta) {
     var h = '', tm = treeMode();
     if (it.kind === 'tier') {
       var br = meta.tree[it.wp], opts = D.tree.branches[it.wp][it.t], own = it.t < br.tiers, pick = opts.length > 1 ? (br.pick[it.t] || 0) : 0;
-      h += headHtml('TIER ' + (it.t + 1), own ? '<g style="color:var(--em)">✓</g>' : commas(it.cost) + ' SP');
-      h += '<div class="tsel opt">' + opts.map(function (o, i) { return '<button type="button"' + (opts.length > 1 ? ' data-pick="' + i + '"' : '') + ' class="' + (i === pick ? 'on' : '') +
+      var buyable = tm && !own && it.t === br.tiers;
+      h += headHtml(opts.length > 1 ? 'TIER ' + (it.t + 1) : opts[0].name.toUpperCase(), own ? '<g style="color:var(--em)">✓</g>' : buyable ? '' : commas(it.cost) + ' SP');
+      if (opts.length > 1) h += '<div class="tsel opt">' + opts.map(function (o, i) { return '<button type="button"' + (opts.length > 1 ? ' data-pick="' + i + '"' : '') + ' class="' + (i === pick ? 'on' : '') +
         (opts.length > 1 && !tm ? ' off' : '') + '"><em data-wrap="1">' + esc(o.name) + '</em></button>'; }).join('') + '</div>';
       h += '<div class="tx" data-wrap="1">' + esc(opts[pick].desc) + '</div>';
-      if (!own && it.t > br.tiers) h += '<div class="when">' + svg16('lock') + 'TIER ' + it.t + ' FIRST</div>';
+      if (buyable) h += rsBuyHtml(it, meta);
+      else if (!own && it.t > br.tiers) h += '<div class="when">' + svg16('lock') + 'NEEDS TIER ' + it.t + '</div>';
       else if (!tm && !own) h += whenHtml();
     } else if (it.kind === 'mast') {
       var md = Math.round(D.tree.masteryDmg * 100), ml = meta.tree[it.wp].mastery;
-      h += headHtml('MASTERY ' + ml, commas(it.cost) + ' SP');
+      h += headHtml('MASTERY ' + ml, tm ? '' : commas(it.cost) + ' SP');
       h += rowHtml('DAMAGE', '+' + md * ml + '%', '+' + md * (ml + 1) + '%');
-      if (!tm) h += whenHtml();
+      h += tm ? rsBuyHtml(it, meta) : whenHtml();
     } else if (it.kind === 'perm') {
       var P = D.perm[it.k], lv = LT.permLv(meta, it.k), mx = lv >= P.cost.length;
-      h += headHtml(P.name.toUpperCase(), mx ? 'MAX' : commas(LT.permCost(meta, it.k)) + ' SP');
+      h += headHtml(P.name.toUpperCase(), mx ? 'MAX' : tm ? '' : commas(LT.permCost(meta, it.k)) + ' SP');
       if (!mx) { var pp = permPair(it.k, lv); h += rowHtml(pp[0], pp[1], pp[2]); } else h += '<div class="tx" data-wrap="1">' + esc(LT.permText(it.k, lv)) + '</div>';
-      if (!tm && !mx) h += whenHtml();
+      if (!mx) h += tm ? rsBuyHtml(it, meta) : whenHtml();
     } else if (it.kind === 'award') {
       var a = it.a, got = LT.has(meta, a.id);
       h += headHtml(a.name.toUpperCase(), (got ? '<g style="color:var(--em)">✓</g> ' : '') + (a.sp ? '+' + a.sp + ' SP' : ''));
@@ -908,7 +947,7 @@
   // one research view: section chips, SP, and the buttons in a grid (the Research panel in a run, the tree screen between runs)
   function RView(root, inTree) {
     var grid = true, v = { root: root, grid: grid, tree: !!inTree, sec: 'mortar', key: '', btns: {}, lockKey: '' };
-    root.innerHTML = (inTree ? '' : '<div class="rs-when hidden">' + svg16('flag') + '<span style="font-size:11px" data-room="300" data-ls="0.14">AFTER THIS RUN</span></div>') +
+    root.innerHTML = (inTree ? '' : '<div class="rs-when hidden">' + svg16('flag') + '<span style="font-size:11px" data-room="300" data-ls="0.14">BUY BETWEEN RUNS</span></div>') +
       '<div class="rs-top"><div class="rs-secs" style="display:flex;gap:6px"></div><span class="rs-sp"><i class="mk"></i><em></em></span></div>' +
       '<div class="' + (grid ? 'rs-grid' : 'rs-rail') + '"></div><div class="rs-lock hidden"></div>';
     v.when = root.querySelector('.rs-when'); v.secs = root.querySelector('.rs-secs'); v.sp = root.querySelector('.rs-sp em'); v.spBox = root.querySelector('.rs-sp');
@@ -916,23 +955,20 @@
     v.secs.addEventListener('click', function (ev) {
       var b = ev.target.closest ? ev.target.closest('[data-rs-sec]') : null; if (!b) return;
       var id = b.getAttribute('data-rs-sec');
-      if (id === 'lock') { var lv = +b.getAttribute('data-lv'); toggleBubble({ kind: 'cmd' }, cmdLine); if (U() && U().toast && treeMode()) U().toast('Depot and Awards open at level ' + lv); return; }
+      if (id === 'lock') { var lv = +b.getAttribute('data-lv'); toggleBubble({ kind: 'cmd' }, cmdLine); if (U() && U().toast && treeMode()) U().toast('Depot and Awards open at wave ' + lv); return; }
       v.sec = id; closeBubble(); renderView(v);
     });
     v.box.addEventListener('click', function (ev) {
       var b = ev.target.closest ? ev.target.closest('[data-rs]') : null; if (!b) return;
       var u = U(), meta = u && u.meta; if (!meta) return;
       var it = b._it; if (!it) return;
-      var info = ev.target.closest('.inf');
-      if (!info && rsCan(meta, it)) { if (rsBuy(meta, it)) { anim(b, 'flash'); closeBubble(); renderView(v); } return; }
       toggleBubble(it, b);
     });
     return v;
   }
   function rsBtnHtml(it) {
     var glyph = it.kind === 'tier' ? (it.fork ? (it.pick ? 'node2b' : 'node2a') : (it.own ? 'node1f' : 'node1')) : it.kind === 'mast' ? 'star' : it.kind === 'perm' ? it.k : 'trophy';
-    return artHtml('_', glyph) + '<b class="lv"></b><span class="ct spc"><i class="mk sp"></i><em></em></span>' +
-      (treeMode() ? '<span class="inf" role="button" aria-label="Details"><svg viewBox="0 0 10 10">' + I16.info + '</svg></span>' : '');
+    return artHtml('_', glyph) + (it.kind === 'tier' ? '<span class="tn"></span>' : '') + '<b class="lv"></b><span class="ct spc"><i class="mk sp"></i><em></em></span>';
   }
   function renderView(v) {
     var u = U(), meta = u && u.meta; if (!meta) return;
@@ -942,7 +978,7 @@
     if (v.when) setCls(v.when, 'hidden', !open || tm);
     if (!open) {
       var lv = CMD ? CMD.wave(CMD.unlockLv('tree')) : 11;
-      if (v.lockKey !== String(lv)) { v.lockKey = String(lv); v.lock.innerHTML = '<button type="button" class="gb lock" data-rs-lock="' + lv + '" aria-label="Research opens at level ' + lv + '"><span class="lk"><svg viewBox="0 0 22 22">' + G.lock + '</svg></span><span class="ct"><em></em></span></button>';
+      if (v.lockKey !== String(lv)) { v.lockKey = String(lv); v.lock.innerHTML = '<button type="button" class="gb lock" data-rs-lock="' + lv + '" aria-label="Research opens at wave ' + lv + '"><span class="lk"><svg viewBox="0 0 22 22">' + G.lock + '</svg></span><span class="ct"><em></em></span></button>';
         fitText(v.lock.querySelector('.ct em'), String(lv), BTN_W - 2 - 2 * PADX, 15, 11, 0); }
       return;
     }
@@ -955,7 +991,7 @@
         var inner = x.kind === 'branch' ? '<span class="art">' + sprite(x.id, 32) + '</span>' : x.kind === 'lock' ? '<span class="art"><svg viewBox="0 0 16 16">' + I16.lock + '</svg></span><b class="n">' + x.lv + '</b>'
           : '<span class="art"><svg viewBox="0 0 16 16">' + I16[x.id] + '</svg></span>';
         return '<button type="button" class="rs-sec' + (x.kind === 'lock' ? ' lock' : '') + '" data-rs-sec="' + x.id + '"' + (x.lv ? ' data-lv="' + x.lv + '"' : '') +
-          ' aria-label="' + (x.kind === 'lock' ? 'Opens at level ' + x.lv : x.id === 'station' ? 'Drone Station' : x.id.charAt(0).toUpperCase() + x.id.slice(1)) + '">' + inner + '</button>';
+          ' aria-label="' + (x.kind === 'lock' ? 'Opens at wave ' + x.lv : x.id === 'station' ? 'Drone Station' : x.id.charAt(0).toUpperCase() + x.id.slice(1)) + '">' + inner + '</button>';
       }).join('');
     }
     var sb = v.secs.querySelectorAll('[data-rs-sec]'); for (var i = 0; i < sb.length; i++) setCls(sb[i], 'on', sb[i].getAttribute('data-rs-sec') === v.sec);
@@ -971,7 +1007,10 @@
       var b = v.btns[it.id]; if (!b) return; b._it = it;
       var lvE = b.querySelector('.lv'), ct = b.querySelector('.ct em'), mk = b.querySelector('.ct .mk'), art = b.querySelector('.art svg');
       var can = rsCan(meta, it), own = false, far = false, mx = false, top = '', bot = '', tick = false;
-      if (it.kind === 'tier') { own = it.own; far = !it.own && !it.next; top = String(it.t + 1); bot = own ? '' : commas(it.cost); tick = own;
+      if (it.kind === 'tier') { own = it.own; far = !it.own && !it.next; top = ''; bot = own ? '' : commas(it.cost); tick = own;
+        // the node's name on the tile (round 3: every tester called the grid of numbered dots wordless)
+        var ops = D.tree.branches[it.wp][it.t], tnE = b.querySelector('.tn'), tnm = it.fork && !(own && it.pick !== undefined) ? ops.map(function (o) { return o.name; }).join(' or ') : ops[it.pick || 0].name;
+        if (tnE && tnE._t !== tnm) { tnE._t = tnm; tnE.textContent = tnm; }
         var g = it.fork ? (it.pick ? 'node2b' : 'node2a') : (own ? 'node1f' : 'node1'); if (art && art._g !== g) { art._g = g; art.innerHTML = G[g]; } }
       else if (it.kind === 'mast') { top = String(it.lv); bot = commas(it.cost); }
       else if (it.kind === 'perm') { mx = it.lv >= it.max; top = String(it.lv); bot = mx ? 'MAX' : commas(it.cost); }
@@ -1009,6 +1048,7 @@
     var u = U(), was = tab;
     if (was === 'up') { upScroll = listBox.scrollTop || 0; releaseCam(); }
     tab = t; closeBubble(); stopHold(); endDrag();
+    if (window.SDStats && window.SDStats.isOpen) window.SDStats.close();   // one panel at a time
     if (u && u.dockCollapsed && u.setDock) u.setDock(false);
     layout(); applyTab();
     if (t === 'up') {
@@ -1018,9 +1058,6 @@
     }
     refresh();
   }
-  var shutAt = 0;
-  function calmOn() { return document.body.classList.contains('sdh-calm'); }
-  function finishShut(now) { if (shutAt && (now === undefined || nowMs() >= shutAt)) { shutAt = 0; setCls(sheet, 'shOut', false); setCls(sheet, 'hidden', true); } }
   function closeSheet() {
     if (!tab) return;
     if (tab === 'up') { upScroll = listBox.scrollTop || 0; releaseCam(); }
@@ -1030,24 +1067,28 @@
     setCls(tabUp, 'on', tab === 'up'); setCls(tabRes, 'on', tab === 'res');
     tabUp.setAttribute('aria-selected', tab === 'up' ? 'true' : 'false'); tabRes.setAttribute('aria-selected', tab === 'res' ? 'true' : 'false');
     tabUp.setAttribute('aria-expanded', tab === 'up' ? 'true' : 'false'); tabRes.setAttribute('aria-expanded', tab === 'res' ? 'true' : 'false');
-    // closing: the panel slides down for 0.2 s, then hides (frame() finishes it); opening cancels a close in progress
-    if (!tab && !sheet.classList.contains('hidden') && !calmOn()) { if (!shutAt) { shutAt = nowMs() + 200; setCls(sheet, 'shOut', true); } }
-    else { shutAt = 0; setCls(sheet, 'shOut', false); setCls(sheet, 'hidden', !tab); }
-    if (tab) { setCls(upPane, 'hidden', tab !== 'up'); setCls(resPane, 'hidden', tab !== 'res'); }
+    // hidden at once for the game; ui_motion.js slides it down and away, or back up if it is opened again half way
+    setCls(sheet, 'hidden', !tab);
+    if (tab) { setCls(upPane, 'hidden', tab !== 'up'); setCls(resPane, 'hidden', tab !== 'res'); setCls(mulBtn, 'hidden', tab === 'res'); }   // the buy amount is for scrap upgrades only
     sheet.setAttribute('aria-label', tab === 'res' ? 'Research' : 'Upgrades');
     setCls(dock, 'tab-res', tab === 'res');
   }
   // the same tab again closes the panel
+  var mulBtn = el('button'); mulBtn.type = 'button'; mulBtn.id = 'shMul'; shHead.appendChild(mulBtn);
   tabUp.addEventListener('click', function () { if (tab === 'up') closeSheet(); else setTab('up'); });
-  tabRes.addEventListener('click', function () { if (tab === 'res') closeSheet(); else setTab('res'); });
+  tabRes.addEventListener('click', function () {
+    var u = U(), meta = u && u.meta;
+    if (tab !== 'res' && meta && !treeOpen(meta)) {   // locked: say when, and leave the Upgrades panel where it is (it used to swap for an empty padlock page)
+      if (u.toast) u.toast('Research opens at wave ' + (CMD ? CMD.wave(CMD.unlockLv('tree')) : 11));
+      if (window.SDAudio) window.SDAudio.cue('deny'); return; }
+    if (tab === 'res') closeSheet(); else setTab('res'); });
   // the X
   shX.innerHTML = '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
   // buy amount, top left of the panel: tap to cycle ×1 → ×10 → MAX
-  var mulBtn = el('button'); mulBtn.type = 'button'; mulBtn.id = 'shMul'; shHead.appendChild(mulBtn);
   function paintMul() { var m = MULT[multI]; setHtml(mulBtn, '<small>BUY</small>' + (m === 'max' ? 'MAX' : '×' + m)); mulBtn.setAttribute('aria-label', 'Buy amount ' + (m === 'max' ? 'max' : m)); }
   paintMul();
   mulBtn.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
-  mulBtn.addEventListener('click', function (ev) { ev.stopPropagation(); multI = (multI + 1) % MULT.length; paintMul(); refresh(); });
+  mulBtn.addEventListener('click', function (ev) { ev.stopPropagation(); multI = (multI + 1) % MULT.length; keepMul(); paintMul(); refresh(); });
   shX.addEventListener('click', function (ev) { ev.stopPropagation(); closeSheet(); });
   // the grab handle: swipe down (or tap) closes; a short pull springs back
   var drag = null, SWIPE_PX = 60;
@@ -1083,6 +1124,7 @@
   document.addEventListener('pointerup', function (ev) {
     var o = outTap; if (!o || o.id !== ev.pointerId) return; outTap = null;
     if (!tab || o.multi || o.moved || nowMs() - o.t > TAP_MS) return;
+    var ir = IR(); if (ir && ir.gunAt && ir.gunAt(ev.clientX, ev.clientY)) return;   // a tap on a gun shows that gun in the panel instead
     closeSheet();
   }, true);
   document.addEventListener('pointercancel', function (ev) { if (outTap && outTap.id === ev.pointerId) outTap = null; }, true);
@@ -1104,19 +1146,23 @@
   var cLv = cmdLine.querySelector('.hex b'), cFill = cmdLine.querySelector('.cbar i'), cGoal = cmdLine.querySelector('.cgoal'), cRew = cmdLine.querySelector('.crew');
   cmdLine.addEventListener('click', function () { toggleBubble({ kind: 'cmd' }, cmdLine); });
   function renderCmd(s) {
-    var u = U(), on = cmdOn() && u && u.screen === 'run' && s && s.meta && !!CMD.next(s.meta, s);   // after the last unlock the line goes
+    var u = U(), on = cmdOn() && u && u.screen === 'run' && s && s.meta && !!CMD.goal(s.meta, s);   // unlocks first, then wave awards; gone when both are done
     setCls(cmdLine, 'hidden', !on);
     if (!on) return;
-    var meta = s.meta, lv = CMD.level(meta), n = CMD.next(meta, s), cur = CMD.entry(lv), base = cur ? cur.wave : 0, f = 1, goal = 'MAX';
+    var meta = s.meta, g = CMD.goal(meta, s), n = g.next, f = 1, goal = '';
     fitText(cLv, String(CMD.commander(meta, s)), 20, 12, 9, 0);
     if (n) {
-      if (n.sp && n.have >= n.wave) { goal = commas(n.sp) + ' SP'; f = Math.max(0, Math.min(1, n.haveSp / n.sp)); }
-      else { var nk = n.adds[0] || n.foes[0]; goal = (nk ? String(CMD.info(nk).name).toUpperCase() + ' \u00b7 ' : '') + 'WAVE ' + Math.max(1, n.wave); f = Math.max(0, Math.min(1, (Math.min(n.have, n.wave) - base) / Math.max(1, n.wave - base))); }
+      if (n.sp && n.have >= n.wave) { setCls(cmdLine, 'foe', false); goal = commas(n.sp) + ' SP'; f = Math.max(0, Math.min(1, n.haveSp / n.sp)); }
+      else { var nk = n.adds[0] || n.foes[0], foe = !n.adds[0] && !!n.foes[0];   // a threat reads as one (round 3: testers hunted the shop for a Warden to buy)
+        goal = (nk ? String(CMD.info(nk).name).toUpperCase() + (foe ? ' ATTACKS' : '') + ' \u00b7 ' : '') + 'WAVE ' + g.wave; setCls(cmdLine, 'foe', foe); f = Math.max(0, Math.min(1, (Math.min(g.have, g.wave) - g.base) / Math.max(1, g.wave - g.base))); }
       var k = n.adds[0] || n.foes[0] || '', rk = k + '|' + n.lv;
-      if (cRew._k !== rk) { cRew._k = rk; cRew.innerHTML = SPR[k] ? sprite(k, 22) : '<svg viewBox="0 0 16 16">' + (I16[k] || I16.pref) + '</svg>'; }
+      if (cRew._k !== rk) { cRew._k = rk; if (window.SDMotion) window.SDMotion.swap(cRew); cRew.innerHTML = SPR[k] ? sprite(k, 22) : '<svg viewBox="0 0 16 16">' + (I16[k] || I16.pref) + '</svg>'; }
       cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s) + ', next unlock at ' + goal.toLowerCase() + ': ' + n.adds.map(function (x) { return CMD.info(x).name; }).join(', '));
-    } else { cRew._k = ''; setHtml(cRew, ''); cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s)); }
-    setCls(cRew, 'hidden', !n);
+    } else {
+      setCls(cmdLine, 'foe', false); goal = '+' + g.sp + ' SP \u00b7 WAVE ' + g.wave; f = Math.max(0, Math.min(1, (g.have - g.base) / Math.max(1, g.wave - g.base)));
+      if (cRew._k !== 'award') { cRew._k = 'award'; cRew.innerHTML = '<svg viewBox="0 0 20 20">' + I16.awards + '</svg>'; }
+      cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s) + ', clear wave ' + g.wave + ' for ' + g.sp + ' SP');
+    }
     fitText(cGoal, goal, 190, 11, 9, 0.1);
     var fs = f.toFixed(3); if (cFill._f !== fs) { cFill._f = fs; cFill.style.transform = 'scaleX(' + fs + ')'; }
   }
@@ -1131,12 +1177,12 @@
       setCls(tabRes, 'locked', !open);
       setText(tabRes7, open ? '' : String(CMD ? CMD.wave(CMD.unlockLv('tree')) : 11));
       if (tabResIc._lk !== open) { tabResIc._lk = open; tabResIc.innerHTML = open ? I16.res : I16.lock; }
-      tabRes.setAttribute('aria-label', open ? 'Research' : 'Research opens at level ' + (CMD ? CMD.wave(CMD.unlockLv('tree')) : 11));
+      tabRes.setAttribute('aria-label', open ? 'Research' : 'Research opens at wave ' + (CMD ? CMD.wave(CMD.unlockLv('tree')) : 11));
       if (tab === 'res' && u.screen === 'run') renderView(resView);
       if (treeView && u.screen === 'tree') renderView(treeView);
     }
     var n = ready(), showDot = n > 0 && tab !== 'up';
-    setCls(tabDot, 'on', showDot); fitText(tabDot, String(n), 30, 11, 9, 0);
+    setCls(tabDot, 'on', showDot); if (showDot) fitText(tabDot, String(n), 30, 11, 9, 0);
     var spd = $('speedBtn'); if (spd && spd.textContent) fitText(spd, spd.textContent, 50 - 2 - 8, 14, 10, 0);
     // prestige value: sized to its button
     var pv = $('prestigeBtn'), pvt = pv && pv.querySelector('.pv'); if (pvt && pvt.textContent) { var p = fitPx(pvt.textContent, 72 - 2 - 8 - 14 - 4, 12, 9, 0) || 9; if (pvt._p !== p) { pvt._p = p; pvt.style.fontSize = p + 'px'; pvt.setAttribute('data-room', String(72 - 2 - 8 - 14 - 4)); } }
@@ -1159,7 +1205,7 @@
   var lastS = null, nextT = 0, lastScreen = null;
   function frame(now) {
     requestAnimationFrame(frame);
-    holdStep(now); finishShut(now);
+    holdStep(now);
     var u = U(), s = u && u.state;
     if (s !== lastS) { lastS = s; order = ''; stopHold(); closeBubble(); seenNew = {}; upScroll = 0; listBox.scrollTop = 0; closeSheet(); }
     if (u && u.screen !== lastScreen) { lastScreen = u.screen; closeBubble(); if (u.screen !== 'run') closeSheet(); }
@@ -1170,6 +1216,7 @@
   }
   requestAnimationFrame(frame);
   window.addEventListener('blur', stopHold);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stopHold(); });
 
   var API = {
     ready: ready, bought: bought, refresh: refresh, handle: handle, buy: buy, items: function () { var u = U(); return items(u && u.state); },
@@ -1179,7 +1226,19 @@
     open: function (k) { setTab('up'); refresh(); if (!tiles[k] || tiles[k].sec.parentNode !== listBox) return false; showSec(k); return true; },
     show: showSec,
     // the tutorial: bring section k to the top once per opening (later scrolling is the player's)
-    reveal: function (k) { if (tab !== 'up' || revealed === k) return; revealed = k; if (curK !== k) showSec(k); },
+    // bring a row fully into view, once; after that the scrolling is the player's. (It used to skip the row already counted as
+    // current even when it was half under the edge, and a scroll cut short by a redraw was never finished: the tutorial's light
+    // then sat over the tab bar and a tap on it hit the wrong thing.)
+    reveal: function (k) {
+      if (tab !== 'up') return;
+      var n = nowMs(); if (revealed === k && (!revealAt || n - revealAt < 600)) return;
+      if (revealed === k && inView(k)) { revealAt = 0; return; }
+      if (n - listTapAt < LIST_BUSY && !inView(k)) return;   // the player is buying down the list: it doesn't move under their thumb (frame film 2026-12-25: taps bought Mortar after a prompt scrolled to it); it comes once they pause
+      revealed = k; revealAt = n; showSec(k);
+    },
+    // is row k (its buy button's middle) inside the visible part of the list, and bring it back if not
+    inView: function (k) { var t = tiles[k]; if (!t || t.sec.parentNode !== listBox) return true; var r = t.btn.getBoundingClientRect(), v = listBox.getBoundingClientRect(), m = r.top + r.height / 2; return m > v.top + 4 && m < v.bottom - 4; },
+    bringBack: function (k) { if (tab === 'up') showSec(k); },
     get current() { return curK; },
     close: function () { closeBubble(); closeSheet(); }, closeBubble: closeBubble, get bubble() { return bub.on; }, bubbleEl: bubEl,
     sheetEl: sheet, listEl: listBox, layout: function () { return LY; }, visArea: visArea,
@@ -1187,7 +1246,7 @@
     btnEl: function (k) { var t = tiles[k]; return t && t.sec.parentNode === listBox ? t.btn : (lockTile && lockTile.tz && (lockTile.tz.k === k || k === 'lock') ? lockTile.sec : null); },
     infoEl: function (k) { var t = tiles[k]; return t && t.sec.parentNode === listBox ? t.sec : null; },
     chipsEl: function (k) { k = k || curK; return tab === 'up' && bub.on && bub.on.kind === 'gun' && bub.on.k === k ? bubEl.querySelector('.tsel') : null; },
-    get mult() { return MULT[multI]; }, setMult: function (i) { multI = Math.max(0, Math.min(MULT.length - 1, i | 0)); paintMul(); refresh(); }, mulEl: function () { return mulBtn; }, plan: function (k) { var u = U(), s = u && u.state; return s && s.levels ? plan(s, k) : null; },
+    get mult() { return MULT[multI]; }, setMult: function (i) { multI = Math.max(0, Math.min(MULT.length - 1, i | 0)); keepMul(); paintMul(); refresh(); }, mulEl: function () { return mulBtn; }, plan: function (k) { var u = U(), s = u && u.state; return s && s.levels ? plan(s, k) : null; },
     lockEl: function () { return lockTile ? lockTile.sec : null; },
     // where the strike button and the perk card sit: above the panel while it is open
     lowTop: function () { return tab ? LY.top : 0; },

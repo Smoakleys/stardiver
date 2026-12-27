@@ -198,7 +198,7 @@ function enterPhase(s, b, n, ph) {
   }
   if (ph.salvo) {
     const B = D.bots[b.type], P = D.world.planetR, a0 = Math.atan2(b.y, b.x), dz = TAU / D.world.zones;
-    for (let i = 0; i < ph.salvo; i++) { const a = a0 + (i - (ph.salvo - 1) / 2) * dz, z = Math.floor((((a % TAU) + TAU) % TAU) / dz) % D.world.zones;
+    for (let i = 0; i < ph.salvo; i++) { const a = a0 + (i - (ph.salvo - 1) / 2) * dz, z = H.zoneAt(a, s);
       s.events.push({ k: 'bomb', x: b.x, y: b.y, z });
       H.planetHit(s, 'bomb', Math.cos(a) * P, Math.sin(a) * P, (B.bombDmg || 20) * H.eDmg(s), null, b.id, undefined, undefined, B.bombDmg || 20); }
   }
@@ -226,7 +226,7 @@ function step(s, dt) {
 }
 
 /* ---------- defense (#12) ---------- */
-function defOpen(s) { return on('defense') && (!H || !H.unlocked || H.unlocked(s, 'defense')) && ((s.defense || 0) > 0 || s.wave >= E().def.from); }   // Command Core opens it
+function defOpen(s) { return on('defense') && (!H || !H.unlocked || H.unlocked(s, 'defense')) && ((s.defense || 0) > 0 || Math.max(s.wave, (s.highestCleared || 0) + 1) >= E().def.from); }   // Command Core opens it
 function defMaxed(s) { return (s.defense || 0) >= (E().def.max || 1e9); }
 function defCost(s) { const F = E().def; return Math.ceil(F.costBase * Math.pow(F.costGrowth, s.defense || 0)); }
 function buyDefense(s) {
@@ -236,7 +236,8 @@ function buyDefense(s) {
   s.events.push({ k: 'upgrade', wp: 'defense', L: s.defense, tier: false });
   return true;   // the shield's max grows next step (stepEShots adds the growth to its hp)
 }
-function shieldMult(s) { return on('defense') && s.defense > 0 ? 1 + E().def.shield * s.defense : 1; }
+// each level +shield x level^curve of the shield's max: the first level is felt at once (+15%), later ones add less each
+function shieldMult(s) { const F = E().def; return on('defense') && s.defense > 0 ? 1 + F.shield * Math.pow(s.defense, F.curve || 1) : 1; }
 function repairOf(s) { const F = E().def; return on('defense') && s.defense > 0 ? Math.min(F.repairCap || Infinity, F.repair * s.defense) : 0; }
 // called at each wave clear (after the shield is restored): zones still standing are patched up
 function onClear(s) {

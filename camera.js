@@ -3,7 +3,7 @@
                        setViewport(cx, cy, baseScale, cssW, cssH), screenToWorld(sx, sy), worldToScreen(x, y), isInteracting(),
                        pinTo(wx, wy, sx, sy, zoom, T, key, ease), unpin() }
    pinTo is the offset centre: world point (wx, wy) eases (T s) to screen point (sx, sy) at zoom and is held there (the
-   Upgrades panel keeps the defense it shows centred in the part of the screen above the panel). A pinch, drag, wheel or
+   Upgrades panel keeps the planet centred in the part of the screen above the panel). A pinch, drag, wheel or
    double tap takes over: the pin is dropped and get().took counts up, so a caller knows the player moved the camera.
    World point (x, y) sits at the screen center; zoom 1 = the battle framing (the planet, the shield and the band where
    enemies hold, render.js FIT). Pinching out below 1 shows the whole arena out to the spawn edge (zmin). Render owns the
@@ -25,12 +25,13 @@ let x = 0, y = 0, z = 1;
 let vx = 0, vy = 0;           // inertia, screen px / s
 let spx = 0, spy = 0;         // recenter spring velocity, world / s
 let anim = null;              // eased move
-let followBot = null;
+let followBot = null, homeT = 0;
 let pin = null;               // offset centre {wx, wy, sx, sy, z, key}: world point held at a screen point
 let took = 0;                 // counts the player's own camera moves (pinch, drag, wheel, double tap, follow)
 const ptrs = new Map();       // pointerId -> {x, y, t0, x0, y0}
 let pinch = null;             // {d0, z0, wx, wy}
 let lastMove = 0, dragMoved = false;
+let spent = false;             // the tap now ending was used by a tutorial card (tapSpent)
 let lastTap = null;           // {t, x, y}
 const listeners = [];
 let lastSent = { x: NaN, y: NaN, z: NaN, f: false };
@@ -88,10 +89,10 @@ function focus(fx, fy, fz) {
   vx = vy = 0;
 }
 function follow(b) {
-  followBot = b || null; if (followBot) { pin = null; took++; }
+  followBot = b || null; homeT = 0; if (followBot) { pin = null; took++; }
   if (followBot) { vx = vy = 0; if (z < 2.2) anim = { kind: 'move', x0: x, y0: y, x1: fin(b.x, x), y1: fin(b.y, y), z0: z, z1: 2.6, t: 0, T: 0.8, track: true }; }
 }
-function recenter() { followBot = null; pin = null; vx = vy = 0; anim = { kind: 'move', x0: x, y0: y, x1: 0, y1: 0, z0: z, z1: 1, t: 0, T: 0.8 }; }
+function recenter() { homeT = 0; followBot = null; pin = null; vx = vy = 0; anim = { kind: 'move', x0: x, y0: y, x1: 0, y1: 0, z0: z, z1: 1, t: 0, T: 0.8 }; }
 function get() { return { x, y, zoom: z, following: !!followBot, pinned: !!pin, took, pin: pin ? { wx: pin.wx, wy: pin.wy, sx: pin.sx, sy: pin.sy, z: pin.z, key: pin.key } : null }; }
 function onChange(fn) { if (typeof fn === 'function') listeners.push(fn); }
 function isInteracting() { return ptrs.size > 0; }
@@ -101,7 +102,7 @@ function local(e) {
   const r = attached && attached.getBoundingClientRect ? attached.getBoundingClientRect() : { left: 0, top: 0 };
   return { x: e.clientX - (r.left || 0), y: e.clientY - (r.top || 0) };
 }
-function userTookOver() { anim = null; followBot = null; spx = spy = 0; pin = null; took++; }
+function userTookOver() { homeT = 0; anim = null; followBot = null; spx = spy = 0; pin = null; took++; }
 function startPinch() {
   const a = [...ptrs.values()];
   const mx = (a[0].x + a[1].x) / 2, my = (a[0].y + a[1].y) / 2;
@@ -167,12 +168,14 @@ function onUp(e) {
     const isTap = e.type !== 'pointercancel' && !dragMoved && t - q.t0 < TAP_MS && Math.hypot(q.x - q.x0, q.y - q.y0) < TAP_PX;
     if (isTap) {
       vx = vy = 0;
-      if (lastTap && t - lastTap.t < DTAP_MS && Math.hypot(q.x - lastTap.x, q.y - lastTap.y) < DTAP_PX) {
+      if (spent) { spent = false; lastTap = null; }   // tapping through Vega's lines is not a double tap: it threw the planet off the screen
+      else if (lastTap && t - lastTap.t < DTAP_MS && Math.hypot(q.x - lastTap.x, q.y - lastTap.y) < DTAP_PX) {
         lastTap = null; doubleTap(q.x, q.y);
       } else lastTap = { t, x: q.x, y: q.y };
     }
   }
 }
+function tapSpent() { spent = true; setTimeout(() => { spent = false; }, 0); }
 function doubleTap(sx, sy) {
   followBot = null; pin = null; took++;
   if (z > 2.5) recenter();
@@ -201,6 +204,8 @@ function attach(canvas) {
   canvas.addEventListener('pointermove', onMove, opt);
   canvas.addEventListener('pointerup', onUp, opt);
   canvas.addEventListener('pointercancel', onUp, opt);
+  // a finger that was down when the app went to the background may never report lifting
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { ptrs.clear(); pinch = null; } });
   canvas.addEventListener('lostpointercapture', onUp, opt);
   canvas.addEventListener('wheel', onWheel, opt);
   canvas.addEventListener('contextmenu', e => e.preventDefault && e.preventDefault());
@@ -222,8 +227,9 @@ function update(dt, s) {
   // follow target
   if (followBot) {
     const alive = followBot.hp > 0 && (!s || !s.bots || s.bots.indexOf(followBot) >= 0);
-    if (!alive) followBot = null;
+    if (!alive) { followBot = null; homeT = 1.0; }   // what we followed is gone: a beat to see it go, then back to the planet
   }
+  if (homeT > 0 && !touching && !pin) { homeT -= dt; if (homeT <= 0) recenter(); }   // (frame film 2026-12-25: the camera sat on empty smoke while the planet took hits)
   if (anim) {
     anim.t += dt;
     const p = (anim.ease === 'out' ? easeOut : easeIO)(Math.min(1, anim.t / anim.T));
@@ -291,7 +297,7 @@ function emit() {
   }
 }
 
-root.SDCamera = { attach, update, focus, follow, recenter, get, onChange, setViewport, screenToWorld, worldToScreen, isInteracting, pinTo, unpin,
+root.SDCamera = { attach, update, focus, follow, recenter, get, onChange, setViewport, screenToWorld, worldToScreen, isInteracting, pinTo, unpin, tapSpent,
   _debug: { onDown, onMove, onUp, onWheel } };
 if (typeof module !== 'undefined' && module.exports) module.exports = root.SDCamera;
 })();
