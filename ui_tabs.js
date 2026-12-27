@@ -90,6 +90,8 @@
     '#dock.collapsed{padding:6px}',
     '#handle{display:none !important}',
     // the panel: warm graphite and gold, a sheet over the lower part of the battle (the battle above it stays visible and live)
+    '#shAlert{position:absolute;left:50%;top:0;transform:translateX(-50%);height:28px;max-width:200px;overflow:hidden;text-overflow:ellipsis;padding:0 12px;border-radius:15px;border:1px solid rgba(255,90,110,.8);background:rgba(60,8,16,.92);color:#ffd0d6;font-size:12px;font-weight:700;letter-spacing:.12em;white-space:nowrap;z-index:5;animation:shAl .6s ease-in-out infinite alternate;touch-action:manipulation}',
+    '#shAlert::after{content:"";position:absolute;inset:-6px -6px 0}@keyframes shAl{to{box-shadow:0 0 16px rgba(255,60,80,.6)}}.sdh-calm #shAlert{animation:none}',
     '#sheet{position:absolute;left:calc(var(--sal) + 8px);right:calc(var(--sar) + 8px);max-width:' + SH_MAXW + 'px;margin:0 auto;',
     'bottom:' + BAR_H + 'px;height:' + Math.round(SH_VH * 100) + 'vh;max-height:' + Math.round(SH_MAXF * 100) + 'vh;display:flex;flex-direction:column;overflow:hidden;pointer-events:auto;',
     'background:var(--panel);border:1px solid var(--edge);border-radius:20px;',
@@ -1168,8 +1170,23 @@
   }
 
   /* ---------- per frame ---------- */
+  /* the fight goes on behind the open panel (round 6 live-play: a first-timer lost 228 health in 9 s while shopping, EMP ready
+     the whole time). A Warden about to ram, or a big hit, shows as a red pill on the panel's header for ALERT_MS (never over the
+     field); a tap on it closes the panel. The panel never pauses the fight (owner: no pausing). */
+  var ALERT_MS = 1800, shAlert = el('button', 'hidden'); shAlert.id = 'shAlert'; shAlert.type = 'button';
+  if (sheet && sheet.parentElement) sheet.parentElement.appendChild(shAlert);   // (outside the panel: it clips its edges)
+  shAlert.addEventListener('click', function (e) { e.stopPropagation(); closeSheet(); });
+  function renderAlert(s) {
+    var R = window.SDRender, a = R && R.alert, now = nowMs(), on = !!(tab && a && s && !s.overrun && now - a.at < ALERT_MS);
+    setCls(shAlert, 'hidden', !on); if (!on) return;
+    // on the panel's own header, between BUY and the close button: never over the field
+    var top = Math.round(sheet.offsetTop + 3) + 'px'; if (shAlert.style.top !== top) shAlert.style.top = top;
+    var t = (a.k === 'ram' ? '\u26a0 ' : '') + a.text;
+    if (shAlert._t !== t) { shAlert._t = t; shAlert.textContent = t; }
+  }
   function refresh() {
     var u = U(), s = u && u.state, meta = u && u.meta;
+    renderAlert(u && u.screen === 'run' ? s : null);
     if (u && s && s.levels && u.screen === 'run' && tab === 'up') renderSections(s);
     renderCmd(s);
     if (meta) {
