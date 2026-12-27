@@ -85,8 +85,11 @@ export function hit() {
 export function splat(size = 1) {
   if (!ctx || !gate('splat', 35)) return;
   const t = ctx.currentTime;
-  noise(t, 0.09 + size * 0.05, 2600, 400, 1.2, 0.22 + size * 0.06, 'bandpass');
-  tone(t, 0.12 + size * 0.06, 180 - size * 40, 50, 0.3 + size * 0.1, 'sine');
+  // metal crunch: a clank, a burst of grit, a low thud
+  tone(t, 0.07, 1400 - size * 300, 500, 0.12, 'square');
+  tone(t + 0.01, 0.1, 620 - size * 120, 240, 0.1, 'square');
+  noise(t, 0.12 + size * 0.06, 5000, 800, 0.8, 0.22 + size * 0.06, 'bandpass');
+  tone(t, 0.14 + size * 0.06, 150 - size * 30, 45, 0.35 + size * 0.1, 'sine');
 }
 
 export function tick() {

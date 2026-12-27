@@ -28,11 +28,11 @@ export const STRIKE = {
 
 // Enemies. hp/gold scale with the wave.
 export const ENEMIES = {
-  imp:    { hp: 10,  speed: 2.7, dps: 2.5,   gold: 2,  r: 0.6,  s: 1.3, mass: 1 },
-  runner: { hp: 7,   speed: 5.4, dps: 2,   gold: 2,  r: 0.55, s: 1.25, mass: 0.8 },
-  brute:  { hp: 70,  speed: 1.9, dps: 14,  gold: 9,  r: 1.2,  s: 2.3, mass: 4 },
-  knight: { hp: 38,  speed: 2.7, dps: 8,   gold: 5,  r: 0.75, s: 1.55, mass: 2 },
-  lord:   { hp: 1600, speed: 1.15, dps: 70, gold: 220, r: 2.8, s: 5.5, mass: 40 },
+  imp:    { hp: 10,  speed: 2.7, dps: 2.5,   gold: 2,  r: 0.7,  s: 1.45, mass: 1 },
+  runner: { hp: 7,   speed: 5.4, dps: 2,   gold: 2,  r: 0.7,  s: 1.4, mass: 0.8 },
+  brute:  { hp: 70,  speed: 1.9, dps: 14,  gold: 9,  r: 1.4,  s: 1.6, mass: 4 },
+  knight: { hp: 38,  speed: 2.7, dps: 8,   gold: 5,  r: 0.85, s: 1.5, mass: 2 },
+  lord:   { hp: 1600, speed: 1.15, dps: 70, gold: 220, r: 3.0, s: 3.4, mass: 40 },
 };
 
 export const hpMul = w => Math.pow(1.16, w - 1);

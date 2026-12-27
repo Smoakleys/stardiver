@@ -80,6 +80,8 @@ export class Overlay {
       x.globalAlpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
       x.save(); x.translate(this.w / 2, this.h * 0.3); x.rotate(-0.05);
       x.font = `700 ${size}px Teko, Impact, sans-serif`;
+      const tw = x.measureText(c.text).width, fit = Math.min(1, this.w * 0.9 / tw);
+      x.scale(fit, fit);
       x.lineWidth = 8; x.strokeStyle = '#2a0408'; x.strokeText(c.text, 0, 0);
       const g = x.createLinearGradient(0, -size / 2, 0, size / 2);
       g.addColorStop(0, '#fff2a0'); g.addColorStop(0.5, '#ffb030'); g.addColorStop(1, '#ff4a1a');

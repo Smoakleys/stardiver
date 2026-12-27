@@ -1,6 +1,6 @@
 // Particles, flashes, shockwaves, scorch marks, debris and screen shake.
 import * as THREE from '../lib/three.js';
-import { toon, inkMat } from './style.js';
+import { toon } from './style.js';
 
 const VERT = `
 attribute float aSize; attribute float aAlpha; attribute vec3 aColor;
@@ -102,7 +102,7 @@ const C = (h) => new THREE.Color(h);
 export const COL = {
   white: C(0xfff6e0), yellow: C(0xffd24a), orange: C(0xff7a1a), red: C(0xd42a0a), deep: C(0x5a0c02),
   smoke: C(0x3a302c), smokeL: C(0x75665c), ash: C(0x1a1615), blood: C(0x7a0a0a), gold: C(0xffcf3a),
-  blue: C(0x7fd8ff), green: C(0x9cff5a), dust: C(0x5a4a5e), bone: C(0xf0e6d0), ink: C(0x1a0a14),
+  blue: C(0x7fd8ff), green: C(0x9cff5a), dust: C(0xb09070), bone: C(0xb8bec6), ink: C(0x1c1e22),
 };
 
 export class FX {
@@ -145,19 +145,17 @@ export class FX {
     for (let i = 0; i < this.burnN; i++) { this.burn.setMatrixAt(i, zero); this.burnData.push({ t: 0, max: 1, r: 0, x: 0, z: 0, dps: 0 }); }
     // debris chunks
     this.debN = 260;
-    this.deb = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.22, 0), new THREE.MeshLambertMaterial({ color: 0x3a2c26 }), this.debN);
+    this.deb = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.22, 0), new THREE.MeshStandardMaterial({ color: 0x6a5a48, roughness: 1 }), this.debN);
     this.deb.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(this.deb);
     this.debData = []; this.debI = 0;
     for (let i = 0; i < this.debN; i++) { this.deb.setMatrixAt(i, zero); this.debData.push({ t: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), s: 1 }); }
     // gibs: chunky inked pieces in the demon's own colour
     this.gibN = 420;
-    this.gib = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), toon({ color: 0xffffff }), this.gibN);
+    this.gib = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.12, 0.34), toon({ color: 0xffffff, metalness: 0.7, roughness: 0.35 }), this.gibN);
     this.gib.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.gib.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.gibN * 3).fill(1), 3);
     this.gib.frustumCulled = false; scene.add(this.gib);
-    const gInk = new THREE.InstancedMesh(this.gib.geometry, inkMat(0.06), this.gibN);
-    gInk.instanceMatrix = this.gib.instanceMatrix; gInk.frustumCulled = false; scene.add(gInk);
     this.gibData = []; this.gibI = 0;
     for (let i = 0; i < this.gibN; i++) { this.gib.setMatrixAt(i, zero); this.gibData.push({ t: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), s: 1, sx: 1, sy: 1, sz: 1 }); }
     this.light = new THREE.PointLight(0xff8a3a, 0, 60, 1.6);
@@ -263,9 +261,9 @@ export class FX {
     this.flash(x, 0.8 * s, z, 2.2 * s + 1, 0.1);
     for (let k = 0; k < 10 + s * 4; k++) {
       const a = Math.random() * 6.28, sp = 2 + Math.random() * 5;
-      this.fire.spawn(x, 0.6 * s, z, Math.cos(a) * sp, 3 + Math.random() * 6, Math.sin(a) * sp, 0.4 + Math.random() * 0.4, 0.6, 0.1, COL.yellow, COL.red, 1.5, 6, 1);
+      this.fire.spawn(x, 0.8 * s, z, Math.cos(a) * sp * 1.6, 4 + Math.random() * 8, Math.sin(a) * sp * 1.6, 0.35 + Math.random() * 0.4, 0.35, 0.08, COL.white, COL.yellow, 0.8, 22, 1);
     }
-    for (let k = 0; k < 3; k++) this.smoke.spawn(x + (Math.random() - 0.5) * s, 0.6 * s, z + (Math.random() - 0.5) * s, (Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2, 0.7, 0.8 * s, 2.2 * s, COL.ink, COL.smoke, 2, 0, 0.6);
+    for (let k = 0; k < 3; k++) this.smoke.spawn(x + (Math.random() - 0.5) * s, 0.6 * s, z + (Math.random() - 0.5) * s, (Math.random() - 0.5) * 2, 2.5, (Math.random() - 0.5) * 2, 1.1, 0.8 * s, 2.4 * s, COL.smoke, COL.smokeL, 1.5, -0.5, 0.38);
     this.scorchAt(x, z, 0.8 * s);
   }
 

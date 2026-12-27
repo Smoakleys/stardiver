@@ -3,7 +3,7 @@ import * as THREE from '../lib/three.js';
 import { G, LAUNCH, MIN_RANGE, MAX_RANGE, LAUNCHERS, STRIKE, ENEMIES, UPGRADES, TURRET_TIERS, hpMul, goldMul, waveRecipe, waveBonus } from './data.js';
 import * as A from './audio.js';
 import { FX, COL } from './fx.js';
-import { Horde } from './enemies.js';
+import { Horde, KIND_COL } from './enemies.js';
 import { buildWorld, buildLauncher, buildTurret } from './world.js';
 import { UI, fmt } from './ui.js';
 import { Overlay } from './overlay.js';
@@ -19,7 +19,7 @@ A.setMuted(save.muted);
 // ---------- renderer ----------
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 const scene = new THREE.Scene();
@@ -29,13 +29,13 @@ const camLook = new THREE.Vector3(0, 0, -30);
 const camHome = { pos: camBase.clone(), look: camLook.clone() };
 let camTarget = null; // cinematic camera goal
 
-const world = buildWorld(scene);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const world = buildWorld(scene, renderer);
 const fx = new FX(scene, camera);
 const horde = new Horde(scene);
 const ui = new UI();
 const overlay = new Overlay(document.getElementById('ov'), camera);
 overlay.onCoin = () => A.tick();
-const KIND_COL = { imp: 0xff3a22, runner: 0xe03ab8, brute: 0xd42820, knight: 0x9a8ab8, lord: 0x8a1010 };
 const WALL_H = world.wall.H;
 
 function layout() {
@@ -83,6 +83,7 @@ function setLauncher(tier) {
   if (launcher) scene.remove(launcher.root);
   launcher = buildLauncher(tier);
   launcher.root.position.copy(launcherHome);
+  launcher.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(launcher.root);
   launcher.kick = 0;
 }
@@ -237,7 +238,7 @@ ui.el.strike.addEventListener('click', () => {
   if (S.strikeAim) { S.strikeAim = false; ui.tip(null); return; }
   if (save.charge < strikeNeed()) { A.deny(); return; }
   A.charge();
-  S.strikeAim = true; ui.tip('Tap the horde');
+  S.strikeAim = true; ui.tip('Tap the robots');
 });
 ui.el.mute.addEventListener('click', () => { save.muted = !save.muted; A.setMuted(save.muted); persist(); muteIcon(); });
 function muteIcon() { ui.el.muteP.setAttribute('d', save.muted ? 'M4 9v6h4l5 4V5L8 9zm11.5.5 5 5m0-5-5 5' : 'M4 9v6h4l5 4V5L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z'); ui.el.muteP.setAttribute('stroke', save.muted ? 'currentColor' : 'none'); ui.el.muteP.setAttribute('stroke-width', '2'); }
@@ -518,7 +519,7 @@ function startWave() {
   S.wallMax = eff('wall'); S.wallHp = S.wallMax;
   S.mode = 'fight'; S.cd = 0; S.queued = null; S.strikeAim = false;
   if (w >= 3 && save.up.strike === 0) { save.up.strike = 1; }
-  ui.banner('WAVE ' + w, w % 10 === 0 ? 'Demon Lord approaches' : '', 1300);
+  ui.banner('WAVE ' + w, w % 10 === 0 ? 'Titan incoming' : '', 1300);
   A.horn();
   if (!save.seenHand) showHand();
   persist();
@@ -532,9 +533,12 @@ function spawnTick(dt) {
     const halfAtZ = 8 + (-z) * 0.3;
     const x = THREE.MathUtils.clamp(s.cx * halfAtZ + (Math.random() - 0.5) * 9, -halfAtZ, halfAtZ);
     const e = horde.spawn(s.type, x, z, hpMul(save.wave));
-    // demons claw up out of the burning ground
-    if (e) for (let k = 0; k < 4; k++) fx.fire.spawn(x + (Math.random() - 0.5) * e.d.r * 2, 0.2, z + (Math.random() - 0.5) * e.d.r * 2, 0, 2 + Math.random() * 3, 0, 0.5, 1.2 * e.d.s, 0.2, COL.yellow, COL.red, 1, -1, 0.8);
-    if (e && s.type === 'lord') { S.lord = e; A.horn(); ui.banner('DEMON LORD', '', 1400, true); slow(0.5, 0.6); }
+    // robots warp in with a crackle of light
+    if (e) {
+      fx.flash(x, 1.2 * e.d.s, z, 3 * e.d.s, 0.18);
+      for (let k = 0; k < 6; k++) fx.fire.spawn(x + (Math.random() - 0.5) * e.d.r * 2, Math.random() * 2 * e.d.s, z + (Math.random() - 0.5) * e.d.r * 2, (Math.random() - 0.5) * 3, 2 + Math.random() * 3, (Math.random() - 0.5) * 3, 0.35, 0.5, 0.1, COL.white, COL.orange, 1, 4, 0.9);
+    }
+    if (e && s.type === 'lord') { S.lord = e; A.horn(); ui.banner('TITAN', '', 1400, true); slow(0.5, 0.6); }
   }
 }
 
@@ -719,10 +723,10 @@ function frame(now) {
   S.comboT -= realDt;
   overlay.update(realDt);
 
-  // ambient embers drifting over the field
-  if (Math.random() < 0.6) fx.fire.spawn((Math.random() - 0.5) * 70, Math.random() * 2, -10 - Math.random() * 90, (Math.random() - 0.5), 1.5 + Math.random() * 2, 1 + Math.random(), 3 + Math.random() * 2, 0.35, 0.1, COL.yellow, COL.red, 0.2, -0.3, 0.9);
+  // dust drifting across the field
+  if (Math.random() < 0.25) fx.smoke.spawn(-40 + Math.random() * 10, 0.5 + Math.random() * 2, -10 - Math.random() * 90, 3 + Math.random() * 2, 0.2, 0, 6, 3, 8, COL.dust, COL.dust, 0, 0, 0.12);
   // torches flicker
-  for (const t of world.wall.torches) { const f = 1 + Math.sin(now * 0.02 + t.position.x) * 0.08 + Math.random() * 0.06; t.scale.set(1.6 * f, 1.9 * f, 1); }
+  for (const t of world.wall.torches) { const f = 1 + Math.sin(now * 0.004 + t.position.x) * 0.04; t.scale.set(1.3 * f, 1.3 * f, 1); }
   world.skyMat.uniforms.uT.value = now / 1000;
   world.lavaMat.uniforms.uT.value = now / 1000;
 
