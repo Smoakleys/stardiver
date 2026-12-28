@@ -81,7 +81,7 @@ const D = {
   weapons: {
     // ranges are measured from each gun's own emplacement on the rim; a gun only sees its side of the planet (above its horizon)
     // fire rates start low at level 0 and reach full by level rateFullAt (on top of the normal damage growth)
-    mortar:  { dmg: 10, rate: 1.2, rate0: 0.4, rateCurve: 2, rateFullAt: 12, rateGrowth: 0.02, blast: 22, range: 140, rangeAt15: 160, flight: 0.6, costBase: 8, cost0: 2 },
+    mortar:  { dmg: 10, rate: 1.2, rate0: 0.4, rateCurve: 2, rateFullAt: 12, rateGrowth: 0.02, blast: 22, range: 140, rangeAt15: 160, flight: 0.6, costBase: 8, cost0: 2, second: 15 },   // second: the second Mortar's price (sim.js buySecond)
     // drones only engage bots within patrol pt of their station that the station can see (not behind the planet)
     station: { dmg: 10, rate: 2, drones: 2, droneAt: [5, 14], dronePerLevels: 25, respawn: 4, droneSpeed: 48, lap: 30, patrol: 85, cannonRange: 90, costBase: 10 },
     railgun: { dmg: 100, every: 3, every0: 4.5, rateFullAt: 12, range: 200, charge: 0.6, width: 8, nearBias: 3, landedBias: 8, unguardedBias: 3, costBase: 12 }

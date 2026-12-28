@@ -334,6 +334,7 @@
   var SHORT = { mortar: 'MORTAR', station: 'DRONES', railgun: 'RAILGUN', flak: 'FLAK', tesla: 'TESLA', missile: 'MISSILE', lance: 'LANCE', defense: 'DEFENSE' };
   function title(k) {
     if (k === 'defense') return 'Defense';
+    if (k === 'mortar2') return '2nd Mortar';
     var W = D.weapons[k] || (D.weapons2 && D.weapons2[k]);
     return (CMD && CMD.info(k).name) || (W && (W.title || W.name)) || k;
   }
@@ -350,10 +351,20 @@
     // Defense keeps one place (third, where it opens), and each new gun joins at the end: rows never move down under the
     // thumb (2026-12-25 review: five testers pressed where Defense had been and bought the gun inserted above it)
     if (defOn() && E2.defOpen(s)) out.splice(Math.min(2, out.length), 0, 'defense');
+    // the second Mortar (bought once, sim.js buySecond): opens with Defense once wave 1 is cleared (both rows arrive together),
+    // right under the Mortar, where later rows never push it. Bought, it stays (BUILT) until the panel closes: a row never
+    // vanishes under the finger
+    var m2 = false;
+    if (Sim.canSecond && Sim.canSecond(s) && (s.highestCleared || 0) >= 1) { m2 = true; m2Shown = true; }
+    else if (m2Shown && tab === 'up' && Sim.built(s, 'mortar2')) m2 = true;
+    else m2Shown = false;
+    if (m2) out.splice(out.indexOf('mortar') + 1, 0, 'mortar2');
     return out;
   }
+  var m2Shown = false;
   function isBuilt(s, k) {
     if (k === 'defense') return true;
+    if (k === 'mortar2') return false;   // drawn as a build to the end (BUILT once bought, see maxed)
     if (W2 && W2.isW2 && W2.isW2(k)) return (s.levels[k] || 0) > 0;
     return Sim.built(s, k);
   }
@@ -362,6 +373,7 @@
   function capOf(s, k) { if (k === 'defense') return (D.enemies2.def && D.enemies2.def.max) || Infinity; return Sim.levelCap(s, k); }
   function maxed(s, k) {
     if (k === 'defense') return E2.defMaxed(s);
+    if (k === 'mortar2') return Sim.built(s, 'mortar2');
     return isBuilt(s, k) && (s.levels[k] || 0) >= Sim.levelCap(s, k);
   }
   function canBuy(s, k) { return !maxed(s, k) && s.scrap >= costOf(s, k); }
@@ -383,9 +395,10 @@
   }
   function mounts(s, k) { return W2 && W2.isW2 && W2.isW2(k) ? W2.mountCount(s, k) : Sim.mountCount(s, k); }
   // the next level that adds another gun of this defense: { n: the gun it adds, at: that level, from: the last such level }
-  function gunStep(k, L) {
+  function gunStep(k, L, s) {
     var tb = (D.mounts && D.mounts[k]) || (D.mounts2 && D.mounts2[k]); if (!tb) return null;
-    var have = 0, from = 0; for (var i = 0; i < tb.length; i++) { if (L >= tb[i]) { have++; from = tb[i]; } else return { n: i + 1, at: tb[i], from: from }; }
+    var plus = k === 'mortar' && s && Sim.built(s, 'mortar2') ? 1 : 0;   // a second Mortar bought: every milestone adds the next one
+    var have = 0, from = 0; for (var i = 0; i < tb.length; i++) { if (L >= tb[i]) { have++; from = tb[i]; } else return i + 1 + plus > tb.length ? null : { n: i + 1 + plus, at: tb[i], from: from }; }
     return null;
   }
   // the exact changes the next level makes: [label, now, next] (the sim's own formulas, as on the gun card)
@@ -455,7 +468,7 @@
     var t = { k: k, sec: sec, btn: b, art: sec.querySelector('.dart'), nm: sec.querySelector('.nm'), lvl: sec.querySelector('.lvl'), lbar: sec.querySelector('.lbar'), lb: sec.querySelector('.lb'), ng: sec.querySelector('.ng'),
       lbarI: sec.querySelector('.lbar i'), st: sec.querySelector('.st'), tg: sec.querySelector('.tg'), bi: b.querySelector('.bi'), bl: b.querySelector('.bl'),
       mk: b.querySelector('.mk'), ct: b.querySelector('em'), sv: b.querySelector('.sv i') };
-    t.art.innerHTML = k === 'defense' ? '<svg viewBox="0 0 28 28">' + G.defense + '</svg>' : SPR[k] ? sprite(k, ICO * 0.86) : '<svg viewBox="0 0 28 28">' + G.star + '</svg>';
+    t.art.innerHTML = k === 'mortar2' ? sprite('mortar', ICO * 0.86) : k === 'defense' ? '<svg viewBox="0 0 28 28">' + G.defense + '</svg>' : SPR[k] ? sprite(k, ICO * 0.86) : '<svg viewBox="0 0 28 28">' + G.star + '</svg>';
     t.dn = sec.querySelector('.dn'); sec._pt = t.art;   // the details bubble points at the picture
     bindHold(t);
     // a target chip sets the preference (Target Orders), never buys
@@ -471,7 +484,7 @@
     sec.addEventListener('click', function (ev) {
       if (ev.target.closest && (ev.target.closest('.buy') || ev.target.closest('.tg'))) return;
       var was = curK === k; showSec(k);
-      if (ev.target.closest && (ev.target.closest('.dart') || ev.target.closest('.dn'))) { if (!was || !bub.on) toggleBubble({ kind: 'gun', k: k }, t.sec); else closeBubble(); }
+      if (ev.target.closest && (ev.target.closest('.dart') || ev.target.closest('.dn'))) { if (!was || !bub.on) toggleBubble({ kind: 'gun', k: k === 'mortar2' ? 'mortar' : k }, t.sec); else closeBubble(); }
     });
     tiles[k] = t;
     return t;
@@ -596,12 +609,12 @@
       t._b = b;
       // level / cap on the right of the first line, the name in what is left (short name if the long one does not fit)
       var lvRoom = Math.min(70, Math.floor(R.mid * 0.42));
-      if (b) lvlHtml(t.lvl, L >= 10000 ? fmt(L) : L, fin ? cp : 0, lvRoom); else { setHtml(t.lvl, '<svg viewBox="0 0 16 16">' + I16.plus + '</svg>'); t.lvl.removeAttribute('data-room'); }
+      if (b) lvlHtml(t.lvl, L >= 10000 ? fmt(L) : L, fin ? cp : 0, lvRoom); else { setHtml(t.lvl, k === 'mortar2' ? '' : '<svg viewBox="0 0 16 16">' + I16.plus + '</svg>'); t.lvl.removeAttribute('data-room'); }   // (the 2nd Mortar's row: the tutorial arrow points in from there)
       var lvW = b ? measure((L >= 10000 ? fmt(L) : String(L)) + (fin ? ' / ' + cp : ''), parseFloat(t.lvl.style.fontSize) || 14, 0) : 16;
       var nRoom = R.mid - lvW - 6, nm = title(k).toUpperCase(); if (!fitPx(nm, nRoom, 14, 11, 0.1)) nm = SHORT[k] || nm;
       fitText(t.nm, nm, nRoom, 14, 11, 0.1);
       // the bar fills toward the next gun of this defense when there is one (label: GUN 2 AT 10), else toward the level cap
-      var gs = b ? gunStep(k, L) : null, showBar = b && (gs || fin);
+      var gs = b ? gunStep(k, L, s) : null, showBar = b && (gs || fin);
       setCls(t.lb, 'hidden', !showBar);
       if (showBar) {
         var lf = (gs ? Math.max(0, Math.min(1, (L - gs.from) / Math.max(1, gs.at - gs.from))) : Math.max(0, Math.min(1, L / Math.max(1, cp)))).toFixed(3);
@@ -614,7 +627,9 @@
       t._gn = gs ? gs.n : t._gn;
       // the one stat the next purchase changes, exact (the rest is in the details: tap the picture)
       var rows = '';
-      if (mx) {
+      if (k === 'mortar2') {
+        var gm = mounts(s, 'mortar'); rows = mx ? oneRow('Guns', String(gm), R.row, 13) : rowHtml('Guns', String(gm), String(gm + 1), R.row, 13);
+      } else if (mx) {
         var nl = k === 'defense' ? 0 : capLv(s, k);
         rows = nl ? rowHtml('CAP AT LEVEL ' + CMD.wave(nl), String(L), String(CMD.entry(nl).cap[k]), R.row, 13) : '';
       } else if (!b) {
@@ -631,7 +646,7 @@
       var free = !b && !mx && c === 0, tag = mx ? '' : !b ? 'BUILD' : pl.m !== 1 ? '×' + pl.n : '';
       if (tag) { fitText(t.bl, tag, free ? 90 : 46, free ? 14 : 12, 10, 0.1); setCls(t.bl, 'hidden', false); } else { setText(t.bl, ''); setCls(t.bl, 'hidden', true); }
       var room = mx ? R.buy : R.buy - (tag ? measure(tag, parseFloat(t.bl.style.fontSize) || 12, 0.1) + 6 : 20) - 13;
-      if (mx) fitText(t.ct, 'MAX', room, 14, 11, 0.12); else fitText(t.ct, free ? '' : fmt(c), room, 17, 10, 0);
+      if (mx) fitText(t.ct, k === 'mortar2' ? 'BUILT' : 'MAX', room, 14, 11, 0.12); else fitText(t.ct, free ? '' : fmt(c), room, 17, 10, 0);
       if (t._free !== free) { t._free = free; t.mk.style.display = free ? 'none' : ''; }   // the first Mortar costs nothing: just BUILD
       setCls(t.btn, 'can', can); setCls(t.btn, 'poor', !can && !mx); setCls(t.btn, 'max', mx);
       setCls(t.sec, 'new', !b && !seenNew[k]);
@@ -1061,7 +1076,7 @@
   function closeSheet() {
     if (!tab) return;
     if (tab === 'up') { upScroll = listBox.scrollTop || 0; releaseCam(); }
-    tab = ''; curK = ''; tapK = ''; revealed = ''; closeBubble(); stopHold(); endDrag(); applyTab();
+    tab = ''; m2Shown = false; curK = ''; tapK = ''; revealed = ''; closeBubble(); stopHold(); endDrag(); applyTab();
   }
   function applyTab() {
     setCls(tabUp, 'on', tab === 'up'); setCls(tabRes, 'on', tab === 'res');

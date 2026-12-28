@@ -18,7 +18,7 @@ function cmdHas(meta, k) { return !cmdOn() || CMD.has(meta, k); }
 function unlocked(s, k) { return cmdHas(s && s.meta, k); }
 // Station and Railgun are built with their first purchase once unlocked (the Mortar is always there); off: all built
 // the very first Mortar of a new save is built by the player (free, the tutorial's first act): meta.mortarDue until then
-function built(s, wp) { if (wp === 'mortar') return !(s.meta && s.meta.mortarDue); if (!cmdOn() || (wp !== 'station' && wp !== 'railgun')) return true; return !!(s.built && s.built[wp]) && unlocked(s, wp); }
+function built(s, wp) { if (wp === 'mortar') return !(s.meta && s.meta.mortarDue); if (wp === 'mortar2') return !!(s.built && s.built.mortar2); if (!cmdOn() || (wp !== 'station' && wp !== 'railgun')) return true; return !!(s.built && s.built[wp]) && unlocked(s, wp); }
 function levelCap(s, wp) { return cmdOn() ? CMD.cap(s.meta, wp) : Infinity; }
 
 function rnd(s) { s.seed = (s.seed * 1664525 + 1013904223) >>> 0; return s.seed / 4294967296; }
@@ -68,7 +68,7 @@ function newRun(meta, warp) {
     mortarCd: 0.5, mortarCount: 0, mortarRR: 0, novaCd: 20, sunCd: 30, sweep: null, orbitalCd: 4, cannonCd: 1,
     leakedThisWave: false, waveScrap: 0, overrun: false, events: [], nextId: 1, highestCleared: 0,
     eshots: [], eshotSeq: 0, built: {} };
-  s.meta = meta; if (CMD) { CMD.ensure(meta); for (const k in meta.cmd.built) if (k === 'station' || k === 'railgun') s.built[k] = 1; }   // built once: built in every run
+  s.meta = meta; if (CMD) { CMD.ensure(meta); for (const k in meta.cmd.built) if (k === 'station' || k === 'railgun' || k === 'mortar2') s.built[k] = 1; }   // built once: built in every run (the second Mortar too)
   s.shield = newShield(s);
   syncDrones(s);
   if (warp > 1) applyWarp(s, warp);   // warp start: begin at wave `warp` with modelled scrap and levels
@@ -87,9 +87,19 @@ function wpMult(s, wp) {
 // start small: the first levels cost less (x costEarly.f0 at level 0, back to full price by costEarly.until), so the opening buys come fast
 function costEarly(L) { const E = D.power.costEarly; return E && L < E.until ? E.f0 + (1 - E.f0) * (L / E.until) : 1; }
 function upgradeCost(s, wp) { if (wp === 'mortar' && !built(s, wp)) return 0;   // the first Mortar is free
+  if (wp === 'mortar2') return D.weapons.mortar.second || 15;   // the second Mortar: one flat price, bought once a run
   const L = s.levels[wp] || 0, W = D.weapons[wp]; if (L === 0 && W && W.cost0) return W.cost0;   // the very first upgrade comes within seconds of the first kills
   return Math.ceil((D.weapons[wp] || D.weapons2[wp]).costBase * Math.pow(D.power.costGrowth, L) * costEarly(L)); }
-function buy(s, wp) { if (W2 && W2.isW2(wp)) { if (!W2.unlocked(s.meta, wp)) return false; W2.ensure(s); }   // weapons 4-7: only once unlocked
+// the second Mortar (Bridger 2026-12-28: "give them $$ to purchase a second mortar"): bought once, kept for every run, an extra gun on top of
+// the level milestones (data.js mounts), so the next one still comes at level 10. Kept in s.built, saved with the run.
+function canSecond(s) { return built(s, 'mortar') && !built(s, 'mortar2') && mountCount(s, 'mortar') < 6; }
+function buySecond(s) { if (!canSecond(s)) return false; const c = upgradeCost(s, 'mortar2'); if (s.scrap < c) return false;
+  s.scrap -= c; (s.built || (s.built = {})).mortar2 = 1; if (s.meta && s.meta.cmd) (s.meta.cmd.built || (s.meta.cmd.built = {})).mortar2 = 1; const had = new Set((s.mounts || []).map(m => m.id)); layoutMounts(s);
+  s.events.push({ k: 'build', wp: 'mortar2' });
+  for (const m of s.mounts) if (m.wp === 'mortar' && !had.has(m.id) && m.id <= 2) s.events.push({ k: 'mount', wp: 'mortar', id: m.id });   // (layoutGround announces ids past 2 itself)
+  return true; }
+function buy(s, wp) { if (wp === 'mortar2') return buySecond(s);
+  if (W2 && W2.isW2(wp)) { if (!W2.unlocked(s.meta, wp)) return false; W2.ensure(s); }   // weapons 4-7: only once unlocked
   if (!unlocked(s, wp)) return false;   // Command Core: not open yet
   if (!built(s, wp)) { const b = upgradeCost(s, wp); if (s.scrap < b) return false;   // the first purchase builds it (costs what level 1 would)
     s.scrap -= b; (s.built || (s.built = {}))[wp] = 1; if (wp === 'mortar') delete s.meta.mortarDue; if (s.meta.cmd) (s.meta.cmd.built || (s.meta.cmd.built = {}))[wp] = 1; s.events.push({ k: 'build', wp }); if (wp === 'station') syncDrones(s); layoutMounts(s); return true; }
@@ -405,6 +415,7 @@ function pickClusters(s, n, rad, range, ground, mount) {
   return out;
 }
 function mountCount(s, wp) { if (!built(s, wp)) return 0; const L = D.mounts && D.mounts[wp]; if (!L) return 1; let n = 0; for (const t of L) if (s.levels[wp] >= t) n++;
+  if (wp === 'mortar' && built(s, 'mortar2')) n = Math.min(L.length, n + 1);   // the second Mortar, bought
   return Math.max(1, Math.min(n, cmdOn() ? CMD.mounts(s.meta, wp) : Infinity)); }   // Command Core: most emplacements at this level
 // Lay the emplacements out around the planet. Each weapon spaces its own guns exactly evenly (two face each other,
 // three make a triangle, four a cross...), so every type covers the whole rim. The types are then turned against each
@@ -1014,7 +1025,7 @@ function restoreRun(meta, p0) {
   s.wave = Math.max(0, n(p.wave, 0) | 0); s.highestCleared = Math.max(0, Math.min(s.wave, n(p.hc, s.wave) | 0));
   s.scrap = Math.max(0, n(p.scrap, 0)); s.earned = Math.max(s.scrap, n(p.earned, 0)); s.t = Math.max(0, n(p.t, 0));
   s.warp = Math.max(0, n(p.warp, 0) | 0); if (s.warp > 1) s.earned0 = warpScrap(s.warp);   // (the warp's head start isn't earned by play: away pay leaves it out)
-  if (p.built && typeof p.built === 'object') for (const k of ['station', 'railgun']) if (p.built[k]) s.built[k] = 1;   // Command Core builds
+  if (p.built && typeof p.built === 'object') for (const k of ['station', 'railgun', 'mortar2']) if (p.built[k]) s.built[k] = 1;   // Command Core builds, the second Mortar
   if (n(p.def, 0) > 0) s.defense = Math.max(0, n(p.def, 0) | 0);   // Defense level (enemies2.js)
   if (p.levels) for (const wp in p.levels) if (D.weapons[wp] || (D.weapons2 && D.weapons2[wp])) s.levels[wp] = Math.max(0, n(p.levels[wp], 0) | 0);
   if (W2 && typeof W2.ensure === 'function' && Object.keys(s.levels).some(wp => W2.isW2 && W2.isW2(wp))) W2.ensure(s);
@@ -1064,6 +1075,6 @@ const API = { init(d) { D = d; if (CMD) CMD.init(d);
     if (E2) E2.bind(d, Object.assign({ rnd, hpm, eDmg, spawnBot, enemyGun, mountSees, planetHit, zoneAt }, cm)); }, bossType, buildMortar, newMeta, newRun, step, buy, upgradeCost, doPrestige, prestigeValue, spFor, buyTier, tierCost, setPick, has,
   waveList, upcoming, mortarRange, warpWave, warpScrap, awayScrap, warpCredit, nextPayWave, runSnapshot, saveState, restoreRun, resolveWave, wpMult, prestigePower, hpm, rwm, droneCount, syncDrones, stationPos, layoutMounts, mountCount, nearestMount,
   mountXY, mountSees, seenBy, spinOf, zoneAt, clearLine, stationSees, railRange, mortarRate, railEvery, rampCount, rampSpeed, shieldMax, eDmg,
-  pref, setPref, cyclePref, PREFS, waveSquads, unlocked, cmdHas, cmdOn, built, levelCap, get CMD() { return CMD; } };
+  pref, setPref, cyclePref, PREFS, waveSquads, unlocked, cmdHas, cmdOn, built, levelCap, canSecond, get CMD() { return CMD; } };
 if (typeof module !== 'undefined') module.exports = API; else root.SDSim = API;
 })(this);

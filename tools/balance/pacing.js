@@ -40,6 +40,7 @@ function career(G, o) {
       if ((shop -= dt) <= 0) { shop = cas ? 6 + 8 * R() : 0.5;
         for (let n = 0; n < 60; n++) { const c = [];
           for (const k of Object.keys(s.levels)) { if (o.ban && o.ban.includes(k)) continue; if (!Sim.unlocked(s, k)) continue; const p = Sim.upgradeCost(s, k); if (p <= s.scrap) c.push([p, k]); }
+          if (!(o.ban && o.ban.includes('mortar2')) && Sim.canSecond && Sim.canSecond(s) && (s.highestCleared || 0) >= 1 && Sim.upgradeCost(s, 'mortar2') <= s.scrap) c.push([Sim.upgradeCost(s, 'mortar2'), 'mortar2']);   // the tutorial hands every new player this one
           if (!(o.ban && o.ban.includes('defense')) && E2.defOpen(s) && E2.defCost(s) <= s.scrap) c.push([E2.defCost(s), 'defense']);
           if (!c.length) break; c.sort((a, b) => a[0] - b[0]);
           let k = c[0][1]; if (o.player === 'casual' && R() < 0.5) k = c[Math.floor(R() * c.length)][1];
