@@ -111,11 +111,11 @@
   function fireAt() { return pulse(); }
 
   /* ---------- taps on the field ---------- */
-  var ptrs = {}, nPtr = 0, multi = false;
+  var ptrs = {}, nPtr = 0, multi = false, lastId = null;
   function local(ev) { var r = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { left: 0, top: 0 }; return { x: ev.clientX - (r.left || 0), y: ev.clientY - (r.top || 0) }; }
   function nowMs() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
   canvas.addEventListener('pointerdown', function (ev) {
-    var p = local(ev); ptrs[ev.pointerId] = { x0: p.x, y0: p.y, x: p.x, y: p.y, t0: nowMs() }; nPtr++;
+    var p = local(ev); if (!ptrs[ev.pointerId]) nPtr++; ptrs[ev.pointerId] = { x0: p.x, y0: p.y, x: p.x, y: p.y, t0: nowMs() }; lastId = ev.pointerId;
     if (nPtr > 1) multi = true;
   });
   canvas.addEventListener('pointermove', function (ev) { var q = ptrs[ev.pointerId]; if (!q) return; var p = local(ev); q.x = p.x; q.y = p.y; });
@@ -130,6 +130,13 @@
   }
   ['pointerup', 'pointercancel'].forEach(function (n) { canvas.addEventListener(n, up); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { ptrs = {}; nPtr = 0; multi = false; } });   // as in camera.js
+  // the fingers on the glass are the truth (as in camera.js): a lift another layer ate must not leave a finger "down", which
+  // made every later tap count as part of a two-finger gesture and do nothing
+  ['touchstart', 'touchend', 'touchcancel'].forEach(function (n) { window.addEventListener(n, function (e) {
+    var t = e.touches; if (!t) return;
+    if (t.length === 0) { ptrs = {}; nPtr = 0; multi = false; }
+    else if (n === 'touchstart' && t.length === 1 && nPtr > 1 && lastId !== null && ptrs[lastId]) { var k = ptrs[lastId]; ptrs = {}; ptrs[lastId] = k; nPtr = 1; multi = false; }
+  }, { capture: true, passive: true }); });
   function view() { var R = window.SDRender; return R && R.getView ? R.getView() : null; }
   function toWorld(sx, sy) { var R = window.SDRender; if (R && R.screenToWorld) return R.screenToWorld(sx, sy); var C2 = window.SDCamera; return C2 && C2.screenToWorld ? C2.screenToWorld(sx, sy) : { x: sx, y: sy }; }
   // what is under a world point: the nearest bot / gun / station inside its touch radius
@@ -146,11 +153,15 @@
       var sp = Sim.stationPos(s, w), r3 = 18 / k + 5, d3 = Math.hypot(sp.x - wx, sp.y - wy) / r3; if (d3 <= 1 && d3 * 1.1 < bd) { bd = d3 * 1.1; best = { kind: 'station', which: w }; } }
     return best;
   }
+  function spendTap() { if (window.SDCamera && window.SDCamera.tapSpent) window.SDCamera.tapSpent(); }
+  function nearBot(s, wx, wy) { var v = view(), k = v && v.K > 0 ? v.K : 1; for (var i = 0; i < s.bots.length; i++) if (s.bots[i].hp > 0 && Math.hypot(s.bots[i].x - wx, s.bots[i].y - wy) < 40 / k) return true; return false; }
   function tapAt(sx, sy) {
     var s = cur(); if (!live()) return;
     var w = toWorld(sx, sy);
     var hit = pickAt(s, w.x, w.y);
+    if (!hit && nearBot(s, w.x, w.y)) spendTap();   // a near miss on a moving enemy was still aimed at it
     if (!hit) { closeCard(); return; }
+    spendTap();   // a tap on an enemy or a gun is never half of a double-tap zoom
     if (hit.kind === 'bot') { sel = { kind: 'bot', bot: hit.bot }; if (focusOn()) K.setFocus(s, hit.bot); }
     else sel = hit;
     selT = 0;
