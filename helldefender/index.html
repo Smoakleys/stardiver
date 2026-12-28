@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Helldefender</title>
+<meta name="claude:search" content="Helldefender is a 3D wall defense game for phones. You pull back a slingshot on top of a concrete wall to lob shots at an army of walking robots, then evolve it into bombards, mortars, rocket pods and a hellbomb launcher. Dusty warzone at golden hour, robots blown apart into scrap. Similar to slingshot and castle defense mobile games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a0503">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<canvas id="ov"></canvas>
+
+<div id="hud" class="off">
+  <div id="top">
+    <div id="wallBox" class="pill">
+      <svg viewBox="0 0 24 24" class="ic"><path d="M3 21V9h3V6h3v3h2V6h2v3h2V6h3v3h3v12z" fill="currentColor"/></svg>
+      <div class="bar"><i id="wallFill"></i></div>
+    </div>
+    <div id="waveBox">
+      <div id="waveN">WAVE 1</div>
+      <div class="bar thin"><i id="waveFill"></i></div>
+    </div>
+    <div id="goldBox" class="pill">
+      <svg viewBox="0 0 24 24" class="ic gold"><circle cx="12" cy="12" r="9" fill="currentColor"/><path d="M12 6.5v11M9 9.5h4.5a2 2 0 0 1 0 4h-3a2 2 0 0 0 0 4H15" stroke="#5a3a00" stroke-width="1.8" fill="none"/></svg>
+      <b id="gold">0</b>
+    </div>
+  </div>
+  <div id="boss" class="hidden"><span>Titan</span><div class="bar"><i id="bossFill"></i></div></div>
+  <button id="look" aria-label="Look"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.5-1.1-.3-.3-.5-.7-.5-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4-4-7.6-9-7.6zM6.5 12a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z" fill="currentColor"/></svg></button>
+  <button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24"><path id="muteP" d="M4 9v6h4l5 4V5L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z" fill="currentColor"/></svg></button>
+  <div id="weapon"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" class="trk"/><circle id="reload" cx="20" cy="20" r="17" class="rl"/></svg><span id="weaponName">Slingshot</span></div>
+  <button id="strike" class="hidden" aria-label="Strike">
+    <svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="35" class="trk"/><circle id="strikeRing" cx="40" cy="40" r="35" class="rl"/></svg>
+    <span id="strikeIc"></span>
+  </button>
+  <div id="hand" class="hidden"><svg viewBox="0 0 48 48"><circle cx="24" cy="12" r="9" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="2.5"/><path d="M24 22v14m-6-6 6 6 6-6" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div id="tip" class="hidden"></div>
+</div>
+
+<div id="banner" class="hidden"><div id="bannerT"></div><div id="bannerS"></div></div>
+<div id="flash"></div>
+
+<div id="title">
+  <h1><span>HELL</span>DEFENDER</h1>
+  <p id="titleSub">Hold the wall.</p>
+  <button id="play" class="big">DEFEND</button>
+  <div id="looks"><button data-l="0">Dusk</button><button data-l="1">Night</button><button data-l="2">Arcade</button></div>
+</div>
+
+<div id="shop" class="hidden">
+  <div id="shopHead"><div><b id="shopT">Wave 1 cleared</b><span id="shopS"></span></div></div>
+  <div id="evolve"></div>
+  <div id="cards"></div>
+  <button id="fight" class="big">WAVE 2</button>
+</div>
+
+<div id="loading">Loading…</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
