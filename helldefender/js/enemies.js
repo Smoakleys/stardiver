@@ -49,8 +49,11 @@ function walkerRig(o = {}) {
   const leg = [
     put(rb(0.17, 0.42, 0.2, 0.06), P, 0, -0.2, 0),
     put(cyl(0.08, 0.08, 0.2, 10), GUN, 0, -0.44, 0, 0, 0, Math.PI / 2),
-    put(rb(0.15, 0.44, 0.19, 0.05), A, 0, -0.68, 0.02),
-    put(rb(0.2, 0.08, 0.34, 0.03), DARK, 0, -0.93, 0.06),
+  ];
+  // the shin hangs from the knee, so it can bend on the swing
+  const shin = [
+    put(rb(0.15, 0.44, 0.19, 0.05), A, 0, -0.24, 0.02),
+    put(rb(0.2, 0.08, 0.34, 0.03), DARK, 0, -0.49, 0.06),
   ];
   const arm = [
     put(cyl(0.07, 0.07, 0.16, 10), GUN, 0, 0, 0, 0, 0, Math.PI / 2),
@@ -64,14 +67,16 @@ function walkerRig(o = {}) {
     { kind: 'head', pivot: [0, 1.76, 0.02], body: head, glow: headGlow },
     { kind: 'legL', pivot: [-0.15, 0.98, 0], body: leg },
     { kind: 'legR', pivot: [0.15, 0.98, 0], body: leg.map(g => g.clone()) },
+    { kind: 'shinL', pivot: [-0.15, 0.54, 0], body: shin },
+    { kind: 'shinR', pivot: [0.15, 0.54, 0], body: shin.map(g => g.clone()) },
     { kind: 'armL', pivot: [-0.44, 1.56, 0], body: arm, glow: armGlow },
     { kind: 'armR', pivot: [0.44, 1.56, 0], body: arm.map(g => g.clone()), glow: armGlow.map(g => g.clone()) },
   ];
   if (o.shield) {
-    parts[4].body = [...arm.map(g => g.clone()),
+    parts.find(p => p.kind === 'armL').body = [...arm.map(g => g.clone()),
       put(rb(0.08, 1.05, 0.7, 0.04), o.shield, -0.12, -0.3, 0.3),
       put(rb(0.1, 0.9, 0.04, 0.02), HAZ, -0.12, -0.3, 0.66)];
-    parts[4].glow = [put(rb(0.09, 0.06, 0.5, 0.01), EYE, -0.17, 0.05, 0.3)];
+    parts.find(p => p.kind === 'armL').glow = [put(rb(0.09, 0.06, 0.5, 0.01), EYE, -0.17, 0.05, 0.3)];
   }
   return parts;
 }
@@ -273,7 +278,35 @@ export class Horde {
     return best;
   }
 
+  // Robots keep their distance: a spatial hash pushes overlapping walkers apart.
+  separate() {
+    const cell = 2.5, grid = new Map();
+    for (const e of this.all) {
+      e.px = 0; e.pz = 0;
+      if (e.dead || (e.state !== 'walk' && e.state !== 'attack')) continue;
+      const k = Math.floor(e.x / cell) + ',' + Math.floor(e.z / cell);
+      let b = grid.get(k); if (!b) grid.set(k, b = []); b.push(e);
+    }
+    for (const e of this.all) {
+      if (e.dead || (e.state !== 'walk' && e.state !== 'attack')) continue;
+      const cx = Math.floor(e.x / cell), cz = Math.floor(e.z / cell);
+      for (let ix = -1; ix <= 1; ix++) for (let iz = -1; iz <= 1; iz++) {
+        const b = grid.get((cx + ix) + ',' + (cz + iz)); if (!b) continue;
+        for (const o of b) {
+          if (o === e) continue;
+          const dx = e.x - o.x, dz = e.z - o.z, d2 = dx * dx + dz * dz, rr = (e.d.r + o.d.r) * 0.85;
+          if (d2 >= rr * rr || d2 < 1e-6) continue;
+          const d = Math.sqrt(d2), push = (rr - d) / rr * 4 * (o.d.mass / (e.d.mass + o.d.mass)) * 2;
+          e.px += dx / d * push;
+          // at the wall they only spread sideways; walking they also queue up behind
+          if (e.state === 'walk') e.pz += Math.min(0, dz / d * push);
+        }
+      }
+    }
+  }
+
   update(dt) {
+    this.separate();
     let wallDmg = 0; const burnKills = []; let attackers = 0;
     for (let i = this.all.length - 1; i >= 0; i--) {
       const e = this.all[i];
@@ -287,12 +320,21 @@ export class Horde {
         e.phase += dt * e.speed * (e.type === 'runner' ? 2.6 : 2.2) / Math.sqrt(e.d.s);
         // gunners stop mid-field and shoot at the wall from there
         const stopZ = e.d.range ? -(e.d.range + e.slot * 4) : STOP_Z - e.d.r - e.slot;
+        // steer: head for its own spot on the wall along a gentle weave, turning to face where it walks
         const near = Math.min(1, Math.max(0, (e.z + 60) / 60));
-        e.x += (e.tx - e.x) * Math.min(1, dt * 0.9 * near * near);
-        e.z += e.speed * dt;
+        const weave = Math.sin(e.z * 0.12 + e.seed) * 0.25 * (1 - near * 0.7);
+        const want = THREE.MathUtils.clamp((e.tx - e.x) * 0.35 * near, -0.6, 0.6) + weave;
+        e.hx = (e.hx || 0) + (want - (e.hx || 0)) * Math.min(1, dt * 3);
+        const sp = e.speed, len = Math.hypot(e.hx, 1);
+        e.x += e.hx / len * sp * dt + (e.px || 0) * dt;
+        e.z += 1 / len * sp * dt + (e.pz || 0) * dt;
+        const face = Math.atan2(e.hx, 1);
+        e.ry += (face - e.ry) * Math.min(1, dt * 6);
         if (e.z >= stopZ) { e.z = stopZ; e.state = 'attack'; e.phase = Math.random() * 6; }
       } else if (e.state === 'attack') {
         e.phase += dt * 7;
+        e.ry += (0 - e.ry) * Math.min(1, dt * 6);
+        e.x += (e.px || 0) * dt;
         wallDmg += e.d.dps * dt; attackers++;
       } else if (e.state === 'stagger') {
         e.stun -= dt;
@@ -332,6 +374,12 @@ export class Horde {
     if (walking) {
       const sw = Math.sin(ph) * (e.type === 'brute' || e.type === 'lord' ? 0.45 : 0.6);
       if (k === 'legL') rx = sw; else if (k === 'legR') rx = -sw;
+      else if (k === 'shinL' || k === 'shinR') {
+        // follow the thigh to the knee, then bend the knee while the leg swings forward
+        const a = k === 'shinL' ? sw : -sw, c = Math.cos(ph) * (k === 'shinL' ? -1 : 1);
+        oy = 0.44 - 0.44 * Math.cos(a); oz = -0.44 * Math.sin(a);
+        rx = a + Math.max(0, c) * 0.9;
+      }
       else if (k === 'armL') rx = -sw * 0.4 - (e.type === 'knight' ? 0.3 : 0.1);
       else if (k === 'armR') rx = sw * 0.4 - 0.1;
       else if (k === 'legFL' || k === 'legBR') rx = sw * 0.9; else if (k === 'legFR' || k === 'legBL') rx = -sw * 0.9;

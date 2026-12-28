@@ -845,5 +845,6 @@ window.HD = {
   // advance the game by ms in 60 fps steps; only the last step is drawn unless draw=true
   advance(ms, draw = false) { const n = Math.max(1, Math.round(ms / (1000 / 60))); for (let i = 0; i < n; i++) { MANUAL.t += 1000 / 60; MANUAL.skipRender = !draw && i < n - 1; frame(MANUAL.t); } MANUAL.skipRender = false; },
   S, get save() { return save; }, horde, fx, game, fire, startWave, pull, persist, callStrike, THREE,
+  cam(p, l) { camTarget = { pos: new THREE.Vector3(...p), look: new THREE.Vector3(...l), k: 60 }; },
   setTier(k) { save.tier = k; setLauncher(k); },
   clump(n, z, type = 'imp') { for (let i = 0; i < n; i++) horde.spawn(type, (Math.random() - 0.5) * 8, z + (Math.random() - 0.5) * 8, 1).rise = 0; }, reset() { save = fresh(); persist(); location.reload(); } };
