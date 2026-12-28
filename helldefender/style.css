@@ -69,7 +69,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 /* Title */
 #title { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: radial-gradient(ellipse at 50% 40%, rgba(40, 6, 2, .2), rgba(20, 3, 1, .75)); transition: opacity .5s; padding-bottom: 8vh; }
 #title.gone { opacity: 0; pointer-events: none; }
-#title h1 { margin: 0; font: 700 clamp(40px, 12vw, 110px)/0.8 Teko, Impact, 'Arial Narrow', sans-serif; letter-spacing: 2px; color: #fff1dc; text-shadow: 0 5px 0 #4a0a02, 0 0 50px rgba(255, 70, 10, .7); }
+#title h1 { margin: 0; font: 700 clamp(38px, 11vw, 110px)/0.8 Teko, Impact, 'Arial Narrow', sans-serif; letter-spacing: 2px; color: #fff1dc; text-shadow: 0 5px 0 #4a0a02, 0 0 50px rgba(255, 70, 10, .7); }
 #title h1 span { color: #ff5a1c; }
 #title p { margin: 0 0 22px; font: 500 24px/1 Teko, sans-serif; letter-spacing: 3px; color: #ffb890; }
 .big { font: 700 32px/1 Teko, sans-serif; letter-spacing: 2px; padding: 14px 44px 9px; border-radius: 14px; background: linear-gradient(#ff7a2a, #d8300c); box-shadow: 0 5px 0 #6a1404, 0 10px 30px rgba(255, 70, 10, .4); color: #fff; text-shadow: 0 2px 0 #7a1a04; transition: transform .08s, box-shadow .08s; }
@@ -120,3 +120,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #loading.gone { opacity: 0; pointer-events: none; }
 @media (min-aspect-ratio: 1/1) { #shop { border-radius: 22px 22px 0 0; } }
 @media (prefers-reduced-motion: reduce) { #hand, #strike.ready, .card.hint { animation: none; } }
+#look { position: absolute; right: 10px; top: calc(env(safe-area-inset-top) + 52px); width: 34px; height: 34px; border-radius: 50%; background: rgba(20, 5, 3, .55); border: 1px solid var(--edge); pointer-events: auto; display: grid; place-items: center; }
+#look svg { width: 20px; height: 20px; color: #e8d8cc; }
+#looks { display: flex; gap: 8px; margin-top: 16px; }
+#looks button { font: 600 20px/1 Teko, sans-serif; letter-spacing: 1px; color: #ffdcc4; padding: 8px 14px 6px; border-radius: 999px; background: rgba(20, 5, 3, .55); border: 1px solid rgba(255, 160, 110, .35); }
+#looks button.on { background: #ffb040; color: #2a1206; border-color: #ffd080; }

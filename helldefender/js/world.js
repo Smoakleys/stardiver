@@ -78,29 +78,29 @@ export function buildWorld(scene, renderer) {
 
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uT: { value: 0 } },
+    uniforms: { uT: { value: 0 }, uHor: { value: new THREE.Color(0.86, 0.46, 0.30) }, uMid: { value: new THREE.Color(0.46, 0.30, 0.32) }, uTop: { value: new THREE.Color(0.12, 0.11, 0.17) }, uSunC: { value: new THREE.Color(1.0, 0.55, 0.25) }, uSD: { value: new THREE.Vector3(0.55, 0.06, -1.0).normalize() }, uCl: { value: 0.55 } },
     vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
-    fragmentShader: `varying vec3 vP; uniform float uT;
+    fragmentShader: `varying vec3 vP; uniform float uT; uniform vec3 uHor, uMid, uTop, uSunC, uSD; uniform float uCl;
       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       void main(){
         float y = vP.y;
-        vec3 hor = vec3(0.86,0.46,0.30), mid = vec3(0.46,0.30,0.32), top = vec3(0.12,0.11,0.17);
+        vec3 hor = uHor, mid = uMid, top = uTop;
         vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, y));
         c = mix(c, top, smoothstep(0.15, 0.6, y));
-        vec3 sd = normalize(vec3(0.55, 0.06, -1.0));
+        vec3 sd = uSD;
         float d = max(0.0, dot(vP, sd));
-        c += vec3(1.0,0.55,0.25) * pow(d, 10.0) * 0.7 + vec3(1.0,0.85,0.6) * smoothstep(0.9990, 0.9994, d);
+        c += uSunC * pow(d, 10.0) * 0.7 + mix(uSunC, vec3(1.0), 0.6) * smoothstep(0.9990, 0.9994, d);
         vec2 q = vP.xz/(y+0.25)*1.6 + vec2(uT*0.01, 0.0);
         float cl = n(q*vec2(0.7,2.5))*0.6 + n(q*vec2(1.6,5.0))*0.4;
-        c = mix(c, c*vec3(0.55,0.48,0.5), smoothstep(0.45,0.8,cl)*smoothstep(0.02,0.25,y));
+        c = mix(c, c*vec3(uCl), smoothstep(0.45,0.8,cl)*smoothstep(0.02,0.25,y));
         gl_FragColor = vec4(c,1.0);
       }`,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(480, 32, 16), skyMat);
   scene.add(sky);
 
-  scene.add(new THREE.HemisphereLight(0xc8b8c8, 0x5a4034, 0.9));
+  const hemi = new THREE.HemisphereLight(0xc8b8c8, 0x5a4034, 0.9); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffc890, 3.6);
   sun.position.set(-26, 30, 22); sun.target.position.set(0, 0, -22);
   sun.castShadow = true;
@@ -109,12 +109,13 @@ export function buildWorld(scene, renderer) {
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 1, metalness: 0 }));
+  const groundMat = new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 1, metalness: 0 });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), groundMat);
   ground.rotation.x = -Math.PI / 2; ground.position.z = -150; ground.receiveShadow = true; scene.add(ground);
 
   const r = rng(11);
   // ruined city on the horizon in two hazed layers, with fires and smoke columns rising from it
-  const fires = [];
+  const fires = [], cityMats = [];
   const windowTex = (() => {
     const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'), rr = rng(9);
     x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 128);
@@ -124,7 +125,7 @@ export function buildWorld(scene, renderer) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
   for (const [d0, col, n, hk] of [[175, 0x4a3632, 46, 1.25], [128, 0x2e2422, 40, 1]]) {
-    const cityMat = new THREE.MeshStandardMaterial({ color: col, roughness: 1, map: windowTex });
+    const cityMat = new THREE.MeshStandardMaterial({ color: col, roughness: 1, map: windowTex, emissiveMap: windowTex, emissive: 0x000000 }); cityMats.push(cityMat);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 0.8 - Math.PI * 0.9 + (r() - 0.5) * 0.04;
       const d = d0 + r() * 22, w = 5 + r() * 12, h = (5 + r() * 20 * (r() < 0.2 ? 1.8 : 1)) * hk;
@@ -175,7 +176,7 @@ export function buildWorld(scene, renderer) {
   }
 
   const wall = buildWall(scene);
-  return { sky, skyMat, lavaMat: { uniforms: { uT: { value: 0 } } }, wall, sun, fires };
+  return { sky, skyMat, lavaMat: { uniforms: { uT: { value: 0 } } }, wall, sun, fires, hemi, groundMat, cityMats };
 }
 
 function buildWall(scene) {
@@ -361,4 +362,27 @@ export function buildTurret(kind) {
   head.add(muzzle);
   ink(g, 0.04);
   return { g, head, muzzle };
+}
+
+// Three looks to compare. Each sets sky, fog, light, ground and skyline.
+export const LOOKS = [
+  { name: 'Dusk', bg: 0xb86a48, fog: [0xa86a50, 40, 175], hor: [0.86, 0.46, 0.30], mid: [0.46, 0.30, 0.32], top: [0.12, 0.11, 0.17], sunC: [1.0, 0.55, 0.25], sd: [0.55, 0.06, -1], cl: 0.55,
+    hemi: [0xc8b8c8, 0x5a4034, 0.9], sun: [0xffc890, 3.6, -26, 30, 22], ground: 0xffffff, city: [0x4a3632, 0x2e2422], cityGlow: 0x000000, exp: 1.0, flood: 1 },
+  { name: 'Night', bg: 0x080a14, fog: [0x10141f, 30, 150], hor: [0.30, 0.13, 0.12], mid: [0.07, 0.06, 0.12], top: [0.01, 0.012, 0.03], sunC: [0.7, 0.8, 1.0], sd: [-0.4, 0.25, -1], cl: 0.4,
+    hemi: [0x4a5a80, 0x1a1410, 0.55], sun: [0x9ab0ff, 2.0, 24, 34, 18], ground: 0x8a8c9a, city: [0x14161e, 0x0c0d12], cityGlow: 0x8a5522, exp: 1.15, flood: 2.2 },
+  { name: 'Arcade', bg: 0x8fd0ff, fog: [0xb0dcff, 70, 240], hor: [0.80, 0.90, 1.0], mid: [0.48, 0.72, 1.0], top: [0.18, 0.42, 0.92], sunC: [1.0, 0.95, 0.8], sd: [0.3, 0.5, -1], cl: 1.12,
+    hemi: [0xcfe8ff, 0x8a6a4a, 1.25], sun: [0xfff4e0, 3.4, -18, 40, 20], ground: 0xfff0d8, city: [0x9aaabb, 0x7a8a9c], cityGlow: 0x000000, exp: 1.0, flood: 0.6 },
+];
+export function setLook(world, scene, renderer, i) {
+  const L = LOOKS[i] || LOOKS[0], u = world.skyMat.uniforms;
+  scene.background.set(L.bg); scene.fog.color.set(L.fog[0]); scene.fog.near = L.fog[1]; scene.fog.far = L.fog[2];
+  u.uHor.value.setRGB(...L.hor); u.uMid.value.setRGB(...L.mid); u.uTop.value.setRGB(...L.top); u.uSunC.value.setRGB(...L.sunC);
+  u.uSD.value.set(...L.sd).normalize(); u.uCl.value = L.cl;
+  world.hemi.color.set(L.hemi[0]); world.hemi.groundColor.set(L.hemi[1]); world.hemi.intensity = L.hemi[2];
+  world.sun.color.set(L.sun[0]); world.sun.intensity = L.sun[1]; world.sun.position.set(L.sun[2], L.sun[3], L.sun[4]);
+  world.groundMat.color.set(L.ground);
+  world.cityMats.forEach((m, k) => { m.color.set(L.city[k] ?? L.city[0]); m.emissive.set(L.cityGlow); });
+  renderer.toneMappingExposure = L.exp;
+  world.wall.torches.forEach(t => t.material.opacity = Math.min(1, L.flood * 0.5) );
+  world.look = i;
 }

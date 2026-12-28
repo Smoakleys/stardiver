@@ -4,13 +4,14 @@ import { G, LAUNCH, MIN_RANGE, MAX_RANGE, LAUNCHERS, STRIKE, ENEMIES, UPGRADES, 
 import * as A from './audio.js';
 import { FX, COL } from './fx.js';
 import { Horde, KIND_COL } from './enemies.js';
-import { buildWorld, buildLauncher, buildTurret } from './world.js';
+import { buildWorld, buildLauncher, buildTurret, setLook, LOOKS } from './world.js';
 import { UI, fmt } from './ui.js';
 import { Overlay } from './overlay.js';
+import { makeAmmo, updateAmmo, killAmmo, updateFading } from './ammo.js';
 
 // ---------- save ----------
 const KEY = 'helldefender_v1';
-const fresh = () => ({ wave: 1, gold: 0, tier: 0, up: Object.fromEntries(UPGRADES.map(u => [u.id, 0])), charge: 0, seenHand: false, seenShop: false, seenStrike: false, muted: false, best: 1 });
+const fresh = () => ({ look: 0, wave: 1, gold: 0, tier: 0, up: Object.fromEntries(UPGRADES.map(u => [u.id, 0])), charge: 0, seenHand: false, seenShop: false, seenStrike: false, muted: false, best: 1 });
 let save = fresh();
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.wave) save = Object.assign(fresh(), s, { up: Object.assign(fresh().up, s.up) }); } catch (e) { }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
@@ -28,9 +29,11 @@ const camBase = new THREE.Vector3(0, 12.5, 6.5);
 const camLook = new THREE.Vector3(0, 0, -18);
 const camHome = { pos: camBase.clone(), look: camLook.clone() };
 let camTarget = null; // cinematic camera goal
+let camKick = 0;
 
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const world = buildWorld(scene, renderer);
+setLook(world, scene, renderer, save.look || 0);
 const fx = new FX(scene, camera);
 const horde = new Horde(scene);
 const ui = new UI();
@@ -259,6 +262,14 @@ ui.el.strike.addEventListener('click', () => {
 ui.el.mute.addEventListener('click', () => { save.muted = !save.muted; A.setMuted(save.muted); persist(); muteIcon(); });
 function muteIcon() { ui.el.muteP.setAttribute('d', save.muted ? 'M4 9v6h4l5 4V5L8 9zm11.5.5 5 5m0-5-5 5' : 'M4 9v6h4l5 4V5L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z'); ui.el.muteP.setAttribute('stroke', save.muted ? 'currentColor' : 'none'); ui.el.muteP.setAttribute('stroke-width', '2'); }
 muteIcon();
+// looks: chips on the title screen, a button in the HUD that cycles them
+function applyLook(i) {
+  save.look = i; persist(); setLook(world, scene, renderer, i);
+  document.querySelectorAll('#looks button').forEach(b => b.classList.toggle('on', +b.dataset.l === i));
+}
+document.querySelectorAll('#looks button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); A.unlock(); applyLook(+b.dataset.l); }));
+document.getElementById('look').addEventListener('click', () => { applyLook(((save.look || 0) + 1) % LOOKS.length); ui.banner(LOOKS[save.look].name.toUpperCase(), '', 900); });
+applyLook(save.look || 0);
 
 // ---------- projectiles ----------
 const shotGeo = {
@@ -289,9 +300,9 @@ const shotMat = {
 };
 const shots = [];
 function launchShot(kind, from, to, t, opts) {
-  const mesh = new THREE.Mesh(shotGeo[kind], shotMat[kind]);
-  mesh.position.copy(from); scene.add(mesh);
-  const s = { kind, mesh, p: from.clone(), v: solve(from, to, t), to: to.clone(), t: 0, T: t, ...opts };
+  const ammo = makeAmmo(scene, kind);
+  const s = { kind, ammo, p: from.clone(), v: solve(from, to, t), to: to.clone(), t: 0, T: t, ...opts };
+  updateAmmo(ammo, s.p, s.v, 0, camera);
   shots.push(s); return s;
 }
 
@@ -308,6 +319,7 @@ function fire(target, power) {
   S.cd = w.cd; S.queued = null;
   sling.ammoT = 0;
   launcher.kick = 1;
+  camKick = Math.min(1.6, camKick + 0.45 + save.tier * 0.12);
   A.thwip(save.tier);
   if (save.tier <= 1) { sling.vel.set(0, power * 5, -power * 30); }
   else {
@@ -368,10 +380,7 @@ function updateShots(dt) {
     s.t += dt;
     s.v.y -= G * dt;
     s.p.addScaledVector(s.v, dt);
-    s.mesh.position.copy(s.p);
-    if (s.kind === 'rocket' || s.kind === 'arrow' || s.kind === 'shell' || s.kind === 'hellbomb') {
-      _v.copy(s.v).normalize(); s.mesh.quaternion.setFromUnitVectors(Y, _v);
-    } else { s.mesh.rotation.x += dt * 8; s.mesh.rotation.z += dt * 5; }
+    updateAmmo(s.ammo, s.p, s.v, dt, camera);
     if (s.kind !== 'arrow') fx.trailPuff(s.p.x, s.p.y, s.p.z, s.kind);
     // mortar shell splits on the way down
     if (s.cluster && s.v.y < 0 && s.p.y < 14) {
@@ -384,11 +393,11 @@ function updateShots(dt) {
       for (let k = 0; k < 12; k++) fx.smoke.spawn(s.p.x, s.p.y, s.p.z, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, 0.9, 0.6, 2.4, COL.smokeL, COL.smoke, 2, 0, 0.6);
       A.boom(0.3);
       s.cluster = 0; s.p.y = -1; // fall through to removal below without blasting
-      scene.remove(s.mesh); shots.splice(i, 1); continue;
+      killAmmo(scene, s.ammo); shots.splice(i, 1); continue;
     }
     if (s.p.y <= 0.1 || s.t > s.T + 1) {
       s.p.y = Math.max(0, s.p.y);
-      scene.remove(s.mesh); shots.splice(i, 1);
+      killAmmo(scene, s.ammo); shots.splice(i, 1);
       impact(s);
     }
   }
@@ -590,7 +599,7 @@ function waveLost() {
 function openShop(title, sub, lost) {
   S.mode = 'shop';
   S.strikeAim = false; ui.tip(null);
-  for (const s of shots) scene.remove(s.mesh); shots.length = 0;
+  for (const s of shots) killAmmo(scene, s.ammo); shots.length = 0;
   ui.el.banner.classList.add('hidden');
   ui.showShop(game, title, sub, lost);
   ui.el.hand.classList.add('hidden');
@@ -730,6 +739,7 @@ function frame(now) {
   // burning ground
   for (const b of fx.burnData) if (b.t > 0 && b.dps > 0) horde.ignite(b.x, b.z, b.r, b.dps);
   updateShots(dt);
+  updateFading(realDt, camera);
   updateBeams(dt);
   updateLauncher(realDt);
   if (launcher.grow != null) {
@@ -775,7 +785,8 @@ function frame(now) {
     if (Math.random() < realDt * 6) fx.fire.spawn(f.x + (Math.random() - 0.5) * 4, f.y - 2 + Math.random() * 2, f.z, 0, 2, 0, 0.9, 7, 3, COL.yellow, COL.red, 0.5, 0, 0.5);
   }
   // torches flicker
-  for (const t of world.wall.torches) { const f = 1 + Math.sin(now * 0.004 + t.position.x) * 0.04; t.scale.set(1.3 * f, 1.3 * f, 1); }
+  const fk = LOOKS[world.look || 0].flood;
+  for (const t of world.wall.torches) { const f = (1 + Math.sin(now * 0.004 + t.position.x) * 0.04) * 1.3 * fk; t.scale.set(f, f, 1); }
   world.skyMat.uniforms.uT.value = now / 1000;
   world.lavaMat.uniforms.uT.value = now / 1000;
 
@@ -789,6 +800,8 @@ function frame(now) {
     camBase.set(Math.sin(now / 5000) * 3, 9, 20);
   }
   fx.update(dt, realDt, camBase);
+  // a punch of the camera on every shot, back and up, then it settles
+  if (camKick > 0.001) { camera.position.y += camKick * 0.18; camera.position.z += camKick * 0.3; camKick *= Math.pow(0.0008, realDt); }
   camera.lookAt(camLook);
 
   // the wall darkens and reddens as it takes damage
