@@ -256,8 +256,9 @@ export function buildLauncher(tier) {
     }
     const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.42 * s, 0.12, 0.3), toon({ color: 0x3a2214 }));
     pitch.add(pouch);
-    const ammo = new THREE.Mesh(big ? new THREE.SphereGeometry(0.22, 10, 8) : new THREE.DodecahedronGeometry(0.17, 0),
-      big ? new THREE.MeshBasicMaterial({ color: 0xffa040 }) : toon({ color: 0xb0a8b8 }));
+    const ammo = new THREE.Mesh(big ? new THREE.SphereGeometry(0.22, 12, 10) : new THREE.DodecahedronGeometry(0.2, 0),
+      big ? new THREE.MeshStandardMaterial({ color: 0x9a4a24, roughness: 0.8 }) : new THREE.MeshStandardMaterial({ color: 0xcfc3b0, roughness: 0.9 }));
+    if (big) { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd060 })); fl.position.y = 0.26; ammo.add(fl); }
     pitch.add(ammo);
     const bandMat = new THREE.LineBasicMaterial({ color: 0x1a0c08 });
     const bandGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);

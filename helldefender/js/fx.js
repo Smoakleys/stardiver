@@ -126,7 +126,7 @@ export class FX {
       this.rings.push({ m, t: 0, max: 1, r: 1 });
     }
     // scorch decals
-    const scTex = radialTex([[0, 'rgba(8,4,3,0.95)'], [0.45, 'rgba(15,8,5,0.8)'], [0.8, 'rgba(25,12,8,0.3)'], [1, 'rgba(0,0,0,0)']]);
+    const scTex = radialTex([[0, 'rgba(8,4,3,0.6)'], [0.45, 'rgba(15,8,5,0.45)'], [0.8, 'rgba(25,12,8,0.15)'], [1, 'rgba(0,0,0,0)']]);
     this.scorchN = 140;
     this.scorch = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ map: scTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), this.scorchN);
@@ -222,12 +222,12 @@ export class FX {
         0.5 + Math.random() * 0.8, 0.5, 0.2, COL.yellow, COL.red, 1.2, 22, 1);
     }
     // smoke column
-    const sm = Math.round(4 + r * 2.5);
+    const sm = Math.round(2 + r * 1.2);
     for (let i = 0; i < sm; i++) {
       const a = Math.random() * 6.28, u = Math.random();
       this.smoke.spawn(x + Math.cos(a) * u * r * 0.6, y + 0.5 + u * r * 0.4, z + Math.sin(a) * u * r * 0.6,
         Math.cos(a) * r * 0.9, 2 + Math.random() * (2 + r * 0.6), Math.sin(a) * r * 0.9,
-        0.7 + Math.random() * 0.6 + big * 1.0, r * 0.9 + 1, r * 2 + 1.5, COL.smokeL, COL.smoke, 1.6, -0.6, 0.22);
+        0.7 + Math.random() * 0.6 + big * 1.0, r * 0.9 + 1, r * 2 + 1.5, COL.smokeL, COL.smokeL, 1.6, -0.6, 0.16);
     }
     // dust skirt
     for (let i = 0; i < Math.round(6 + r * 3); i++) {

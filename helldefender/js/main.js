@@ -190,7 +190,8 @@ function updatePreview() {
   dots.instanceMatrix.needsUpdate = true;
   reticle.position.copy(pull.aim).setY(0.1);
   const r = w.r * (w.cluster ? 1.8 : w.volley ? 1.5 : 1);
-  reticle.scale.setScalar(Math.max(1.2, r));
+  // the ring is the blast size, but near the wall it is capped so it never fills the screen
+  reticle.scale.setScalar(Math.min(Math.max(1.2, r), 0.16 * camera.position.distanceTo(reticle.position)));
   reticle.material.color.set(S.cd > 0 ? 0x9a9a9a : 0xffffff);
   // the aim fades in as the pull begins, so the first frames don't flash a ring over the sling
   const fade = THREE.MathUtils.clamp((clock - pull.t0) / 0.14, 0, 1) * (pull.power > 0.015 || clock - pull.t0 > 0.2 ? 1 : 0);

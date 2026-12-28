@@ -40,7 +40,7 @@ const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const KINDS = {
   stone: { r: 0.5, trail: { w: 0.42, n: 14, c: 0xffe2b0, add: true, o: 0.85 }, point: false, spin: 9,
     make() { const g = new THREE.Group(); g.add(new THREE.Mesh(rockGeo(0.5), std({ color: 0xcfc3b0, roughness: 0.9, metalness: 0, emissive: 0x3a2a18 }))); return g; } },
-  pot: { r: 0.55, trail: { w: 1.1, n: 18, c: 0xff9a30, add: true, o: 0.95 }, point: false, spin: 6,
+  pot: { r: 0.55, trail: { w: 0.7, n: 18, c: 0xff9a30, add: true, o: 0.95 }, point: false, spin: 6,
     make() {
       const g = new THREE.Group();
       g.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), std({ color: 0x9a4a24, roughness: 0.8, metalness: 0 })));
@@ -48,14 +48,14 @@ const KINDS = {
       const rag = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), glow(0xffd060)); rag.position.y = 0.6; g.add(rag);
       g.add(halo(0xff8a20, 3.2)); return g;
     } },
-  bomb: { r: 0.55, trail: { w: 0.8, n: 18, c: 0xd8cfc4, add: false, o: 0.6 }, point: false, spin: 4,
+  bomb: { r: 0.55, trail: { w: 0.3, n: 16, c: 0x6a625a, add: false, o: 0.45 }, point: false, spin: 4,
     make() {
       const g = new THREE.Group();
       g.add(new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), std({ color: 0x1c1c20, roughness: 0.35, metalness: 0.7 })));
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.16, 10), std({ color: 0x5a4a30, metalness: 0.8 })); cap.position.y = 0.52; g.add(cap);
       const spark = halo(0xffd070, 1.1); spark.position.y = 0.72; g.add(spark); g.userData.spark = spark; return g;
     } },
-  shell: { r: 0.45, trail: { w: 0.5, n: 22, c: 0xd8d0c8, add: false, o: 0.45 }, point: true,
+  shell: { r: 0.45, trail: { w: 0.28, n: 20, c: 0x8a847c, add: false, o: 0.45 }, point: true,
     make() {
       const g = new THREE.Group(), m = std({ color: 0x4a5236, metalness: 0.6, roughness: 0.4 });
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.8, 12), m); g.add(body);
@@ -75,7 +75,7 @@ const KINDS = {
       const hl = halo(0xffa040, 1.6); hl.position.y = -0.7; g.add(hl);
       return g;
     } },
-  orb: { r: 0.75, trail: { w: 1.4, n: 18, c: 0xff7a20, add: true, o: 0.95 }, point: false, spin: 3,
+  orb: { r: 0.75, trail: { w: 0.8, n: 18, c: 0xff7a20, add: true, o: 0.95 }, point: false, spin: 3,
     make() { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 12), glow(0xffe0a0))); g.add(halo(0xff6a10, 4.2)); return g; } },
   hellbomb: { r: 1.1, trail: { w: 1.6, n: 26, c: 0x8aff5a, add: true, o: 0.7 }, point: true,
     make() {
@@ -94,6 +94,15 @@ const KINDS = {
     make() { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), std({ color: 0x2a2a2a }))); return g; } },
 };
 
+// soft edges across the ribbon so it reads as a glowing streak, not a flat strip
+const streakTex = (() => {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 4; const x = c.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, 64, 0);
+  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.7)'); gr.addColorStop(0.5, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.65, 'rgba(255,255,255,0.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 4); return new THREE.CanvasTexture(c);
+})();
+
 // A tapered ribbon that always faces the camera.
 class Trail {
   constructor(scene, spec) {
@@ -102,14 +111,15 @@ class Trail {
     this.pos = new Float32Array(N * 2 * 3); this.col = new Float32Array(N * 2 * 4);
     const idx = []; for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 4)); g.setIndex(idx);
+    const uv = new Float32Array(N * 2 * 2); for (let i = 0; i < N; i++) uv.set([0, i / (N - 1), 1, i / (N - 1)], i * 4);
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 4)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
     this.c = new THREE.Color(spec.c); this.o = spec.o;
-    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: streakTex, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       blending: spec.add ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !spec.add }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; scene.add(this.mesh);
   }
   push(p) { this.pts.unshift(p.clone()); if (this.pts.length > this.n) this.pts.pop(); }
-  update(cam) {
+  update(cam, fadeIn = 1) {
     const P = this.pts, N = this.n, side = new THREE.Vector3(), dir = new THREE.Vector3(), view = new THREE.Vector3();
     for (let i = 0; i < N; i++) {
       const p = P[Math.min(i, P.length - 1)] || new THREE.Vector3();
@@ -119,7 +129,7 @@ class Trail {
       side.crossVectors(dir, view).normalize();
       const k = 1 - i / (N - 1), w = this.w * (0.25 + 0.75 * k) * 0.5;
       this.pos.set([p.x + side.x * w, p.y + side.y * w, p.z + side.z * w, p.x - side.x * w, p.y - side.y * w, p.z - side.z * w], i * 6);
-      const a = (i < P.length ? 1 : 0) * k * k * this.o;
+      const a = (i < P.length ? 1 : 0) * k * k * this.o * fadeIn;
       const r = this.c.r, g = this.c.g, b = this.c.b;
       this.col.set([r, g, b, a, r, g, b, a], i * 8);
     }
@@ -154,7 +164,7 @@ export function updateAmmo(a, p, v, dt, cam) {
   if (a.obj.userData.flame) a.obj.userData.flame.scale.set(1, 0.8 + Math.random() * 0.6, 1);
   if (a.obj.userData.spark) a.obj.userData.spark.scale.setScalar(0.7 + Math.random() * 0.8);
   // the trail gets sub-steps so fast shots still draw a smooth streak
-  a.trail.push(p); a.trail.update(cam);
+  a.trail.push(p); a.trail.update(cam, Math.min(1, a.age / 0.18));
   const h = Math.max(0, p.y), sz = a.K.r * 2.4 * (1 + h * 0.06);
   a.shadow.position.set(p.x, 0.06, p.z); a.shadow.scale.set(sz, 1, sz);
   a.shadow.material.opacity = Math.max(0.15, 1 - h / 22);
