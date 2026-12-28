@@ -143,6 +143,7 @@ export class UI {
     s.classList.toggle('lost', !!lost);
     this.el.fight.textContent = lost ? 'RETRY WAVE ' + game.save.wave : 'WAVE ' + game.save.wave;
     this.renderShop(game);
+    this.el.cards.scrollTop = 0;
     s.classList.remove('hidden'); s.classList.add('down'); void s.offsetWidth; s.classList.remove('down');
     this.shopOpenAt = performance.now();
   }

@@ -21,6 +21,7 @@ export class Overlay {
     return [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h, v.z < 1];
   }
   num(x, y, z, value, kill) {
+    if (value < 1) return;
     if (this.nums.length > 40) this.nums.shift();
     const [sx, sy, ok] = this.toScreen(x, y, z); if (!ok) return;
     const big = value >= 100;

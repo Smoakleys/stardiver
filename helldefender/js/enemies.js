@@ -144,14 +144,15 @@ const RIGS = {
   imp: () => walkerRig(),
   runner: () => dogRig(),
   brute: () => mechRig(),
+  gunner: () => walkerRig({ armor: 0x8a3a2a, plate: 0x4a2620 }),
   knight: () => walkerRig({ armor: 0x5a6a86, plate: 0x3c4658, shield: 0x2c3444 }),
   lord: () => mechRig({ armor: 0x2a2c32, trim: RED, glow: 0xff3a10, core: true }),
 };
 
 // Main body colour of each kind, used for scrap when they blow apart.
-export const KIND_COL = { imp: ARMOR, runner: GUN, brute: 0x8a8f72, knight: 0x5a6a86, lord: 0x2a2c32 };
+export const KIND_COL = { imp: ARMOR, runner: GUN, brute: 0x8a8f72, knight: 0x5a6a86, gunner: 0x8a3a2a, lord: 0x2a2c32 };
 
-const CAP = { imp: 700, runner: 320, brute: 150, knight: 240, lord: 4 };
+const CAP = { imp: 700, runner: 320, brute: 150, knight: 240, gunner: 200, lord: 4 };
 const _m = new THREE.Matrix4(), _l = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _one = new THREE.Vector3(1, 1, 1);
 
 export class Horde {
@@ -284,7 +285,8 @@ export class Horde {
       }
       if (e.state === 'walk') {
         e.phase += dt * e.speed * (e.type === 'runner' ? 2.6 : 2.2) / Math.sqrt(e.d.s);
-        const stopZ = STOP_Z - e.d.r - e.slot;
+        // gunners stop mid-field and shoot at the wall from there
+        const stopZ = e.d.range ? -(e.d.range + e.slot * 4) : STOP_Z - e.d.r - e.slot;
         const near = Math.min(1, Math.max(0, (e.z + 60) / 60));
         e.x += (e.tx - e.x) * Math.min(1, dt * 0.9 * near * near);
         e.z += e.speed * dt;
@@ -336,7 +338,8 @@ export class Horde {
       else if (k === 'head') ry = Math.sin(ph * 0.5 + e.seed) * 0.15;
     } else if (e.state === 'attack') {
       const a = Math.sin(ph);
-      if (k === 'armL') rx = -1.4 - Math.max(0, a) * 0.8; else if (k === 'armR') rx = -1.4 - Math.max(0, -a) * 0.8;
+      if (e.type === 'gunner') { if (k === 'armL' || k === 'armR') rx = -1.5 + Math.max(0, Math.sin(ph * 2)) * 0.15; }
+      else if (k === 'armL') rx = -1.4 - Math.max(0, a) * 0.8; else if (k === 'armR') rx = -1.4 - Math.max(0, -a) * 0.8;
       else if (k === 'head') rx = 0.15;
       else if (k.startsWith('legF')) rx = -0.3 + Math.max(0, a) * 0.5;
     } else if (e.state === 'fly') {

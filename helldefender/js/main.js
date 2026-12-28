@@ -158,7 +158,7 @@ const _m = new THREE.Matrix4();
 
 function flightTime(dist, kind) {
   if (kind === 'rocket') return 0.45 + dist * 0.008;
-  if (kind === 'stone' || kind === 'pot' || kind === 'bomb') return 0.3 + dist * 0.0085;
+  if (kind === 'stone' || kind === 'pot' || kind === 'bomb') return 0.25 + dist * 0.0072;
   return 0.45 + dist * 0.011;
 }
 function solve(from, to, t) {
@@ -205,7 +205,7 @@ function aimFromPull() {
   const h = window.innerHeight;
   const dx = pull.x - pull.sx, dy = pull.y - pull.sy;
   // full power is reached at the screen's bottom edge when the pull starts low
-  const room = Math.max(90, Math.min(h * 0.34, h - pull.sy - 24));
+  const room = Math.max(170, Math.min(h * 0.36, h - pull.sy - 24));
   // the first 12 px of drag only wake the aim, so a tiny pull lands right at the foot of the wall
   const p = THREE.MathUtils.clamp((dy - 12) / room, 0, 1);
   pull.power = p;
@@ -252,7 +252,7 @@ canvas.addEventListener('pointercancel', e => { if (e.pointerId === pull.id) pul
 ui.el.strike.addEventListener('click', () => {
   if (S.mode !== 'fight') return;
   if (S.strikeAim) { S.strikeAim = false; ui.tip(null); return; }
-  if (save.charge < strikeNeed()) { A.deny(); return; }
+  if (save.charge < strikeNeed()) { A.deny(); ui.tip('Strike charges as you kill'); later(() => { if (!S.strikeAim) ui.tip(null); }, 1500); return; }
   A.charge();
   S.strikeAim = true; ui.tip('Tap the robots');
 });
@@ -313,7 +313,7 @@ function fire(target, power) {
   else {
     const mz = from;
     fx.flash(mz.x, mz.y, mz.z, 2 + save.tier * 0.6, 0.12);
-    for (let i = 0; i < 8 + save.tier * 3; i++) fx.smoke.spawn(mz.x, mz.y, mz.z, (Math.random() - 0.5) * 4, Math.random() * 3, -Math.random() * 6, 0.8, 0.5, 2 + save.tier * 0.4, COL.smokeL, COL.smoke, 2, -0.5, 0.6);
+    for (let i = 0; i < 5 + save.tier * 2; i++) fx.smoke.spawn(mz.x, mz.y, mz.z, (Math.random() - 0.5) * 3, 2 + Math.random() * 3, -6 - Math.random() * 8, 0.45, 0.4, 1 + save.tier * 0.25, COL.smokeL, COL.smoke, 2, -0.5, 0.28);
     fx.shake(0.06 + save.tier * 0.025, 0.3);
   }
   const base = { dmg: w.dmg, r: w.r, burn: w.burn, tier: save.tier };
@@ -509,7 +509,7 @@ function reward(e) {
   overlay.coin(e.x, e.y + 1, e.z, g, goldTarget());
   // kill streaks
   S.combo = S.comboT > 0 ? S.combo + 1 : 1; S.comboT = 1.1;
-  const C = [[60, 'APOCALYPSE', 4], [35, 'ANNIHILATION', 3], [20, 'CARNAGE', 3], [12, 'MASSACRE', 2], [7, 'RAMPAGE', 1], [4, 'MULTI KILL', 0]];
+  const C = [[80, 'APOCALYPSE', 4], [45, 'ANNIHILATION', 3], [28, 'CARNAGE', 3], [18, 'MASSACRE', 2], [11, 'RAMPAGE', 1], [6, 'MULTI KILL', 0]];
   for (const [n, text, tier] of C) if (S.combo === n) { overlay.callout(text, tier); A.combo(tier); if (tier >= 2) { slow(0.4, 0.35); fx.shake(0.25, 0.6); } break; }
   if (e.type === 'brute') { S.freeze = Math.max(S.freeze, 0.035); }
   if (e.type === 'lord') { S.freeze = 0.12; slow(0.25, 1.2); fx.explode(e.x, e.z, 7, 5); A.boom(2.5); haptic([60, 30, 100]); S.lord = null; ui.boss(null); }
@@ -524,7 +524,7 @@ function startWave() {
   const { list, span } = waveRecipe(w);
   S.spawnQ = []; S.total = list.length; S.killed = 0; S.earned = 0; S.done = false; S.lord = null;
   // spawn in packs so the horde arrives in surges
-  let t = 1.2, i = 0;
+  let t = 0.3, i = 0;
   while (i < list.length) {
     const pack = Math.min(list.length - i, 3 + Math.floor(Math.random() * (2 + w / 2)));
     const cx = (Math.random() * 2 - 1) * 0.8;
@@ -582,13 +582,16 @@ function waveLost() {
   fx.shake(1, 1.2);
   slow(0.3, 1.2);
   ui.banner('WALL BREACHED', 'Upgrade and retry', 1700, true);
-  later(() => { horde.sinkAll(); openShop('Wall breached', 'Kept +' + fmt(S.earned) + ' gold', true); }, 2100);
+  // a loss costs half of what this attempt earned
+  const lostGold = Math.floor(S.earned / 2); save.gold = Math.max(0, save.gold - lostGold); persist();
+  later(() => { horde.sinkAll(); openShop('Wall breached', 'Lost ' + fmt(lostGold) + ' gold', true); }, 2100);
 }
 
 function openShop(title, sub, lost) {
   S.mode = 'shop';
   S.strikeAim = false; ui.tip(null);
   for (const s of shots) scene.remove(s.mesh); shots.length = 0;
+  ui.el.banner.classList.add('hidden');
   ui.showShop(game, title, sub, lost);
   ui.el.hand.classList.add('hidden');
   if (!save.seenShop) { save.seenShop = true; persist(); }
@@ -656,7 +659,9 @@ ui.el.play.addEventListener('click', () => {
   ui.el.title.classList.add('gone');
   ui.el.hud.classList.remove('off');
   camTarget = { ...camHome, k: 1.6 };
-  later(() => startWave(), 600);
+  // a returning player gets the shop first, to spend what they banked
+  if (save.wave > 1) later(() => openShop('Wave ' + save.wave, 'Spend before you fight', false), 600);
+  else later(() => startWave(), 600);
 });
 ui.el.fight.addEventListener('click', () => {
   if (performance.now() - (ui.shopOpenAt || 0) < 420) return;
@@ -698,7 +703,16 @@ function frame(now) {
         // sparks and chips fly where the robots strike the wall
         let n = 0;
         for (const a of horde.all) {
-          if (a.state !== 'attack' || n++ > 3) continue;
+          if (a.state !== 'attack' || a.dead) continue;
+          if (a.d.range) {
+            // red bolts streak from the gunner to the wall
+            const sy = 1.55 * a.d.s, ty = 2 + Math.random() * 1.2, tx = a.x * 0.85, dz = -a.z, T = dz / 55;
+            fx.flash(a.x, sy, a.z + 0.5, 1.2, 0.06);
+            for (let k = 0; k < 4; k++) fx.fire.spawn(a.x, sy, a.z + 0.4 + k * 0.4, (tx - a.x) / T, (ty - sy) / T, 55, T, 0.6, 0.45, COL.white, COL.red, 0, 0, 1);
+            later(() => { fx.flash(tx, ty, -0.1, 1.6, 0.07); for (let k = 0; k < 5; k++) fx.fire.spawn(tx, ty, -0.2, (Math.random() - 0.5) * 6, 2 + Math.random() * 4, -2 - Math.random() * 3, 0.3, 0.3, 0.06, COL.white, COL.orange, 0.6, 22, 1); }, T * 1000);
+            continue;
+          }
+          if (n++ > 3) continue;
           const y = 1.2 + Math.random() * 1.6 * a.d.s / 2;
           for (let k = 0; k < 7; k++) fx.fire.spawn(a.x + (Math.random() - 0.5) * 0.8, y, -0.2, (Math.random() - 0.5) * 6, 2 + Math.random() * 5, -2 - Math.random() * 4, 0.3 + Math.random() * 0.2, 0.3, 0.06, COL.white, COL.yellow, 0.6, 22, 1);
           fx.flash(a.x, y, -0.2, 1.4, 0.06);
@@ -812,7 +826,7 @@ window.HD = {
     const h = window.innerHeight, dx = x - LAUNCH.x, dz = LAUNCH.z - z;
     const range = Math.hypot(dx, dz), angle = Math.atan2(dx, dz);
     const p = Math.pow(THREE.MathUtils.clamp((range - MIN_RANGE) / (MAX_RANGE - MIN_RANGE), 0, 1), 1 / 1.12);
-    const room = Math.max(90, Math.min(h * 0.34, h - sy - 24));
+    const room = Math.max(170, Math.min(h * 0.36, h - sy - 24));
     return [-(angle / 0.95) * h * 0.32, 13 + p * room];
   },
   // advance the game by ms in 60 fps steps; only the last step is drawn unless draw=true

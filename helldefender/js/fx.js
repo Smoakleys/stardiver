@@ -211,8 +211,8 @@ export class FX {
       const hot = i < n * 0.3;
       this.fire.spawn(x + Math.cos(a) * u * r * 0.35, y + u * r * 0.35, z + Math.sin(a) * u * r * 0.35,
         Math.cos(a) * sp * 0.7, sp * (0.35 + Math.random() * 0.8), Math.sin(a) * sp * 0.7,
-        (hot ? 0.25 : 0.4 + Math.random() * 0.35) + big * 0.35, r * (hot ? 0.9 : 0.7) + 0.8, r * (hot ? 1.8 : 2.4) + 1.4,
-        hot ? COL.yellow : COL.orange, Math.random() < 0.5 ? COL.red : COL.deep, 4, -3, hot ? 0.8 : 0.55);
+        (hot ? 0.22 : 0.28 + Math.random() * 0.22) + big * 0.3, r * (hot ? 0.9 : 0.7) + 0.8, r * (hot ? 1.8 : 2.4) + 1.4,
+        hot ? COL.yellow : COL.orange, Math.random() < 0.5 ? COL.red : COL.deep, 4, -3, hot ? 0.8 : 0.45);
     }
     // sparks
     const sparks = Math.round(8 + r * 5 + tier * 4);
@@ -227,7 +227,7 @@ export class FX {
       const a = Math.random() * 6.28, u = Math.random();
       this.smoke.spawn(x + Math.cos(a) * u * r * 0.6, y + 0.5 + u * r * 0.4, z + Math.sin(a) * u * r * 0.6,
         Math.cos(a) * r * 0.9, 2 + Math.random() * (2 + r * 0.6), Math.sin(a) * r * 0.9,
-        1.2 + Math.random() * 1.2 + big * 1.2, r * 1.2 + 1, r * 3 + 2.5, COL.smokeL, COL.smoke, 1.6, -0.6, 0.42);
+        0.7 + Math.random() * 0.6 + big * 1.0, r * 0.9 + 1, r * 2 + 1.5, COL.smokeL, COL.smoke, 1.6, -0.6, 0.22);
     }
     // dust skirt
     for (let i = 0; i < Math.round(6 + r * 3); i++) {
