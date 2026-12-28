@@ -11,7 +11,7 @@ function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 10139
 function groundTexture() {
   const N = 1024, r = rng(5), c = document.createElement('canvas'); c.width = c.height = N;
   const x = c.getContext('2d');
-  x.fillStyle = '#9c8466'; x.fillRect(0, 0, N, N);
+  x.fillStyle = '#8a7258'; x.fillRect(0, 0, N, N);
   const blot = (n, s0, s1, hue, sat, l0, l1, a0, a1) => {
     for (let i = 0; i < n; i++) {
       const px = r() * N, py = r() * N, s = s0 + r() * (s1 - s0);
@@ -19,7 +19,8 @@ function groundTexture() {
       for (const [ox, oy] of [[0, 0], [N, 0], [-N, 0], [0, N], [0, -N]]) { x.beginPath(); x.ellipse(px + ox, py + oy, s, s * (0.5 + r() * 0.5), r() * 3, 0, 6.28); x.fill(); }
     }
   };
-  blot(500, 30, 120, 30, 22, 38, 56, 0.05, 0.12);   // broad patches
+  blot(500, 30, 120, 30, 22, 30, 56, 0.08, 0.18);   // broad patches
+  blot(40, 30, 70, 20, 12, 12, 20, 0.25, 0.45);     // scorched earth
   blot(3000, 2, 9, 28, 15, 30, 60, 0.2, 0.45);      // grit
   // tyre ruts running toward the wall
   for (let k = 0; k < 5; k++) {
@@ -69,8 +70,8 @@ function hazardTexture() {
 }
 
 export function buildWorld(scene, renderer) {
-  scene.background = new THREE.Color(0xd8a070);
-  scene.fog = new THREE.Fog(0xc89a72, 60, 230);
+  scene.background = new THREE.Color(0xb86a48);
+  scene.fog = new THREE.Fog(0xa86a50, 40, 175);
   const pm = new THREE.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.55;
@@ -84,27 +85,27 @@ export function buildWorld(scene, renderer) {
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       void main(){
         float y = vP.y;
-        vec3 hor = vec3(0.98,0.68,0.42), mid = vec3(0.62,0.52,0.56), top = vec3(0.20,0.24,0.36);
+        vec3 hor = vec3(0.86,0.46,0.30), mid = vec3(0.46,0.30,0.32), top = vec3(0.12,0.11,0.17);
         vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, y));
         c = mix(c, top, smoothstep(0.15, 0.6, y));
-        vec3 sd = normalize(vec3(-0.35, 0.12, -1.0));
+        vec3 sd = normalize(vec3(0.55, 0.06, -1.0));
         float d = max(0.0, dot(vP, sd));
-        c += vec3(1.0,0.7,0.35) * pow(d, 12.0) * 0.6 + vec3(1.0,0.95,0.8) * smoothstep(0.9993, 0.9996, d);
+        c += vec3(1.0,0.55,0.25) * pow(d, 10.0) * 0.7 + vec3(1.0,0.85,0.6) * smoothstep(0.9990, 0.9994, d);
         vec2 q = vP.xz/(y+0.25)*1.6 + vec2(uT*0.01, 0.0);
         float cl = n(q*vec2(0.7,2.5))*0.6 + n(q*vec2(1.6,5.0))*0.4;
-        c = mix(c, c*vec3(0.78,0.72,0.75), smoothstep(0.5,0.8,cl)*smoothstep(0.02,0.22,y));
+        c = mix(c, c*vec3(0.55,0.48,0.5), smoothstep(0.45,0.8,cl)*smoothstep(0.02,0.25,y));
         gl_FragColor = vec4(c,1.0);
       }`,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(480, 32, 16), skyMat);
   scene.add(sky);
 
-  scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x8a6a50, 1.1));
-  const sun = new THREE.DirectionalLight(0xffd8a8, 3.2);
-  sun.position.set(-22, 34, 26); sun.target.position.set(0, 0, -26);
+  scene.add(new THREE.HemisphereLight(0xc8b8c8, 0x5a4034, 0.9));
+  const sun = new THREE.DirectionalLight(0xffc890, 3.6);
+  sun.position.set(-26, 30, 22); sun.target.position.set(0, 0, -22);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 40, bottom: -40, near: 5, far: 120 });
+  Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 32, bottom: -32, near: 5, far: 110 });
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
 
@@ -112,15 +113,27 @@ export function buildWorld(scene, renderer) {
   ground.rotation.x = -Math.PI / 2; ground.position.z = -150; ground.receiveShadow = true; scene.add(ground);
 
   const r = rng(11);
-  // ruined city on the horizon, hazed by distance
-  const cityMat = new THREE.MeshStandardMaterial({ color: 0x8a7468, roughness: 1 });
-  for (let i = 0; i < 90; i++) {
-    const a = (i / 90) * Math.PI * 0.9 - Math.PI * 0.95;
-    const d = 215 + r() * 50, w = 6 + r() * 14, h = 6 + r() * 26 * (r() < 0.2 ? 1.7 : 1);
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * (0.6 + r() * 0.6)), cityMat);
-    b.position.set(Math.cos(a) * d, h / 2 - 1, Math.sin(a) * d - 10); b.rotation.y = r() * 0.4;
-    b.rotation.z = r() < 0.15 ? (r() - 0.5) * 0.25 : 0;
-    scene.add(b);
+  // ruined city on the horizon in two hazed layers, with fires and smoke columns rising from it
+  const fires = [];
+  const windowTex = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'), rr = rng(9);
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 128);
+    for (let yy = 6; yy < 124; yy += 10) for (let xx = 5; xx < 60; xx += 9) {
+      const v = rr(); x.fillStyle = v < 0.07 ? '#ffb060' : v < 0.35 ? '#c8c0bc' : '#5a5250'; x.fillRect(xx, yy, 5, 6);
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  for (const [d0, col, n, hk] of [[175, 0x4a3632, 46, 1.25], [128, 0x2e2422, 40, 1]]) {
+    const cityMat = new THREE.MeshStandardMaterial({ color: col, roughness: 1, map: windowTex });
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 0.8 - Math.PI * 0.9 + (r() - 0.5) * 0.04;
+      const d = d0 + r() * 22, w = 5 + r() * 12, h = (5 + r() * 20 * (r() < 0.2 ? 1.8 : 1)) * hk;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * (0.6 + r() * 0.6)), cityMat);
+      b.position.set(Math.cos(a) * d, h / 2 - 1, Math.sin(a) * d - 10); b.rotation.y = r() * 0.4;
+      b.rotation.z = r() < 0.15 ? (r() - 0.5) * 0.25 : 0;
+      scene.add(b);
+      if (d0 < 150 && r() < 0.16 && fires.length < 6) fires.push(new THREE.Vector3(b.position.x, h * 0.6, b.position.z + w * 0.4));
+    }
   }
   // concrete tank traps and barriers along the edges of the field
   const hedgeGeo = (() => {
@@ -162,7 +175,7 @@ export function buildWorld(scene, renderer) {
   }
 
   const wall = buildWall(scene);
-  return { sky, skyMat, lavaMat: { uniforms: { uT: { value: 0 } } }, wall, sun };
+  return { sky, skyMat, lavaMat: { uniforms: { uT: { value: 0 } } }, wall, sun, fires };
 }
 
 function buildWall(scene) {
@@ -215,8 +228,8 @@ function buildWall(scene) {
 }
 
 // ---------- Launcher models ----------
-const wood = () => toon({ color: 0x9a5a2e });
-const iron = () => toon({ color: 0x4a4658 });
+const wood = () => new THREE.MeshStandardMaterial({ color: 0x6a4026, roughness: 0.7, metalness: 0.05 });
+const iron = () => new THREE.MeshStandardMaterial({ color: 0x3a3c42, roughness: 0.4, metalness: 0.8 });
 const brass = () => toon({ color: 0xf0b040 });
 const glowM = (c) => { const m = new THREE.MeshBasicMaterial({ color: c }); return m; };
 
@@ -257,7 +270,7 @@ export function buildLauncher(tier) {
     // stand the sling on a post so it sits proud of the wall
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.9, 8), wm); post.position.y = 0.45; root.add(post);
     pitch.position.y = 0.9;
-    root.scale.setScalar(1.55);
+    root.scale.setScalar(1.15);
   } else if (tier === 2) {
     const carriage = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 1.8), wood()); carriage.position.y = 0.45; root.add(carriage);
     for (const sx of [-0.75, 0.75]) for (const sz of [-0.55, 0.55]) {
@@ -268,7 +281,7 @@ export function buildLauncher(tier) {
     const lip = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.1, 6, 14), brass()); lip.position.z = -1.7; pitch.add(lip);
     const back = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8), iron()); back.position.z = 0.5; pitch.add(back);
     L.muzzle.position.set(0, 0, -1.8); pitch.add(L.muzzle);
-    root.scale.setScalar(0.85);
+    root.scale.setScalar(0.62);
   } else if (tier === 3) {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 0.4, 10), iron()); base.position.y = 0.2; root.add(base);
     pitch.position.y = 0.8;
@@ -277,7 +290,7 @@ export function buildLauncher(tier) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.2, 0.2), iron()); leg.position.set(0, 0.2, 0.7); leg.rotation.x = -0.5; root.add(leg);
     L.muzzle.position.set(0, 1.65, 0); pitch.add(L.muzzle);
     L.pitchBase = -0.45;
-    root.scale.setScalar(0.85);
+    root.scale.setScalar(0.62);
   } else if (tier === 4) {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, 0.8, 8), iron()); base.position.y = 0.4; root.add(base);
     pitch.position.y = 1.3;
@@ -290,7 +303,7 @@ export function buildLauncher(tier) {
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.16, 1.92), toon({ color: 0xd8a020 })); stripe.position.y = -0.5; pitch.add(stripe);
     L.muzzle.position.set(0, 0, -1); pitch.add(L.muzzle);
     L.pitchBase = -0.35;
-    root.scale.setScalar(0.85);
+    root.scale.setScalar(0.62);
   } else {
     // tier 5 hellcannon / tier 6 hellbomb launcher
     const nuke = tier === 6;
@@ -312,7 +325,7 @@ export function buildLauncher(tier) {
       st.position.set(0, -0.6, 0.6); pitch.add(st);
     }
     L.muzzle.position.set(0, 0, -2.7); pitch.add(L.muzzle);
-    root.scale.setScalar(0.85);
+    root.scale.setScalar(0.62);
   }
   ink(root, 0.045);
   L.baseScale = root.scale.x;

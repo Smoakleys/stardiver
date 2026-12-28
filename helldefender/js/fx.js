@@ -268,18 +268,33 @@ export class FX {
   }
 
   // A rock landing: dust and grit, no fire.
+  // A robot blowing up: fireball, sparks, oily smoke.
+  robotBoom(x, y, z, s = 1) {
+    this.flash(x, y, z, 5.5 * s, 0.16);
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * 6.28, u = Math.random(), sp = (2 + Math.random() * 4) * Math.sqrt(s);
+      this.fire.spawn(x, y, z, Math.cos(a) * sp * u, (Math.random() - 0.2) * sp, Math.sin(a) * sp * u, 0.32 + Math.random() * 0.3, 2.6 * s, 0.6 * s, COL.white, COL.orange, 3, -2, 0.9);
+    }
+    for (let i = 0; i < 24; i++) {
+      const a = Math.random() * 6.28, sp = 5 + Math.random() * 10;
+      this.fire.spawn(x, y, z, Math.cos(a) * sp, 3 + Math.random() * 9, Math.sin(a) * sp, 0.4 + Math.random() * 0.4, 0.4, 0.1, COL.white, COL.yellow, 0.6, 24, 1);
+    }
+    for (let i = 0; i < 7; i++) this.smoke.spawn(x + (Math.random() - 0.5) * s, y, z + (Math.random() - 0.5) * s, (Math.random() - 0.5) * 2, 1.5 + Math.random() * 1.5, (Math.random() - 0.5) * 2, 1.2 + Math.random() * 0.6, 1.4 * s, 3.6 * s, COL.ash, COL.smoke, 1.2, -0.4, 0.6);
+  }
   thud(x, z, r) {
-    for (let i = 0; i < 10; i++) {
-      const a = Math.random() * 6.28, sp = 2 + Math.random() * 4;
-      this.smoke.spawn(x, 0.3, z, Math.cos(a) * sp, 1 + Math.random() * 2, Math.sin(a) * sp, 0.6 + Math.random() * 0.4, 0.6, r * 1.6, COL.dust, COL.smoke, 3, 0, 0.7);
+    this.flash(x, 0.6, z, 2.6, 0.09);
+    this.ring(x, z, r * 1.15, 0.32);
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * 6.28, sp = 3 + Math.random() * 6;
+      this.smoke.spawn(x, 0.3, z, Math.cos(a) * sp, 1 + Math.random() * 2, Math.sin(a) * sp, 0.6 + Math.random() * 0.4, 0.8, r * 1.8, i % 2 ? COL.bone : COL.smoke, COL.smokeL, 3, 0, 0.8);
     }
     for (let i = 0; i < 6; i++) {
       const a = Math.random() * 6.28, sp = 3 + Math.random() * 5;
       this.fire.spawn(x, 0.3, z, Math.cos(a) * sp, 4 + Math.random() * 4, Math.sin(a) * sp, 0.4, 0.35, 0.15, COL.yellow, COL.orange, 1, 22, 0.8);
     }
-    this.debris(x, 0, z, 3, 4);
+    this.debris(x, 0, z, 6, 6);
     this.scorchAt(x, z, r * 0.7);
-    this.shake(0.05, 0.25);
+    this.shake(0.08, 0.22);
   }
 
   // A full hellbomb: blinding core, rising mushroom, enormous ring.
@@ -317,7 +332,7 @@ export class FX {
 
   trailPuff(x, y, z, kind) {
     switch (kind) {
-      case 'stone': if (Math.random() < 0.3) this.smoke.spawn(x, y, z, 0, 0, 0, 0.3, 0.3, 0.7, COL.dust, COL.smoke, 2, 0, 0.3); break;
+      case 'stone': this.fire.spawn(x, y, z, 0, 0, 0, 0.16, 0.42, 0.05, COL.white, COL.yellow, 0, 0, 0.45); break;
       case 'pot': this.fire.spawn(x, y, z, (Math.random() - 0.5), 1, (Math.random() - 0.5), 0.35, 1.1, 0.3, COL.yellow, COL.red, 2, -2); break;
       case 'bomb': this.fire.spawn(x, y + 0.35, z, 0, 0, 0, 0.18, 0.6, 0.1, COL.white, COL.orange, 0, 0);
         this.smoke.spawn(x, y, z, 0, 0.4, 0, 0.6, 0.4, 1.4, COL.smokeL, COL.smoke, 1, 0, 0.35); break;

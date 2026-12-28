@@ -4,12 +4,12 @@ export const G = 32;            // gravity for lobbed shots
 export const WALL_Z = 0;        // front face of the wall
 export const STOP_Z = -1.6;     // where attackers stand to hit the wall
 export const LAUNCH = { x: 0, y: 4.2, z: 1.2 };
-export const MIN_RANGE = 7, MAX_RANGE = 115;
+export const MIN_RANGE = 3, MAX_RANGE = 54;
 
 // Launcher tiers. The launcher itself is rebuilt each time it evolves.
 // dmg = blast damage at the centre, r = blast radius, cd = seconds between shots.
 export const LAUNCHERS = [
-  { id: 'sling',  name: 'Slingshot',   cost: 0,      dmg: 14,  r: 2.3,  cd: 0.36, shot: 'stone'  },
+  { id: 'sling',  name: 'Slingshot',   cost: 0,      dmg: 14,  r: 2.7,  cd: 0.36, shot: 'stone'  },
   { id: 'pot',    name: 'Firepot',     cost: 120,    dmg: 18,  r: 3.0,  cd: 0.55, shot: 'pot',    burn: 8 },
   { id: 'bomb',   name: 'Bombard',     cost: 450,    dmg: 40,  r: 4.4,  cd: 0.70, shot: 'bomb'   },
   { id: 'mortar', name: 'Mortar',      cost: 1500,   dmg: 55,  r: 4.6,  cd: 0.85, shot: 'shell',  cluster: 6 },
@@ -28,11 +28,11 @@ export const STRIKE = {
 
 // Enemies. hp/gold scale with the wave.
 export const ENEMIES = {
-  imp:    { hp: 10,  speed: 2.7, dps: 2.5,   gold: 2,  r: 0.7,  s: 1.45, mass: 1 },
-  runner: { hp: 7,   speed: 5.4, dps: 2,   gold: 2,  r: 0.7,  s: 1.4, mass: 0.8 },
-  brute:  { hp: 70,  speed: 1.9, dps: 14,  gold: 9,  r: 1.4,  s: 1.6, mass: 4 },
-  knight: { hp: 38,  speed: 2.7, dps: 8,   gold: 5,  r: 0.85, s: 1.5, mass: 2 },
-  lord:   { hp: 1600, speed: 1.15, dps: 70, gold: 220, r: 3.0, s: 3.4, mass: 40 },
+  imp:    { hp: 8,   speed: 2.4, dps: 2.5,   gold: 2,  r: 0.85, s: 1.9, mass: 1 },
+  runner: { hp: 7,   speed: 4.6, dps: 2,   gold: 2,  r: 0.85, s: 1.8, mass: 0.8 },
+  brute:  { hp: 70,  speed: 1.7, dps: 14,  gold: 9,  r: 1.5,  s: 1.8, mass: 4 },
+  knight: { hp: 38,  speed: 2.4, dps: 8,   gold: 5,  r: 1.0,  s: 1.95, mass: 2 },
+  lord:   { hp: 1600, speed: 1.0, dps: 70, gold: 220, r: 3.4, s: 4.4, mass: 40 },
 };
 
 export const hpMul = w => Math.pow(1.16, w - 1);
@@ -41,7 +41,7 @@ export const goldMul = w => Math.pow(1.15, w - 1);
 // Wave recipe: returns a list of [type, delay] groups.
 export function waveRecipe(w) {
   const out = [];
-  const n = Math.round(6 + w * 3 + Math.pow(w, 1.55));
+  const n = Math.round(10 + w * 5 + Math.pow(w, 1.55));
   const runners = w >= 3 ? Math.round(n * Math.min(0.3, 0.06 * (w - 2))) : 0;
   const brutes = w >= 5 ? Math.round(1 + (w - 5) * 0.55 + Math.pow(w, 1.1) * 0.08) : 0;
   const knights = w >= 8 ? Math.round(n * Math.min(0.25, 0.03 * (w - 7))) : 0;
@@ -57,7 +57,7 @@ export function waveRecipe(w) {
   }
   if (w % 10 === 0) out.splice(Math.floor(out.length * 0.55), 0, 'lord');
   // spawn window grows slowly so density keeps rising
-  const span = Math.min(34, 14 + w * 0.9);
+  const span = Math.min(36, 18 + w * 0.9);
   return { list: out, span };
 }
 

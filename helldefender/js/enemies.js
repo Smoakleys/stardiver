@@ -20,7 +20,7 @@ const cyl = (r1, r2, h, s = 12) => new THREE.CylinderGeometry(r1, r2, h, s);
 const sph = (r, a = 12, b = 8) => new THREE.SphereGeometry(r, a, b);
 
 // palette
-const ARMOR = 0xd8dde4, PLATE = 0x9aa3ae, GUN = 0x3a3f48, DARK = 0x22262c, HAZ = 0xf2b420, RED = 0xd8302a, BLACK = 0x15171b;
+const ARMOR = 0x5a616b, PLATE = 0x3c424b, GUN = 0x25282e, DARK = 0x16181c, HAZ = 0xf2b420, RED = 0xd8302a, BLACK = 0x15171b;
 const EYE = 0xff2a1a, EYE2 = 0xff7a1a, CYAN = 0xff4a3a;
 
 // A part: { body: [geos], glow: [geos], pivot: [x,y,z], kind: 'legL' | ... }
@@ -210,7 +210,7 @@ export class Horde {
       const dx = e.x - x, dz = e.z - z, er = e.d.r, d2 = dx * dx + dz * dz, rr = r + er;
       if (d2 > rr * rr) continue;
       const d = Math.sqrt(d2);
-      const fall = Math.max(0.35, 1 - Math.max(0, d - er) / r * 0.65);
+      const fall = Math.max(0.6, 1 - Math.max(0, d - er) / r * 0.4);
       const dealt = Math.min(e.hp, dmg * fall);
       e.hp -= dmg * fall; e.flash = 0.08;
       this.hits.push({ x: e.x, y: e.y + 2 * e.d.s, z: e.z, dmg: dealt, kill: e.hp <= 0 });

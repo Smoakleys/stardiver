@@ -128,7 +128,7 @@ export class UI {
     this.el.cards.innerHTML = UPGRADES.filter(u => (!u.need || st.up[u.need] > 0) && (u.id !== 'strike' || st.up.strike > 0) && reached >= u.from).map(u => {
       const l = st.up[u.id] || 0, max = l >= u.max;
       const cost = u.cost(l), can = !max && st.gold >= cost;
-      const lv = u.id === 'towers' ? l + ' of 6' : 'Lv ' + l;
+      const lv = u.id === 'towers' ? (l ? l + ' of 6' : '') : l ? 'Lv ' + l : '';
       return `<button class="card ${max ? 'maxed' : can ? 'can' : 'no'} ${cheapest === u.id ? 'hint' : ''}" data-u="${u.id}">
         <span class="ci">${ICONS[u.icon]}</span>
         <span class="ct"><span class="cn">${u.name} <em>${lv}</em></span><span class="cd">${u.desc}</span></span>
