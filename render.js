@@ -1067,7 +1067,7 @@ function onEvent(e, s) {
     case 'impact': {
       const col = ACC[e.type] || '#ff6a3a', big = e.type !== 'mite';
       if (!e.sh && D.bots[e.type] && D.bots[e.type].leak >= 40) {   // Warden / Bulwark hits on the ground: shown here, not again as zone damage
-        ramNum(e.x, e.y, D.bots[e.type].leak);
+        ramNum(e.x, e.y, D.bots[e.type].leak); API.alert = { k: 'hit', text: '\u2212' + D.bots[e.type].leak + ' ' + String(D.bots[e.type].name || e.type).toUpperCase(), at: nowMs() };
         hitTake(D.bots[e.type].leak); }
       if (IMG.fireball) explode(e.x, e.y, big ? 7 : 3, big ? 22 : 10, { smoke: big, spk: col });
       flash(e.x, e.y, big ? 30 : 10, 0.4, col, big ? 18 : 8, 1);
@@ -2513,6 +2513,8 @@ function drawWarnings(s) {
    RAM_WARN s of contact a dashed line runs to the spot it will hit, the spot pulses, and the brackets turn red and quicken.
    A stunned Warden (EMP) shows calm brackets only: the answer worked. */
 const RAM_WARN = 4;
+// what ui_tabs.js shows on the Upgrades panel's edge while it covers the fight (API.alert: { k, text, at })
+function nowMs() { return root.performance && root.performance.now ? root.performance.now() : Date.now(); }
 function drawRamWarn(s) {
   for (const b of s.bots) {
     if (b.type !== 'boss' || !(b.hp > 0) || b.state !== 'fly') continue;
@@ -2527,6 +2529,7 @@ function drawRamWarn(s) {
       ctx.moveTo(cx0 - sx * arm, cy0); ctx.lineTo(cx0, cy0); ctx.lineTo(cx0, cy0 - sy * arm); }
     ctx.stroke();
     if (!warn) continue;
+    if (warn > 0.3) API.alert = { k: 'ram', text: 'WARDEN RAMMING', at: nowMs() };
     const hx = ux * P, hy = uy * P;
     ctx.setLineDash([4 * px1, 4 * px1]); ctx.lineDashOffset = -time * 30 * px1;
     ctx.globalAlpha = 0.35 + 0.5 * warn; ctx.lineWidth = 1.2 * px1;
@@ -2564,7 +2567,8 @@ function topKey(o) { let k = null, v = -1; for (const x in o) if (o[x] > v) { v 
 function flushHits() {
   if (!(hit.amt > 0) || (time - hit.last < HIT_GAP && time - hit.first < HIT_MAX)) return;   // (steady fire still reports every HIT_MAX s)
   if (hit.amt >= HIT_MIN) { const z = +topKey(hit.zone), c = zoneCenter(isFinite(z) ? z : 0), nm = topKey(hit.src);
-    ramNum(c.x * 1.08, c.y * 1.08, hit.amt, '\u2212' + fmt(Math.round(hit.amt)) + (nm ? ' ' + nm : '')); }
+    ramNum(c.x * 1.08, c.y * 1.08, hit.amt, '\u2212' + fmt(Math.round(hit.amt)) + (nm ? ' ' + nm : ''));
+    if (hit.amt >= 25) API.alert = { k: 'hit', text: '\u2212' + fmt(Math.round(hit.amt)) + (nm ? ' ' + nm : ''), at: nowMs() }; }
   hit.amt = 0; hit.zone = {}; hit.src = {};
 }
 
