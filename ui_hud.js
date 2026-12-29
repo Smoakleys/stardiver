@@ -250,6 +250,18 @@
   /* ---------- per-frame HUD (10 updates a second) ---------- */
   var lastState = null, lastHp = -1, hitT = 0, nextT = 0, scanT = 0;
   var totHP = D.world.zones * D.world.zoneHP;
+  var hpLog = [], critWave = -1, lastFrac = 1;
+  // "PLANET CRITICAL" over the health number for 1.6 s: the line a player reads when the end is a few seconds away
+  var critEl = (function () {
+    var st = document.createElement('style');
+    st.textContent = '#sdhCrit{position:fixed;left:50%;top:calc(var(--sat,0px) + 212px);transform:translateX(-50%);z-index:13;pointer-events:none;opacity:0;' +
+      'padding:6px 14px;border-radius:16px;background:rgba(120,10,30,.86);border:1px solid rgba(255,110,130,.8);color:#fff;font-size:13px;font-weight:700;letter-spacing:.16em;white-space:nowrap}' +
+      '#sdhCrit.on{animation:sdhCrit 1.8s ease-out forwards}@keyframes sdhCrit{0%{opacity:0;transform:translateX(-50%) scale(1.25)}12%{opacity:1;transform:translateX(-50%) scale(1)}80%{opacity:1}100%{opacity:0}}' +
+      '.sdh-calm #sdhCrit.on{animation-duration:2.2s}';
+    document.head.appendChild(st);
+    var d = document.createElement('div'); d.id = 'sdhCrit'; d.setAttribute('role', 'alert'); document.body.appendChild(d); return d;
+  })();
+  function critPop(hp) { critEl.textContent = 'PLANET CRITICAL \u00b7 ' + commas(Math.ceil(hp)); critEl.classList.remove('on'); void critEl.offsetWidth; critEl.classList.add('on'); }
   // low-health warning: a red edge that breathes under 30% planet health, so a player buried in the Upgrades sheet still sees it
   var danger = (function () {
     var st = document.createElement('style');
@@ -280,7 +292,22 @@
       setText(hpEl, commas(shown));
       setCls(hpEl, 'hit', now < hitT);
       setCls(hpEl, 'low', hp < totHP * 0.25);
-      setCls(danger, 'on', run && !(window.SDIntro && SDIntro.active && SDIntro.active()) && hp > 0 && hp < totHP * 0.3); setCls(danger, 'crit', hp < totHP * 0.12);
+      // how fast the planet is falling: health lost in the last 2.5 s (a crowd at the rim can take a third of it in seconds)
+      hpLog.push([now, hp]); while (hpLog.length && now - hpLog[0][0] > 2500) hpLog.shift();
+      var lost = 0; for (var q = 0; q < hpLog.length; q++) lost = Math.max(lost, hpLog[q][1] - hp);
+      H.falling = lost / totHP; H.hpFrac = hp / totHP;
+      var inIntro = !!(window.SDIntro && SDIntro.active && SDIntro.active());
+      setCls(danger, 'on', run && !inIntro && hp > 0 && (hp < totHP * 0.4 || H.falling >= 0.08)); setCls(danger, 'crit', hp < totHP * 0.15 || H.falling >= 0.15);
+      // the first time a wave takes the planet under 30%: one slow beat and a "PLANET CRITICAL" call, so the end never
+      // arrives unannounced. Once a wave (re-armed when the wave number changes).
+      var wv = s.wave || 0;
+      if (critWave !== wv && lastFrac >= 0.3 && hp < totHP * 0.3 && hp > 0 && run && !inIntro && !s.overrun) {
+        critWave = wv; H.critAt = now;
+        var R = window.SDRender; if (R) { if (R.slowBeat && !document.body.classList.contains('sdh-calm')) R.slowBeat(1.4, 0.3); R.alert = { k: 'crit', text: 'PLANET CRITICAL', at: now }; }
+        if (window.SDHaptics) window.SDHaptics.play('heavy');
+        critPop(hp);
+      }
+      lastFrac = hp / totHP;
       if (hpBar) { var hf = Math.max(0, Math.min(1, hp / totHP)).toFixed(3), hi = hpBar.firstChild;
         if (hi._f !== hf) { hi._f = hf; hi.style.transform = 'scaleX(' + hf + ')'; } setCls(hpBar, 'low', hp < totHP * 0.25); }
     }

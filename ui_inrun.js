@@ -50,6 +50,8 @@
     '#sdStrike .ch{display:flex;gap:3px;height:4px;position:relative}#sdStrike .ch span{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.18)}#sdStrike .ch span.on{background:#8fe6ff}',
     '#sdStrike.ready{color:#e6f9ff;border-color:rgba(130,225,255,.75);background:rgba(10,40,58,.78);animation:sdEmpRdy 1.8s ease-in-out infinite}#sdStrike.ready .pg{stroke:#9fe8ff}',
     '@keyframes sdEmpRdy{50%{border-color:rgba(130,225,255,.35)}}',
+    '#sdStrike.urge{color:#fff;border-color:#ffd27a;background:rgba(70,40,8,.85);box-shadow:0 0 0 0 rgba(255,200,110,.7);animation:sdEmpNow .7s ease-in-out infinite}#sdStrike.urge .pg{stroke:#ffd27a}',
+    '@keyframes sdEmpNow{50%{transform:scale(1.1);box-shadow:0 0 0 9px rgba(255,200,110,0)}}',
     '#sdStrike.fired{animation:sdEmpGo .45s cubic-bezier(.2,.8,.3,1)}',
     '@keyframes sdEmpGo{0%{transform:scale(.86);background:rgba(170,240,255,.55);color:#fff}100%{transform:scale(1)}}',
     '#sdInfo{position:absolute;z-index:12;left:calc(var(--sal) + 8px);width:236px;max-width:calc(100vw - 70px);padding:9px 11px 10px;border-radius:12px;',
@@ -302,6 +304,9 @@
   });
   pill.addEventListener('click', function () { var A = window.SDRail; if (A && A.isOpen) A.close(); openPerk = true; shownOffer = null; updatePerk(); });
 
+  // how much is close enough for the pulse to matter: enemies inside half its reach, a boss counting as four
+  function crowd(s) { var R = (D.strike.reach || 186) * 0.5, n = 0;
+    for (var i = 0; i < s.bots.length; i++) { var b = s.bots[i]; if (b.hp > 0 && b.x * b.x + b.y * b.y < R * R) n += b.boss ? 4 : 1; } return n; }
   /* ---------- per frame ---------- */
   var nextT = 0, lastS = null;
   function frame(now) {
@@ -319,8 +324,12 @@
       placeLow(btn, true);
       var rd = K.ready(s), p = K.progress(s), mx = K.maxCharges(s), ch = K.charges(s);
       setCls(btn, 'ready', rd);
+      // NOW: a charge is ready and holding it is costing the planet (falling fast, under 35%, or a crowd at the rim)
+      var hud = window.SDHud || {}, cw = rd && s.phase !== 'break' ? crowd(s) : 0,
+        urge = rd && s.phase !== 'break' && ((hud.falling || 0) >= 0.04 || cw >= 8 || ((hud.hpFrac || 1) < 0.35 && cw >= 3));
+      setCls(btn, 'urge', urge);
       var off = (C * (1 - (rd && ch >= mx ? 1 : p))).toFixed(2); if (btnPg._o !== off) { btnPg._o = off; btnPg.setAttribute('stroke-dashoffset', off); }
-      setText(btnT, rd && ch >= mx ? 'READY' : dec(K.cdLeft(s), 0) + ' s');
+      setText(btnT, urge ? 'NOW' : rd ? 'READY' : dec(K.cdLeft(s), 0) + ' s');   // a spare charge is ready too: the dots show how many
       var dots = ''; if (mx > 1) for (var i = 0; i < mx; i++) dots += '<span' + (i < ch ? ' class="on"' : '') + '></span>';
       setHtml(btnCh, dots);
     }
