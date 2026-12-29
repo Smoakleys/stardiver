@@ -85,8 +85,9 @@
 
   /* ---------- styles ---------- */
   var css = [
-    '#dock{background:rgba(22,19,16,.86);border:1px solid rgba(255,198,90,.22);',
-    'border-radius:18px;padding:6px;display:flex;flex-direction:column;gap:6px;color:var(--ww)}',
+    // the dock: one lit tray (top edge catches the light); the tabs are raised keys on it, speed and prestige sit recessed
+    '#dock{background:linear-gradient(180deg,rgba(46,42,37,.96),rgba(22,20,17,.97));border:1px solid rgba(255,198,90,.14);border-top-color:rgba(255,222,160,.3);',
+    'border-radius:20px;padding:6px;display:flex;flex-direction:column;gap:6px;color:var(--ww);box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,240,200,.06)}',
     '#dock.collapsed{padding:6px}',
     '#handle{display:none !important}',
     // the panel: warm graphite and gold, a sheet over the lower part of the battle (the battle above it stays visible and live)
@@ -200,22 +201,23 @@
     '.gb .art.gl{color:var(--rg)}.gb.far .art.gl,.gb.later .art.gl{color:var(--wd)}',
     // tab bar
     '#tabBar{display:flex;align-items:center;gap:8px;height:50px}',
-    '#tabBar .tab{flex:none;width:92px;height:50px;min-height:50px;padding:0;border-radius:13px;border:1px solid rgba(255,240,200,.14);background:var(--key);',
+    '#tabBar .tab{flex:none;width:92px;height:50px;min-height:50px;padding:0;border-radius:14px;border:1px solid rgba(255,240,200,.08);',
+    'background:linear-gradient(180deg,rgba(255,240,200,.09),rgba(255,240,200,.025));box-shadow:inset 0 1px 0 rgba(255,240,200,.08),0 2px 4px rgba(0,0,0,.3);',
     'color:var(--wd);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative}',
     '#tabBar .tab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
     '#tabBar .tab .tl{font-weight:600;white-space:nowrap;line-height:1}',
-    '#tabBar .tab.on{border-color:rgba(255,198,90,.75);background:linear-gradient(180deg,rgba(255,198,90,.2),rgba(255,198,90,.06));color:var(--rg)}#tabBar .tab.on .tl{color:var(--ww)}',
+    '#tabBar .tab.on{border-color:rgba(255,198,90,.75);background:linear-gradient(180deg,rgba(255,198,90,.24),rgba(255,198,90,.07));color:var(--rg);box-shadow:0 0 16px rgba(255,198,90,.16),inset 0 1px 0 rgba(255,230,170,.22)}#tabBar .tab.on .tl{color:var(--ww)}',
     '#tabBar .tab .dot{position:absolute;right:6px;top:5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--rg);color:#1a1612;font-size:11px;font-weight:700;line-height:16px;text-align:center;opacity:0;transform:scale(.5);transition:opacity .18s,transform .22s cubic-bezier(.3,1.5,.5,1)}',
     '#tabBar .tab .dot.on{opacity:1;transform:none}',
     '#tabBar .tab .lk7{position:absolute;right:8px;top:6px;font-size:12px;font-weight:700;color:var(--ww)}',
-    '#tabRes.locked{border-style:dashed}',
+    '#tabRes.locked{border-style:dashed;border-color:rgba(255,240,200,.2);background:transparent;box-shadow:none}',
     '#tabMid{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px}',
-    '#tabMid .side{flex:none;width:50px;height:44px;min-height:44px;border-radius:12px;border:1px solid rgba(255,240,200,.16);background:var(--key);color:var(--wd)}',
+    '#tabMid .side{flex:none;width:50px;height:44px;min-height:44px;border-radius:22px;border:1px solid rgba(255,240,200,.07);background:rgba(0,0,0,.32);box-shadow:inset 0 1px 3px rgba(0,0,0,.55);color:var(--wd)}',
     '#tabMid .side::after{left:-4px;right:-4px;top:-4px;bottom:-4px}',
-    '#tabMid #speedBtn{font-size:14px}#tabMid #speedBtn.fast{color:#1a1612;background:var(--rg);border-color:var(--rg)}',
+    '#tabMid #speedBtn{font-size:14px}#tabMid #speedBtn.fast{color:#1a1612;background:var(--rg);border-color:var(--rg);box-shadow:0 0 12px rgba(255,198,90,.25)}',
     '#tabMid #prestigeBtn{width:72px;flex-direction:row;gap:4px}#tabMid #prestigeBtn .pv{font-size:12px;white-space:nowrap}',
     '@media (max-width:350px){#tabBar .tab{width:78px}#tabMid .side{width:44px}#tabMid #prestigeBtn{width:58px}}',
-    '#tabMid #prestigeBtn.ready{color:var(--rg);border-color:rgba(255,198,90,.6);box-shadow:0 0 12px rgba(255,198,90,.2)}',
+    '#tabMid #prestigeBtn.ready{color:var(--rg);border-color:rgba(255,198,90,.6);background:rgba(255,198,90,.1);box-shadow:0 0 12px rgba(255,198,90,.2)}',
     '@media (max-width:350px){#tabBar .tab{width:80px}#tabMid{gap:6px}#tabMid .side{width:42px}#tabMid #prestigeBtn{width:58px}}',
     // research sheet
     '#resPane{display:flex;flex-direction:column;gap:6px}',

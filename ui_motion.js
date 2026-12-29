@@ -28,6 +28,7 @@
     sdhRail: { y: null, in: 240, out: 180 },
     boss: { y: -6, in: 400, out: 260 },
     recenter: { y: -6, in: 260, out: 180 },
+    cmdLine: { y: -4, in: 240, out: 160 },
     shMul: { y: null, in: 180, out: 120 },
     sdModTag: { y: -4, in: 220, out: 140 },
     upPane: { y: 6, in: 220, out: 110 }, resPane: { y: 6, in: 220, out: 110 }
