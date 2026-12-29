@@ -602,7 +602,10 @@
       else lockTile = null;
       listBox.appendChild(padEl);
       sizeSections();
-      if (keepY && listBox.scrollTop !== keepY) listBox.scrollTop = keepY;   // emptying the list reset its scroll: the rows jumped under the finger when something unlocked with the panel open
+      // keep the row under the thumb where it was: a row added (or gone) ABOVE the view shifts the list by its height
+      if (had && had.length) { var sd = stride(), a0 = had[Math.min(had.length - 1, Math.floor((keepY + 2) / sd))], n0 = a0 ? list.indexOf(a0) : -1, o0 = a0 ? had.indexOf(a0) : -1;
+        if (n0 >= 0 && o0 >= 0) keepY = Math.max(0, keepY + (n0 - o0) * sd); }
+      if (listBox.scrollTop !== keepY) listBox.scrollTop = keepY;   // emptying the list reset its scroll: the rows jumped under the finger when something unlocked with the panel open
       if (bub.on && bub.on.kind === 'lock' && !tz) closeBubble();
       if (had && window.SDMotion && window.SDMotion.hold) window.SDMotion.hold(listBox, 500);   // rows moved: a tap aimed at the old row lands on nothing
     }
