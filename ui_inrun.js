@@ -145,7 +145,11 @@
   function pickAt(s, wx, wy) {
     var v = view(), k = v && v.K > 0 ? v.K : 1, best = null, bd = Infinity, i, P = D.world.planetR;
     for (i = 0; i < s.bots.length; i++) { var b = s.bots[i]; if (!(b.hp > 0)) continue;
-      var big = !!b.boss, rr = big ? Math.max(b.size, 22 / k) : Math.max(b.size * 0.75, 22 / k), d = Math.hypot(b.x - wx, b.y - wy) / rr * (big ? 0.5 : 1); /* bosses win a tap near them */ if (d <= 1 && d < bd) { bd = d; best = { kind: 'bot', bot: b }; } }
+      // bosses, and ships that ram hard or are big (Bulwark, Splitter, Gunship), win a tap near them over a Mite: at 2x a
+      // Mite crosses the finger far more often than the ship the player meant (late-game review: 4 locks of 4 went to Mites)
+      var bd0 = D.bots[b.type] || (D.enemies2 && D.enemies2.bots && D.enemies2.bots[b.type]) || {}, big = !!b.boss, heavy = !big && ((bd0.leak || 0) >= 40 || b.size >= 14),
+        rr = big ? Math.max(b.size, 22 / k) : heavy ? Math.max(b.size * 1.1, 28 / k) : Math.max(b.size * 0.75, 22 / k),
+        d = Math.hypot(b.x - wx, b.y - wy) / rr * (big ? 0.5 : heavy ? 0.7 : 1); if (d <= 1 && d < bd) { bd = d; best = { kind: 'bot', bot: b }; } }
     if (best) return best;   // an enemy under the finger always wins over a gun
     for (i = 0; i < s.bots.length; i++) if (s.bots[i].hp > 0 && Math.hypot(s.bots[i].x - wx, s.bots[i].y - wy) < 40 / k) return null;   // a near miss on a moving enemy: never pop the Upgrades panel instead
     var ms = s.mounts || [];

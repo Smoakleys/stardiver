@@ -53,10 +53,11 @@ async function run(browser, url, w) {
       else { a = 'wait'; await sleep(700); }
       await sleep(120); n++;
       const s = await p.evaluate(() => { const U = window.SDUI, s = U.state, modal = !document.getElementById('modal').classList.contains('hidden');
-        return { t: s ? s.t : 0, wave: s ? s.wave : 0, scr: U.screen, modal, hold: !!(s && s.hold), nan: !!s && [s.scrap].concat(s.zones, ...s.bots.map(b => [b.x, b.y, b.hp])).some(v => !isFinite(v)) }; });
+        const pz = U.pausedBy || '';
+        return { t: s ? s.t : 0, wave: s ? s.wave : 0, scr: U.screen, modal, pz, hold: !!(s && s.hold), nan: !!s && [s.scrap].concat(s.zones, ...s.bots.map(b => [b.x, b.y, b.hp])).some(v => !isFinite(v)) }; });
       if (s.nan) bad.add('broken number in the battle after ' + a);
       if (s.scr !== 'overrun' || s.modal) lostAt = 0; else if (!lostAt) lostAt = Date.now(); else if (Date.now() - lostAt > 3500) bad.add('loss screen with nothing to tap');   // the planet's fall plays 1.5 s first
-      if (a === 'wait' && s.scr === 'run' && !s.modal && !s.hold && s.t === lastT) bad.add('battle frozen at wave ' + s.wave);
+      if (a === 'wait' && s.scr === 'run' && !s.modal && !s.hold && s.t === lastT && !/^(menu|stats|dialog|sideways)$/.test(s.pz)) bad.add('battle frozen at wave ' + s.wave + (s.pz ? ' (paused by ' + s.pz + ')' : ''));   // the menu and Battle Stats pause on purpose (#29)
       lastT = s.t;
     } catch (e) { bad.add(a + ' failed: ' + e.message.split('\n')[0]); }
   }
