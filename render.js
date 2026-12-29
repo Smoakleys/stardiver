@@ -24,9 +24,9 @@ const SUN_X = -0.62, SUN_Y = -0.78;      // light comes from the upper left
 // framing (owner: "hard to see enemies and our defenses"): zoom 1 fits this world radius across the short screen side, the
 // shield and the band where enemies hold (146-166) instead of the whole arena out to the spawn edge (210 + 12): everything
 // draws 1.32x bigger on a phone. Pinching out still shows the spawn edge (camera.js).
-const FIT = 168;
+const FIT = 180;
 // enemies draw bigger than their hitbox so they read on a phone: 1.35x on a Mite (size 5) easing to 1.03x on a Dreadnought (28)
-const ENEMY_SCALE = 1.05;                // all enemies draw 5% bigger (Bridger 2026-12-20); looks only, hitboxes unchanged
+const ENEMY_SCALE = 1.05 * FIT / 168;    // all enemies draw 5% bigger (Bridger 2026-12-20) at the first framing (168), kept the same size on screen since; looks only, hitboxes unchanged
 function drawK(size) { return ENEMY_SCALE * (1 + 0.35 * Math.max(0, Math.min(1, (30 - (+size || 6)) / 25))); }
 const GLYPH_BELOW = 7; const GLYPH_BLEND = 12;                   // on-screen diameter (css px) under which bots draw as glyphs
 const GLYPH_MIN = Object.fromEntries(Object.entries({ mite: 2.3, dropper: 3, bulwark: 3.8, hive: 3.8, boss: 5.5, super: 7, gunship: 3.4, aegis: 3.8, jammer: 3, splitter: 4.4, splinter: 2.3 }).map(([k, v]) => [k, v * ENEMY_SCALE]));   // min glyph radius, css px
@@ -44,6 +44,7 @@ let resI = 0, reqDpr = 1, lastInsets = null;
 const gov = { warm: 3, t: 0, n: 0, slow: 0, cap30: 0, held: !!(root.navigator && root.navigator.webdriver) };   // automated browsers paint in software: keep their screenshots sharp
 function govern(dt) {
   if (gov.held || resI >= RES.length - 1 || !(dt > 0) || !canvas) return;
+  if (assetTotal && assetDone < assetTotal) { gov.warm = 3; return; }   // pictures still arriving and decoding: those slow frames would cost sharpness for the whole session
   if (dt >= 0.1) { gov.warm = 1; gov.t = gov.n = gov.slow = gov.cap30 = 0; return; }   // back from the background or a one-off stall: start over
   if (gov.warm > 0) { gov.warm -= dt; return; }          // loading and first paints don't count
   gov.t += dt; gov.n++;
@@ -196,14 +197,14 @@ function drawSmoke() {
   const A = IMG.smoke; if (!A) return;
   const nf = A.cols * A.rows;
   ctx.globalCompositeOperation = 'source-over';
-  let any = false;
+  let any = false; const fade = 1 - 0.6 * glance();   // zoomed out, a grey puff is the size of an enemy
   for (let i = 0; i < MAXSM; i++) {
     const e = smokes[i]; if (e.t >= e.T || e.delay > 0) continue;
     const p = e.t / e.T, w = Math.max(e.w * (0.7 + 0.6 * p), e.minPx * px1);
     if (!visible(e.x, e.y, w)) continue;
     any = true;
     place(e.x, e.y, e.rot);
-    ctx.globalAlpha = e.a * Math.min(1, p * 6) * (1 - p * 0.3);
+    ctx.globalAlpha = e.a * Math.min(1, p * 6) * (1 - p * 0.3) * fade;
     drawFrame(A, Math.min(nf - 1, Math.floor(p * nf)), -w / 2, -w / 2, w, w);
   }
   if (any) setWorld();
@@ -385,13 +386,21 @@ function loadAssets() {
   try {
     if (typeof root.fetch === 'function') root.fetch('assets/manifest.json').then(r => r.ok ? r.json() : null).then(m => { if (m) applyManifest(m); }).catch(() => {});
   } catch (e) { /* no fetch */ }
-  for (const key of keys) {
+  // the planet and the sky first: on a phone connection all ~90 pictures at once kept the planet waiting for seconds behind
+  // sprites nobody sees yet (Bridger 2026-12-28: "visuals buggy on launch for the planet"). The rest start once they're in.
+  const first = keys.filter(k => FIRST.indexOf(k) >= 0), rest = keys.filter(k => FIRST.indexOf(k) < 0);
+  let firstLeft = first.length, restGo = false;
+  const goRest = () => { if (restGo) return; restGo = true; for (const key of rest) one(key, null); };
+  setTimeout(goRest, 2500);   // a slow first batch never holds the rest back for long
+  for (const key of first) one(key, () => { if (--firstLeft <= 0) goRest(); });
+  function one(key, then) {
     const d = ASSET_DEFS[key];
     let done = false;
     const fin = (ok, img) => {
       if (done) return; done = true;
       if (ok) { try { finishAsset(key, img); } catch (e) { /* keep fallback */ } }
-      assetDone++; assetUp();
+      tried[key] = 1; assetDone++; assetUp();
+      if (then) then();
     };
     try {
       const img = new Img();
@@ -402,6 +411,19 @@ function loadAssets() {
     } catch (e) { fin(false, null); }
   }
 }
+const FIRST = ['planet', 'albedo', 'pmaps', 'clouds', 'lights', 'crater', 'bg', 'starsFar', 'starsNear'];
+const tried = {};          // asset keys that finished loading, or failed
+const PLANET_SET = ['planet', 'albedo', 'pmaps', 'clouds', 'lights'];
+let planetShownAt = -1, loadT0 = -1;
+// the planet shows once, whole: never the flat stand-in, then the still picture, then the land jumping as the spin starts
+function planetReady() {
+  const t = nowS();
+  if (loadT0 < 0) loadT0 = t;
+  if (planetShownAt >= 0) return true;
+  if ((PLANET_SET.every(k => tried[k]) && IMG.planet) || t - loadT0 > 10) { planetShownAt = t; return true; }
+  return false;
+}
+function nowS() { return (root.performance && root.performance.now ? root.performance.now() : Date.now()) / 1000; }
 function applyV2(v2) {
   const list = Array.isArray(v2) ? v2.map(e => [e && (e.file || e.name), e]) : Object.keys(v2).map(k => [k, v2[k]]);
   const find = (name) => { for (const [k, e] of list) { if (!e || typeof e !== 'object') continue;
@@ -605,6 +627,30 @@ function enemyImg(type, x, y, r, ang, alpha, glowA) {
   const k = V2E[type], A = k && IMG[k];
   if (A) { sheetImg(A, IMG[k + '_g'], x, y, ang, 2 * r / (A.d.body || 0.62), alpha, glowA); return 2; }
   return unitImg(type, x, y, r, ang, alpha, glowA) ? 1 : 0;
+}
+// a thin outline in the enemy's colour hugging its hull, so the dark heavies read against space at the battle framing. The sheet's
+// silhouettes are baked once in the colour, nudged RIM_PX out all round; the hull is drawn over it. Gone by close-up zoom.
+const RIM_PX = 0.95;
+function rimOf(A, col, W) {
+  const kd = scale * dpr;
+  if (A.rim && A.rim.col === col && A.rim.kd === kd) return A.rim;   // one bake per type and screen, whatever size asks first
+  const px = Math.max(16, W * kd);
+  A.rim = { col, kd, c: null };
+  const k = px / A.fw, w = Math.round(A.w * k), h = Math.round(A.h * k), t = makeCanvas(w, h), c = makeCanvas(w, h), g = t && t.getContext('2d'), o = c && c.getContext('2d');
+  if (!g || !o) return A.rim;
+  g.imageSmoothingQuality = 'high'; g.drawImage(level(A, px).c, 0, 0, w, h);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 12; i++) { const a = i * TAU / 12; o.drawImage(t, Math.cos(a) * RIM_PX * dpr, Math.sin(a) * RIM_PX * dpr); }
+  A.rim.c = c;
+  return A.rim;
+}
+function enemyRim(type, x, y, r, ang, a) {
+  const A = IMG[V2E[type]]; if (!A || !(a > 0.01)) return;
+  const W = 2 * r / (A.d.body || 0.62), c = rimOf(A, INTRO_COL[type] || ACC[type], W).c; if (!c) return;
+  const i = sheetPick(A, ang), sw = c.width / A.cols, sh = c.height / A.rows, H = W * A.fh / A.fw;
+  place(x, y, shRes); ctx.globalAlpha = a;
+  ctx.drawImage(c, (i % A.cols) * sw, Math.floor(i / A.cols) * sh, sw, sh, -W / 2, -H / 2, W, H);
+  ctx.globalAlpha = 1; setWorld();
 }
 function enemyFlash(type, x, y, r, ang, a, how) {
   if (how === 2) { const A = IMG[V2E[type]]; return !!A && sheetWhite(A, x, y, ang, 2 * r / (A.d.body || 0.62), a); }
@@ -885,6 +931,8 @@ function zoneCenter(z) { const a = (z + 0.5) * TAU / NZ + ZR; return { x: Math.c
 function getFx(b) { let f = fx.get(b); if (!f) { f = { pulse: 0, landed: false, age: 0, warp: -1 }; fx.set(b, f); } return f; }
 function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, nn(r), 0, TAU); }
 function visible(x, y, r) { return x + r >= vL && x - r <= vR && y + r >= vT && y - r <= vB; }
+// 1 at the battle framing, easing to 0 up close: how much the at-a-glance treatment (outlines, bolder shots, quieter effects) applies
+function glance() { return 1 - smooth(1.4, 2.4, zoom); }
 function det() { return zoom >= 2 ? 1 : zoom >= 1.4 ? 0.7 : 0.45; }     // particle detail by zoom
 function addNum(x, y, v, col) {
   numEma = numEma ? numEma + (v - numEma) * 0.08 : v;
@@ -910,14 +958,11 @@ function onEvent(e, s) {
       if (typeof e.ang !== 'number') break;
       const R = 210, x = Math.cos(e.ang) * R, y = Math.sin(e.ang) * R, big = e.kind === 'heavy' || e.kind === 'carrier' || e.kind === 'boss';
       flash(x, y, big ? 16 : 10, 0.45, '#ff9a8a', 6, 0.7);
-      ring(x, y, 3, big ? 26 : 16, 0.6, '#ff9a8a', 1.2, false, 0, 10);
       break;
     }
     case 'assault': {   // a staged squad goes in: a red pulse on the band, toward the planet
       if (typeof e.ang !== 'number') break;
-      const R = 200, x = Math.cos(e.ang) * R, y = Math.sin(e.ang) * R;
-      ring(x, y, 4, 22, 0.7, '#ff6a50', 1.6, false, 0, 12);
-      flash(x, y, 9, 0.35, '#ff7a5a', 5, 0.6);
+      assaults.push({ a: e.ang, t: 0 });   // drawn by drawStaging: an arc, never a circle (circles read as the player's own targeting)
       break;
     }
     case 'kill': {
@@ -1020,6 +1065,7 @@ function onEvent(e, s) {
     }
     case 'impact': {
       const col = ACC[e.type] || '#ff6a3a', big = e.type !== 'mite';
+      if (!e.sh && D.bots[e.type] && D.bots[e.type].leak >= 40) ramNum(e.x, e.y, D.bots[e.type].leak);   // Warden / Bulwark hits on the ground
       if (IMG.fireball) explode(e.x, e.y, big ? 7 : 3, big ? 22 : 10, { smoke: big, spk: col });
       flash(e.x, e.y, big ? 30 : 10, 0.4, col, big ? 18 : 8, 1);
       burst(e.x, e.y, Math.round(10 * dd), 90, 0.55, 1, col, 1, 3);
@@ -1197,7 +1243,7 @@ function drawBackground() {
   }
   const tile = 1024 / Math.min(2, Math.max(1, reqDpr)) * (1 + 0.04 * (zoom - 1));
   if (IMG.starsFar) tileLayer(IMG.starsFar, 0.06 / Math.sqrt(zoom), tile, 0.9);
-  if (IMG.starsNear) { tileLayer(IMG.starsNear, 0.16 / Math.sqrt(zoom), tile * 1.3, 0.95); return; }
+  if (IMG.starsNear) { tileLayer(IMG.starsNear, 0.16 / Math.sqrt(zoom), tile * 1.3, 0.95 - 0.5 * glance()); return; }   // quieter in battle: a bright star is the size of a shot
   // procedural near layer: brighter stars, parallax 18%, wraps
   const S = Math.max(cssW, cssH) * 1.2;
   const ox2 = -camX * scale * zoom * 0.18 + shX * 0.4, oy2 = -camY * scale * zoom * 0.18 + shY * 0.4;
@@ -1378,8 +1424,24 @@ function drawZoneUI(s) {
     }
   }
 }
+// the planet before its pictures are in: its night side, a dark disc under the atmosphere's rim, which then lights up
+function drawPlanetDark(a) {
+  if (a <= 0.003) return;
+  ctx.globalAlpha = a;
+  if (!IMG.planet) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gAtmo; circle(0, 0, P * 1.24); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+  ctx.fillStyle = '#04070d'; circle(0, 0, P + 0.4); ctx.fill();
+  ctx.strokeStyle = gRim; ctx.lineWidth = Math.max(px1 * 1.2, 0.9); circle(0, 0, P - 0.3); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+const PLANET_FADE = 0.7;
 function drawPlanet(s) {
-  if (IMG.planet) { drawPlanetImg(s); return; }
+  if (!planetReady()) { drawPlanetDark(1); drawZoneUI(s); return; }
+  if (IMG.planet) {
+    drawPlanetImg(s);
+    const f = (nowS() - planetShownAt) / PLANET_FADE;
+    if (f < 1) drawPlanetDark(1 - f * f * (3 - 2 * f));
+    return;
+  }
   // atmosphere
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = gAtmo; circle(0, 0, P * 1.24); ctx.fill();
@@ -1854,10 +1916,11 @@ function drawW2(s, dt) {
     const st = MST.get(+id); if (!st) continue;
     const len = (D.weapons2 && D.weapons2.lance.range) || 175, ux = Math.cos(b.a), uy = Math.sin(b.a);
     const x1 = st.mx, y1 = st.my, x2 = x1 + ux * len, y2 = y1 + uy * len, fl = 0.85 + 0.15 * Math.sin(time * 37 + +id);
-    if (IMG.beam) { const bw = Math.max(4.5, 9 * px1) * fl; place(x1, y1, b.a); ctx.globalAlpha = 0.55; drawImg(IMG.beam, 0, -bw / 2, len, bw); setWorld(); }
-    ctx.strokeStyle = '#fff0b0'; ctx.globalAlpha = 0.28 * fl; ctx.lineWidth = Math.max(2.2, 5 * px1);
+    const gb = glance();   // battle framing: a slimmer, golder line, so three of them don't drown the enemies
+    if (IMG.beam && gb < 1) { const bw = Math.max(4.5, 9 * px1) * fl; place(x1, y1, b.a); ctx.globalAlpha = 0.55 * (1 - gb); drawImg(IMG.beam, 0, -bw / 2, len, bw); setWorld(); }
+    ctx.strokeStyle = gb > 0.5 ? FR : '#fff0b0'; ctx.globalAlpha = 0.28 * fl; ctx.lineWidth = Math.max(2.2, 5 * px1) * (1 - 0.3 * gb);
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-    ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.85; ctx.lineWidth = Math.max(0.4, 1 * px1);
+    ctx.strokeStyle = gb > 0.5 ? FR_HI : '#ffffff'; ctx.globalAlpha = 0.85 - 0.15 * gb; ctx.lineWidth = Math.max(0.4, 1 * px1);
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
     glow(x1, y1, Math.max(4, 8 * px1), '#fff0b0', 0.7 * fl);
     if (b.tgt && b.tgt.hp > 0) {
@@ -2096,6 +2159,7 @@ function drawBot(b, s, dt, again) {   // again: the intro's second draw on top o
   const gA = (0.78 + 0.22 * Math.sin(time * 3.1 + b.id * 1.3)) + (f.hit || 0) * 1.1 + f.pulse * 0.8;
   const blend = !b.boss && dpx < GLYPH_BLEND ? 1 - (dpx - GLYPH_BELOW) / (GLYPH_BLEND - GLYPH_BELOW) : 0;
   let drawn = false, bodyAng = ang;
+  if (blend < 0.35) enemyRim(b.type, b.x, b.y, r, b.type === 'hive' ? ang + Math.sin(time * 0.6 + b.id) * 0.08 : ang, 0.9 * wa * glance());   // the small ones get the glyph outline instead
   switch (b.type) {
     case 'mite': {
       bodyAng = ang + Math.sin(time * 7 + b.id) * (IMG.v_mite ? 0.08 : 0.18);
@@ -2203,7 +2267,7 @@ function drawBot(b, s, dt, again) {   // again: the intro's second draw on top o
   e2Marks(b, r);
   if (blend > 0 && glyphQB[b.type]) glyphQB[b.type].push(b.x, b.y, Math.max(r, (GLYPH_MIN[b.type] || 2.5) * px1), ang, blend);
   if (lit) {
-    const a = 0.55 * Math.max(b.flash > 0 ? 1 : 0, f.hit || 0);
+    const a = (0.55 - 0.3 * glance()) * Math.max(b.flash > 0 ? 1 : 0, f.hit || 0);   // under steady fire a full white flash wipes out what the unit is
     if (!(drawn && enemyFlash(b.type, b.x, b.y, r, bodyAng, a, drawn))) {
       ctx.globalCompositeOperation = 'lighter';
       drawSprite(b.type, b.x, b.y, r, bodyAng, 0.7, true);
@@ -2257,16 +2321,18 @@ function drawE2Bot(b, s, f, r, ang, wa, gA) {
   if (hot > 0) { ctx.globalCompositeOperation = 'lighter'; glow(b.x + Math.cos(ang) * r * 0.4, b.y + Math.sin(ang) * r * 0.4, Math.max(r * (0.3 + 0.5 * hot), 2.5 * px1), '#f0dcff', 0.6 * hot); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   return drawn;
 }
-// marks drawn over any bot: elite gold halo, Aegis cover shimmer, boss phase aura
+// marks drawn over any bot: elite spiked ring, Aegis cover shimmer, boss phase aura
 function e2Marks(b, r) {
   if (!(b.elite || b.covered > 0 || b.phase > 0)) return;
   ctx.globalCompositeOperation = 'lighter';
   if (b.elite) {
     const rr = r * 1.35 + 2 * px1;
-    glow(b.x, b.y, rr * 1.2, GOLD, 0.16 + 0.06 * Math.sin(time * 4 + b.id));
-    ctx.strokeStyle = GOLD; ctx.globalAlpha = 0.75; ctx.lineWidth = Math.max(px1, r * 0.06);
-    ctx.beginPath();
-    for (let j = 0; j < 3; j++) { const a = time * 1.6 + b.id + j * TAU / 3; ctx.moveTo(b.x + Math.cos(a) * rr, b.y + Math.sin(a) * rr); ctx.arc(b.x, b.y, rr, a, a + 1.1); }
+    // a spiked ring in the unit's own colour: gold belongs to the defenses, broken arcs to focus fire
+    const col = INTRO_COL[b.type] || ACC.mite, sp = rr + Math.max(2.5 * px1, r * 0.3);
+    glow(b.x, b.y, rr * 1.2, col, 0.16 + 0.06 * Math.sin(time * 4 + b.id));
+    ctx.strokeStyle = col; ctx.globalAlpha = 0.95; ctx.lineWidth = Math.max(1.2 * px1, r * 0.06);
+    ctx.beginPath(); ctx.arc(b.x, b.y, rr, 0, TAU);
+    for (let j = 0; j < 6; j++) { const a = time * 0.5 + b.id + j * TAU / 6; ctx.moveTo(b.x + Math.cos(a) * rr, b.y + Math.sin(a) * rr); ctx.lineTo(b.x + Math.cos(a) * sp, b.y + Math.sin(a) * sp); }
     ctx.stroke();
   }
   if (b.covered > 0) { glow(b.x, b.y, r * 1.25 + px1, ACC.aegis, 0.18); }
@@ -2281,7 +2347,7 @@ function e2Marks(b, r) {
 function e2Tiny(b, gr) {
   if (!(b.elite || b.covered > 0)) return;
   ctx.globalCompositeOperation = 'lighter';
-  glow(b.x, b.y, gr * 2.6, b.elite ? GOLD : ACC.aegis, b.elite ? 0.45 : 0.25);
+  glow(b.x, b.y, gr * 2.6, b.elite ? INTRO_COL[b.type] || ACC.mite : ACC.aegis, b.elite ? 0.45 : 0.25);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 function drawE2Arcs(dt) {
@@ -2392,7 +2458,8 @@ function flushBlendGlyphs() {
       ctx.beginPath(); let n = 0;
       for (let i = 0; i < q.length; i += 5) if ((q[i + 4] > 0.5) === !!hi) { glyphPath(type, q[i], q[i + 1], q[i + 2], q[i + 3]); n++; }
       if (!n) continue;
-      ctx.strokeStyle = ACC[type]; ctx.globalAlpha = hi ? 0.75 : 0.35; ctx.lineWidth = px1 * 1.1; ctx.stroke();
+      ctx.fillStyle = ACC[type]; ctx.globalAlpha = hi ? 0.34 : 0.16; ctx.fill();   // tint the hull too: an outline alone reads as a hollow marker
+      ctx.strokeStyle = ACC[type]; ctx.globalAlpha = hi ? 0.9 : 0.45; ctx.lineWidth = px1 * 1.1; ctx.stroke();
     }
     q.length = 0;
   }
@@ -2401,7 +2468,7 @@ function flushBlendGlyphs() {
 function drawHpBars() {
   for (const b of hpQ) {
     if (b.maxhp <= 0 || !(b.hp > 0)) continue;
-    if (!b.boss && zoom < 2) continue;
+    if (!b.boss && zoom < 2 && nn(b.size) < 10) continue;   // zoomed out: the heavies only, so you can see your fire is working
     const r0 = nn(b.size) * 0.5 * drawK(b.size), r = b.boss ? Math.max(r0, (GLYPH_MIN[b.type] || 5) * 1.6 * px1) : r0;
     const fr = clamp01(b.hp / b.maxhp);
     if (!b.boss && fr >= 0.999) continue;
@@ -2409,7 +2476,8 @@ function drawHpBars() {
     const x = b.x - w / 2, y = b.y - r * (b.type === 'super' ? 1.55 : b.boss ? 1.5 : 1.2) - h - 3 * px1;
     ctx.globalAlpha = 0.85; ctx.fillStyle = 'rgba(4,6,10,0.85)'; ctx.fillRect(x - px1, y - px1, w + 2 * px1, h + 2 * px1);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = b.boss ? (b.type === 'super' ? ACC.super : GOLD) : fr > 0.5 ? '#7ce0b8' : fr > 0.25 ? '#e9b65c' : '#ff5d4a';
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = b.boss ? (b.type === 'super' ? ACC.super : INTRO_COL.boss) : '#ff5d4a';   // enemy health is always red, never the shield's green
     ctx.fillRect(x, y, w * fr, h);
   }
   hpQ.length = 0;
@@ -2435,6 +2503,43 @@ function drawWarnings(s) {
     ctx.beginPath(); ctx.moveTo(x + ix * d + nx * w, y + iy * d + ny * w); ctx.lineTo(x + ix * (d + w), y + iy * (d + w)); ctx.lineTo(x + ix * d - nx * w, y + iy * d - ny * w); ctx.stroke();
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+
+/* Warden rams, readable (round 4 live-play: half of a first run's damage was Warden rams nobody saw coming, and a player
+   focus-fired a Bulwark believing it was the Warden). Every Warden wears corner brackets of a fixed screen size; inside
+   RAM_WARN s of contact a dashed line runs to the spot it will hit, the spot pulses, and the brackets turn red and quicken.
+   A stunned Warden (EMP) shows calm brackets only: the answer worked. */
+const RAM_WARN = 4;
+function drawRamWarn(s) {
+  for (const b of s.bots) {
+    if (b.type !== 'boss' || !(b.hp > 0) || b.state !== 'fly') continue;
+    const r = Math.hypot(b.x, b.y) || 1, ux = b.x / r, uy = b.y / r, contact = P + b.size * 0.35;
+    const tti = b.stun > 0 ? Infinity : (r - contact) / Math.max(1, b.speed || 1), warn = tti < RAM_WARN ? 1 - tti / RAM_WARN : 0;
+    const R = Math.max(b.size * 1.25, 15 * px1), arm = Math.max(R * 0.35, 5 * px1);
+    const beat = warn ? 0.5 + 0.5 * Math.abs(Math.sin(time * (4 + 10 * warn))) : 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = warn ? '#ff4a5e' : ACC.boss; ctx.lineWidth = 1.6 * px1; ctx.globalAlpha = (warn ? 0.65 + 0.35 * beat : 0.7);
+    ctx.beginPath();
+    for (let q = 0; q < 4; q++) { const sx = q & 1 ? 1 : -1, sy = q & 2 ? 1 : -1, cx0 = b.x + sx * R, cy0 = b.y + sy * R;
+      ctx.moveTo(cx0 - sx * arm, cy0); ctx.lineTo(cx0, cy0); ctx.lineTo(cx0, cy0 - sy * arm); }
+    ctx.stroke();
+    if (!warn) continue;
+    const hx = ux * P, hy = uy * P;
+    ctx.setLineDash([4 * px1, 4 * px1]); ctx.lineDashOffset = -time * 30 * px1;
+    ctx.globalAlpha = 0.35 + 0.5 * warn; ctx.lineWidth = 1.2 * px1;
+    ctx.beginPath(); ctx.moveTo(b.x - ux * R, b.y - uy * R); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.setLineDash([]);
+    const a = Math.atan2(uy, ux), span = 0.22 + 0.1 * warn;
+    ctx.globalCompositeOperation = 'lighter'; glow(hx, hy, Math.max(10 * px1, 14 * px1 * beat), '#ff4a5e', 0.35 + 0.45 * warn * beat);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.6 + 0.4 * beat; ctx.lineWidth = 2.4 * px1;
+    ctx.beginPath(); ctx.arc(0, 0, P + 2 * px1, a - span, a + span); ctx.stroke();
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+// a ram landing says what it cost, at the spot, at any zoom
+function ramNum(x, y, v) {
+  const n = nums[nCur]; nCur = (nCur + 1) % MAXN;
+  n.t = 0; n.x = x; n.y = y; n.txt = '\u2212' + fmt(v); n.col = '#ff5a6e'; n.sz = 19;
 }
 
 /* ---------- weapons fx ---------- */
@@ -2555,6 +2660,15 @@ function drawBeams(s) {
     const a = clamp01(b.t / 0.3), w = b.w || 8;
     const bm = b.mount ? MST.get(b.mount) : null;
     if (bm) b = { x1: bm.mx, y1: bm.my, x2: b.x2, y2: b.y2, t: b.t, w: b.w, L: b.L };
+    if (glance() > 0.5) {
+      // battle framing: a slim gold-edged line that is gone fast. A full-width white beam was the loudest thing on screen
+      const q = a * a;
+      ctx.strokeStyle = FR; ctx.globalAlpha = 0.3 * q; ctx.lineWidth = 5 * px1 * (0.4 + 0.6 * a);
+      ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
+      ctx.strokeStyle = FR_HI; ctx.globalAlpha = 0.95 * q; ctx.lineWidth = px1 * (0.5 + 0.9 * a); ctx.stroke();
+      glow(b.x1, b.y1, 8 * px1, FR, 0.7 * q);
+      continue;
+    }
     if (IMG.beam) {
       // crisp: full width for the first frames, then it necks down fast to a hair and fades (afterglow takes over)
       const dx = b.x2 - b.x1, dy = b.y2 - b.y1, len = Math.hypot(dx, dy) || 1, bw = Math.max(w * 2.4, 12 * px1) * (0.18 + 0.82 * a * a * a);
@@ -2823,6 +2937,7 @@ function drawEShots(s, dt) {
       }
     }
   }
+  const gl = glance(), fat = 1 + 0.7 * gl;   // zoomed out, enemy fire is bolder and mostly its own colour (a white core reads as ours)
   for (const type of ESH_TYPES) {
     const T = ESH[type];
     // tails (one path), then hot cores (one path)
@@ -2831,11 +2946,11 @@ function drawEShots(s, dt) {
       for (const e of es) {
         if (e.type !== type || !(e.x + 10 >= vL && e.x - 10 <= vR && e.y + 10 >= vT && e.y - 10 <= vB)) continue;
         const f = eshFx.get(e); if (!f) continue;
-        const trav = Math.hypot(e.x - e.sx, e.y - e.sy), len = Math.min(trav, Math.max(T.len, (type === 'needle' ? 5 : 3) * px1)) * (pass ? 0.4 : 1);
+        const trav = Math.hypot(e.x - e.sx, e.y - e.sy), len = Math.min(trav, Math.max(T.len, (type === 'needle' ? 5 + 2 * gl : 3) * px1)) * (pass ? 0.4 - 0.15 * gl : 1);
         ctx.moveTo(e.x - f.ux * len, e.y - f.uy * len); ctx.lineTo(e.x, e.y); n++;
       }
       if (!n) break;
-      if (pass === 0) { ctx.strokeStyle = T.col; ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(T.w * 2, 1.4 * px1); }
+      if (pass === 0) { ctx.strokeStyle = T.col; ctx.globalAlpha = 0.55 + 0.45 * gl; ctx.lineWidth = Math.max(T.w * 2, 1.4 * px1) * fat; }
       else { ctx.strokeStyle = T.core; ctx.globalAlpha = 0.95; ctx.lineWidth = Math.max(T.w * 0.7, 0.85 * px1); }
       ctx.stroke();
     }
@@ -2852,11 +2967,11 @@ function drawEShots(s, dt) {
         ctx.beginPath(); let n = 0;
         for (const e of es) {
           if (e.type !== type || !(e.x + 8 >= vL && e.x - 8 <= vR && e.y + 8 >= vT && e.y - 8 <= vB)) continue;
-          const rr = pass ? Math.max(T.head * 0.5, T.min * 0.5 * px1) : Math.max(T.head * T.glow * 0.45, T.min * 1.25 * px1);
+          const rr = pass ? Math.max(T.head * 0.5, T.min * 0.5 * px1) : Math.max(T.head * T.glow * 0.45, T.min * 1.25 * px1) * (1 + 0.3 * gl);
           ctx.moveTo(e.x + rr, e.y); ctx.arc(e.x, e.y, rr, 0, TAU); n++;
         }
         if (!n) break;
-        ctx.fillStyle = pass ? T.core : T.col; ctx.globalAlpha = pass ? 0.9 : 0.32; ctx.fill();
+        ctx.fillStyle = pass ? T.core : T.col; ctx.globalAlpha = pass ? 0.9 : 0.32 + 0.4 * gl; ctx.fill();
       }
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'butt';
@@ -2911,6 +3026,23 @@ function drawLances(dt) {
 
 /* ---------- particles / rings / flashes ---------- */
 // staged squads sit just outside gun range; mark each with a dim red bracket on the band, brighter as its assault nears
+const assaults = [];   // squads ordered in: { a: angle, t }
+function drawAssaults(dt) {
+  if (!assaults.length) return;
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.strokeStyle = '#ff5a48';
+  for (let i = assaults.length - 1; i >= 0; i--) {
+    const e = assaults[i]; e.t += dt; const p = e.t / 0.6; if (p >= 1) { assaults.splice(i, 1); continue; }
+    const R = 200 - 26 * (1 - (1 - p) * (1 - p));
+    ctx.globalAlpha = 0.6 * (1 - p); ctx.lineWidth = 2 * px1; ctx.beginPath(); ctx.arc(0, 0, R, e.a - 0.13, e.a + 0.13); ctx.stroke();
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'butt';
+}
+// a squad massing past the side of the screen: an arrowhead at the edge pointing to it
+function edgeMark(x, y, heat, pulse) {
+  const hw = cssW / 2 / K, d = 7 * px1, sd = x > camX ? 1 : -1, ex = camX + sd * (hw - 5 * px1), ey = camY + (y - camY) * (hw - 5 * px1) / Math.max(1, Math.abs(x - camX));
+  ctx.fillStyle = '#ff5a48'; ctx.globalAlpha = 0.45 + 0.3 * heat + 0.2 * pulse;
+  ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - sd * d, ey - d * 0.8); ctx.lineTo(ex - sd * d, ey + d * 0.8); ctx.closePath(); ctx.fill();
+}
 function drawStaging(s) {
   if (!s.squads || !s.squads.length || !s.bots) return;
   const byId = new Map(); for (const b of s.bots) if (b.hp > 0) byId.set(b.id, b);
@@ -2925,6 +3057,7 @@ function drawStaging(s) {
     for (const id of sq.members) { const b = byId.get(id); if (b) rr = Math.max(rr, Math.hypot(b.x - cx / n, b.y - cy / n)); }
     const span = Math.min(0.5, Math.max(0.1, (rr + 10) / Math.max(60, R))), heat = Math.min(1, sq.t / maxT);
     const pulse = 0.5 + 0.5 * Math.sin((sq.t + sq.id) * (3 + 5 * heat));
+    if (glance() > 0.5 && Math.abs(cx / n - camX) > cssW / 2 / K + 4 * px1) { edgeMark(cx / n, cy / n, heat, pulse); continue; }
     ctx.strokeStyle = '#ff5a48'; ctx.globalAlpha = 0.12 + 0.18 * heat + 0.08 * pulse; ctx.lineWidth = (1.4 + 1.2 * heat) * px1;
     ctx.beginPath(); ctx.arc(0, 0, R, a - span, a + span); ctx.stroke();
     // end ticks pointing at the planet
@@ -3039,9 +3172,7 @@ function drawScreenFx(s) {
     ctx.globalAlpha = 1; ctx.drawImage(gradeCan, 0, 0, cssW, cssH);
     if (warmCan) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(warmCan, 0, 0, cssW, cssH); ctx.globalCompositeOperation = 'source-over'; }
   } else if (gVignette) { ctx.globalAlpha = 1; ctx.fillStyle = gVignette; ctx.fillRect(0, 0, cssW, cssH); }
-  let superAlive = false;
-  for (const b of s.bots) if (b.type === 'super') { superAlive = true; break; }
-  const v = Math.max(dangerT > 0 ? 0.5 * Math.abs(Math.sin(dangerT * 4)) : 0, superAlive ? 0.14 + 0.08 * Math.sin(time * 2.5) : 0);
+  const v = dangerT > 0 ? 0.5 * Math.abs(Math.sin(dangerT * 4)) : 0;   // the Dreadnought's arrival only: a lasting red screen hides red enemies
   if (v > 0.01 && gDanger) { ctx.globalAlpha = v; ctx.fillStyle = gDanger; ctx.fillRect(0, 0, cssW, cssH); }
   if (screenFlash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = screenFlash * 0.35; ctx.fillStyle = screenFlashCol; ctx.fillRect(0, 0, cssW, cssH); ctx.globalCompositeOperation = 'source-over'; }
   ctx.globalAlpha = 1;
@@ -3214,6 +3345,7 @@ function frame(s, events, dtReal) {
   flushGlyphs(); flushBlendGlyphs();
   for (const b of s.bots) if (b.boss) drawBot(b, s, dt);
   flushGlyphs();
+  drawRamWarn(s);
   flushWarps();
   drawGhosts(dt);
   { const t = sprLast; sprLast = sprNow; sprNow = t; sprNow.length = 0; }
@@ -3236,6 +3368,7 @@ function frame(s, events, dtReal) {
   drawRings();
   drawIntroSpot(s);  // an intro dims the battle around the unit it shows and draws that unit again on top, so nothing covers it
   drawIntroFx();     // first-sighting enemy intro: the played-up warp-in (intro.js)
+  drawAssaults(dt);
   drawStaging(s);   // massing squads: a dim bracket on the staging band so the player sees where the next assault comes from
   // in-run decisions (ui_inrun.js): strike markers, focus reticle, selected gun's range (screen space; drawNumbers resets the transform)
   if (root.SDInRunFx && root.SDInRunFx.draw) { try { root.SDInRunFx.draw(ctx, s, dt, { dpr, K, w2s: worldToScreen }); } catch (e) { /* overlay never breaks the frame */ } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }

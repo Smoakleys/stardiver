@@ -30,7 +30,7 @@ let pin = null;               // offset centre {wx, wy, sx, sy, z, key}: world p
 let took = 0;                 // counts the player's own camera moves (pinch, drag, wheel, double tap, follow)
 const ptrs = new Map();       // pointerId -> {x, y, t0, x0, y0}
 let pinch = null;             // {d0, z0, wx, wy}
-let lastMove = 0, dragMoved = false;
+let lastMove = 0, dragMoved = false, downN = 0;
 let spent = false;             // the tap now ending was used by a tutorial card (tapSpent)
 let lastTap = null;           // {t, x, y}
 const listeners = [];
@@ -113,7 +113,7 @@ function onDown(e) {
   if (e.preventDefault) e.preventDefault();
   const p = local(e);
   if (attached && attached.setPointerCapture && e.pointerId !== undefined) { try { attached.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } }
-  ptrs.set(e.pointerId, { x: p.x, y: p.y, x0: p.x, y0: p.y, t0: now() });
+  ptrs.set(e.pointerId, { x: p.x, y: p.y, x0: p.x, y0: p.y, t0: now(), cx: e.clientX, cy: e.clientY, n: ++downN, touch: e.pointerType === 'touch' });
   vx = vy = 0; dragMoved = false;
   if (ptrs.size === 2) { userTookOver(); startPinch(); }
   lastMove = now();
@@ -123,7 +123,7 @@ function onMove(e) {
   if (e.preventDefault) e.preventDefault();
   const p = local(e), t = now();
   const dx = p.x - q.x, dy = p.y - q.y;
-  q.x = p.x; q.y = p.y;
+  q.x = p.x; q.y = p.y; q.cx = e.clientX; q.cy = e.clientY;
   if (ptrs.size >= 2 && pinch) {
     const a = [...ptrs.values()];
     const mx = (a[0].x + a[1].x) / 2, my = (a[0].y + a[1].y) / 2;
@@ -170,12 +170,40 @@ function onUp(e) {
       vx = vy = 0;
       if (spent) { spent = false; lastTap = null; }   // tapping through Vega's lines is not a double tap: it threw the planet off the screen
       else if (lastTap && t - lastTap.t < DTAP_MS && Math.hypot(q.x - lastTap.x, q.y - lastTap.y) < DTAP_PX) {
-        lastTap = null; doubleTap(q.x, q.y);
-      } else lastTap = { t, x: q.x, y: q.y };
+        // decided once every listener has seen this tap: a tap that hit an enemy, a gun or a card calls tapSpent, and then it is
+        // no double tap (2026-12-28, Bridger: tapping enemies quickly to focus fire zoomed the camera in and out on its own)
+        lastTap = null; const dx = q.x, dy = q.y; setTimeout(() => { if (!spent && !ptrs.size) doubleTap(dx, dy); }, 0);
+      } else { const tap = { t, x: q.x, y: q.y }; lastTap = tap; setTimeout(() => { if (spent && lastTap === tap) lastTap = null; }, 0); }
     }
   }
 }
-function tapSpent() { spent = true; setTimeout(() => { spent = false; }, 0); }
+// a tap that was used by something (an enemy, a gun, a tutorial card) is never half of a double tap
+function tapSpent() { spent = true; lastTap = null; setTimeout(() => { setTimeout(() => { spent = false; }, 0); }, 0); }
+/* The fingers really on the glass (touch events) are the truth. A pointerup that never reached the canvas (another layer ate
+   it: an intro, a popup settling) left a finger in ptrs for good, and the next single finger became a pinch against a finger
+   that was no longer there (Bridger 2026-12-28: "feels like it's pretending I'm holding with one finger already"). */
+function syncTouches(e) {
+  const list = e.touches; if (!list) return;
+  const live = [];
+  for (const [id, q] of ptrs) if (q.touch) live.push([id, q]);
+  if (live.length <= list.length) return;
+  // keep the pointers nearest the fingers still down (the newest first when one just landed), drop the rest
+  const keep = new Set();
+  live.sort((a, b) => b[1].n - a[1].n);
+  for (let i = 0; i < list.length; i++) {
+    let best = null, bd = Infinity;
+    for (const [id, q] of live) { if (keep.has(id)) continue; const d = Math.hypot(q.cx - list[i].clientX, q.cy - list[i].clientY) - (e.type === 'touchstart' && q === live[0][1] ? 1e6 : 0); if (d < bd) { bd = d; best = id; } }
+    if (best !== null) keep.add(best);
+  }
+  for (const [id] of live) if (!keep.has(id)) ptrs.delete(id);
+  if (ptrs.size === 2) startPinch();
+  else {
+    pinch = null;
+    if (ptrs.size === 1) { const q = ptrs.values().next().value; q.x0 = q.x; q.y0 = q.y; }
+    vx = vy = 0;
+  }
+  lastMove = now();
+}
 function doubleTap(sx, sy) {
   followBot = null; pin = null; took++;
   if (z > 2.5) recenter();
@@ -208,6 +236,8 @@ function attach(canvas) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { ptrs.clear(); pinch = null; } });
   canvas.addEventListener('lostpointercapture', onUp, opt);
   canvas.addEventListener('wheel', onWheel, opt);
+  // on the window, in the capture phase, so no layer that stops touch events can hide a lifted finger from us
+  ['touchstart', 'touchend', 'touchcancel'].forEach(n => root.addEventListener(n, syncTouches, { capture: true, passive: true }));
   canvas.addEventListener('contextmenu', e => e.preventDefault && e.preventDefault());
   canvas.addEventListener('touchstart', e => { if (e.cancelable && e.preventDefault) e.preventDefault(); }, opt);
   canvas.addEventListener('touchmove', e => { if (e.cancelable && e.preventDefault) e.preventDefault(); }, opt);
