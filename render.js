@@ -2551,7 +2551,7 @@ function ramNum(x, y, v, txt) {
    Gunships and Dreadnought bombs with nothing on screen but the number top-left falling). Zone damage is summed per zone
    until it pauses for HIT_GAP s, then shown at the spot: "-120 GUNSHIP". Rams say theirs themselves (ramNum). */
 const HIT_GAP = 0.3, HIT_MAX = 1, HIT_MIN = 8;
-const hit = { amt: 0, first: 0, last: 0, zone: {}, src: {}, lastZ: -1 };
+const hit = { amt: 0, first: 0, last: 0, zone: {}, src: {}, cnt: {}, lastZ: -1 };
 let shotSrc = null;
 function srcName(t) {
   if (!shotSrc) { shotSrc = {}; const add = B => { for (const k in B || {}) { const g = B[k].gun; if (g && g.type && !shotSrc[g.type]) shotSrc[g.type] = String(B[k].name || k).toUpperCase(); } };
@@ -2560,16 +2560,17 @@ function srcName(t) {
   return shotSrc[t] || '';
 }
 function hitAdd(z, amt) { if (!(hit.amt > 0)) hit.first = time; hit.amt += amt; hit.last = time; hit.zone[z] = (hit.zone[z] || 0) + amt; hit.lastZ = z; }
-function hitSrc(t, z) { const n = srcName(t) || ''; if (!n) return; const v = z === hit.lastZ ? (hit.zone[z] || 0) : 0; hit.src[n] = (hit.src[n] || 0) + Math.max(1, v); }
+function hitSrc(t, z) { const n = srcName(t) || ''; if (!n) return; const v = z === hit.lastZ ? (hit.zone[z] || 0) : 0; hit.src[n] = (hit.src[n] || 0) + Math.max(1, v); hit.cnt[n] = (hit.cnt[n] || 0) + 1; }
 // a ram already said its cost: take it out of the sum
 function hitTake(amt) { hit.amt = Math.max(0, hit.amt - amt); }
 function topKey(o) { let k = null, v = -1; for (const x in o) if (o[x] > v) { v = o[x]; k = x; } return k; }
 function flushHits() {
   if (!(hit.amt > 0) || (time - hit.last < HIT_GAP && time - hit.first < HIT_MAX)) return;   // (steady fire still reports every HIT_MAX s)
-  if (hit.amt >= HIT_MIN) { const z = +topKey(hit.zone), c = zoneCenter(isFinite(z) ? z : 0), nm = topKey(hit.src);
+  if (hit.amt >= HIT_MIN) { const z = +topKey(hit.zone), c = zoneCenter(isFinite(z) ? z : 0), n1 = topKey(hit.src),
+      nm = n1 && hit.cnt[n1] >= 4 && !/S$/.test(n1) ? n1 + 'S' : n1;   // many hits from one kind read as a swarm ("MITES"), not one ship
     ramNum(c.x * 1.08, c.y * 1.08, hit.amt, '\u2212' + fmt(Math.round(hit.amt)) + (nm ? ' ' + nm : ''));
     if (hit.amt >= 25) API.alert = { k: 'hit', text: '\u2212' + fmt(Math.round(hit.amt)) + (nm ? ' ' + nm : ''), at: nowMs() }; }
-  hit.amt = 0; hit.zone = {}; hit.src = {};
+  hit.amt = 0; hit.zone = {}; hit.src = {}; hit.cnt = {};
 }
 
 /* ---------- weapons fx ---------- */
