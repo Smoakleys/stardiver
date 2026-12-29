@@ -993,6 +993,7 @@
     if (dtReal > 0.25) dtReal = 0.25;   // cap catch-up
     if (hiddenPause && !document.hidden) comeBack();   // frames run, so we are on screen: some phones skip the event
     var running = s && screen === 'run' && !hiddenPause && !dialogPause && !menuPause && !(window.SDStats && window.SDStats.isOpen) && !sideways && !s.overrun && !s.ended && !(window.SDHud && window.SDHud.paused);
+    if (window.SDUI) window.SDUI.pausedBy = running || !s || screen !== 'run' ? '' : hiddenPause ? 'hidden' : dialogPause ? 'dialog' : menuPause ? 'menu' : (window.SDStats && window.SDStats.isOpen) ? 'stats' : sideways ? 'sideways' : (window.SDHud && window.SDHud.paused) ? 'hud' : 'over';   // tests: why the clock is still
     if (running) {
       acc += dtReal * speed * timeScale();
       var guard = 0;

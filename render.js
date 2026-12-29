@@ -1066,9 +1066,12 @@ function onEvent(e, s) {
     }
     case 'impact': {
       const col = ACC[e.type] || '#ff6a3a', big = e.type !== 'mite';
-      if (!e.sh && D.bots[e.type] && D.bots[e.type].leak >= 40) {   // Warden / Bulwark hits on the ground: shown here, not again as zone damage
-        ramNum(e.x, e.y, D.bots[e.type].leak); API.alert = { k: 'hit', text: '\u2212' + D.bots[e.type].leak + ' ' + String(D.bots[e.type].name || e.type).toUpperCase(), at: nowMs() };
-        hitTake(D.bots[e.type].leak); }
+      const bd = D.bots[e.type] || (D.enemies2 && D.enemies2.bots && D.enemies2.bots[e.type]), bn = bd ? String(bd.name || e.type).toUpperCase() : '';
+      if (!e.sh && bd && bd.leak >= 40) {   // Warden / Bulwark / Splitter hits on the ground: shown here with their name, not again as zone damage
+        const lb = '\u2212' + bd.leak + ' ' + bn;
+        ramNum(e.x, e.y, bd.leak, lb); API.alert = { k: 'hit', text: lb, at: nowMs() };
+        hitTake(bd.leak); }
+      else if (!e.sh && bn) { hit.src[bn] = (hit.src[bn] || 0) + (bd.leak || 1); hit.cnt[bn] = (hit.cnt[bn] || 0) + 1; }   // small rams (Mites, Splinters) name the summed number too
       if (IMG.fireball) explode(e.x, e.y, big ? 7 : 3, big ? 22 : 10, { smoke: big, spk: col });
       flash(e.x, e.y, big ? 30 : 10, 0.4, col, big ? 18 : 8, 1);
       burst(e.x, e.y, Math.round(10 * dd), 90, 0.55, 1, col, 1, 3);
