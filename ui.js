@@ -95,7 +95,7 @@
       var top = Sim.CMD && Sim.CMD.maxLv ? Sim.CMD.maxLv() : 99;
       out.cmd = { lv: Math.max(1, Math.min(top, num(m.cmd.lv, 1) | 0)), best: Math.max(0, num(m.cmd.best, 0) | 0), built: {} };
       if (Sim.CMD && Sim.CMD.fromBest) { out.cmd.best = Math.max(out.cmd.best, num(m.bestWave, 0) | 0); out.cmd.lv = Sim.CMD.fromBest({ cmd: out.cmd, lifetimeSp: num(m.lifetimeSp, 0) }); }   // one table of waves: re-derive
-      if (m.cmd.built && typeof m.cmd.built === 'object') ['station', 'railgun'].forEach(function (k) { if (m.cmd.built[k]) out.cmd.built[k] = 1; });
+      if (m.cmd.built && typeof m.cmd.built === 'object') ['station', 'railgun', 'mortar2'].forEach(function (k) { if (m.cmd.built[k]) out.cmd.built[k] = 1; });
     }
     return out;
   }

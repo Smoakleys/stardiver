@@ -44,6 +44,7 @@ let resI = 0, reqDpr = 1, lastInsets = null;
 const gov = { warm: 3, t: 0, n: 0, slow: 0, cap30: 0, held: !!(root.navigator && root.navigator.webdriver) };   // automated browsers paint in software: keep their screenshots sharp
 function govern(dt) {
   if (gov.held || resI >= RES.length - 1 || !(dt > 0) || !canvas) return;
+  if (assetTotal && assetDone < assetTotal) { gov.warm = 3; return; }   // pictures still arriving and decoding: those slow frames would cost sharpness for the whole session
   if (dt >= 0.1) { gov.warm = 1; gov.t = gov.n = gov.slow = gov.cap30 = 0; return; }   // back from the background or a one-off stall: start over
   if (gov.warm > 0) { gov.warm -= dt; return; }          // loading and first paints don't count
   gov.t += dt; gov.n++;
@@ -385,13 +386,21 @@ function loadAssets() {
   try {
     if (typeof root.fetch === 'function') root.fetch('assets/manifest.json').then(r => r.ok ? r.json() : null).then(m => { if (m) applyManifest(m); }).catch(() => {});
   } catch (e) { /* no fetch */ }
-  for (const key of keys) {
+  // the planet and the sky first: on a phone connection all ~90 pictures at once kept the planet waiting for seconds behind
+  // sprites nobody sees yet (Bridger 2026-12-28: "visuals buggy on launch for the planet"). The rest start once they're in.
+  const first = keys.filter(k => FIRST.indexOf(k) >= 0), rest = keys.filter(k => FIRST.indexOf(k) < 0);
+  let firstLeft = first.length, restGo = false;
+  const goRest = () => { if (restGo) return; restGo = true; for (const key of rest) one(key, null); };
+  setTimeout(goRest, 2500);   // a slow first batch never holds the rest back for long
+  for (const key of first) one(key, () => { if (--firstLeft <= 0) goRest(); });
+  function one(key, then) {
     const d = ASSET_DEFS[key];
     let done = false;
     const fin = (ok, img) => {
       if (done) return; done = true;
       if (ok) { try { finishAsset(key, img); } catch (e) { /* keep fallback */ } }
-      assetDone++; assetUp();
+      tried[key] = 1; assetDone++; assetUp();
+      if (then) then();
     };
     try {
       const img = new Img();
@@ -402,6 +411,19 @@ function loadAssets() {
     } catch (e) { fin(false, null); }
   }
 }
+const FIRST = ['planet', 'albedo', 'pmaps', 'clouds', 'lights', 'crater', 'bg', 'starsFar', 'starsNear'];
+const tried = {};          // asset keys that finished loading, or failed
+const PLANET_SET = ['planet', 'albedo', 'pmaps', 'clouds', 'lights'];
+let planetShownAt = -1, loadT0 = -1;
+// the planet shows once, whole: never the flat stand-in, then the still picture, then the land jumping as the spin starts
+function planetReady() {
+  const t = nowS();
+  if (loadT0 < 0) loadT0 = t;
+  if (planetShownAt >= 0) return true;
+  if ((PLANET_SET.every(k => tried[k]) && IMG.planet) || t - loadT0 > 10) { planetShownAt = t; return true; }
+  return false;
+}
+function nowS() { return (root.performance && root.performance.now ? root.performance.now() : Date.now()) / 1000; }
 function applyV2(v2) {
   const list = Array.isArray(v2) ? v2.map(e => [e && (e.file || e.name), e]) : Object.keys(v2).map(k => [k, v2[k]]);
   const find = (name) => { for (const [k, e] of list) { if (!e || typeof e !== 'object') continue;
@@ -1405,8 +1427,24 @@ function drawZoneUI(s) {
     }
   }
 }
+// the planet before its pictures are in: its night side, a dark disc under the atmosphere's rim, which then lights up
+function drawPlanetDark(a) {
+  if (a <= 0.003) return;
+  ctx.globalAlpha = a;
+  if (!IMG.planet) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gAtmo; circle(0, 0, P * 1.24); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+  ctx.fillStyle = '#04070d'; circle(0, 0, P + 0.4); ctx.fill();
+  ctx.strokeStyle = gRim; ctx.lineWidth = Math.max(px1 * 1.2, 0.9); circle(0, 0, P - 0.3); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+const PLANET_FADE = 0.7;
 function drawPlanet(s) {
-  if (IMG.planet) { drawPlanetImg(s); return; }
+  if (!planetReady()) { drawPlanetDark(1); drawZoneUI(s); return; }
+  if (IMG.planet) {
+    drawPlanetImg(s);
+    const f = (nowS() - planetShownAt) / PLANET_FADE;
+    if (f < 1) drawPlanetDark(1 - f * f * (3 - 2 * f));
+    return;
+  }
   // atmosphere
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = gAtmo; circle(0, 0, P * 1.24); ctx.fill();
