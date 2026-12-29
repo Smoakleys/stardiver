@@ -939,7 +939,7 @@ function addNum(x, y, v, col) {
   const big = v >= numEma * 3 && v > 0;
   if (zoom < 1.5 && !big) return;
   const n = nums[nCur]; nCur = (nCur + 1) % MAXN;
-  n.t = 0; n.x = x + (rnd() - 0.5) * 6 * px1; n.y = y; n.txt = fmt(v); n.col = col;
+  n.t = 0; n.life = 0.9; n.x = x + (rnd() - 0.5) * 6 * px1; n.y = y; n.txt = fmt(v); n.col = col;
   n.sz = (big ? 13 : 11) + Math.min(5, Math.max(0, Math.log10(Math.max(1, v)) - 1));
 }
 function worldToScreen(x, y) {
@@ -1050,6 +1050,7 @@ function onEvent(e, s) {
       break;
     }
     case 'zone': {
+      if (e.z >= 0 && e.amt > 0) hitAdd(e.z, e.amt);
       if (e.z >= 0 && e.z < 16) zoneFlash[e.z] = Math.min(1, zoneFlash[e.z] + Math.max(0.05, Math.min(1, e.amt / 15)));
       if (e.amt >= 4) addTrauma(0.3 * Math.min(1, 0.25 + e.amt / 25), 0.5);
       if (e.dead) {
@@ -1065,7 +1066,9 @@ function onEvent(e, s) {
     }
     case 'impact': {
       const col = ACC[e.type] || '#ff6a3a', big = e.type !== 'mite';
-      if (!e.sh && D.bots[e.type] && D.bots[e.type].leak >= 40) ramNum(e.x, e.y, D.bots[e.type].leak);   // Warden / Bulwark hits on the ground
+      if (!e.sh && D.bots[e.type] && D.bots[e.type].leak >= 40) {   // Warden / Bulwark hits on the ground: shown here, not again as zone damage
+        ramNum(e.x, e.y, D.bots[e.type].leak);
+        hitTake(D.bots[e.type].leak); }
       if (IMG.fireball) explode(e.x, e.y, big ? 7 : 3, big ? 22 : 10, { smoke: big, spk: col });
       flash(e.x, e.y, big ? 30 : 10, 0.4, col, big ? 18 : 8, 1);
       burst(e.x, e.y, Math.round(10 * dd), 90, 0.55, 1, col, 1, 3);
@@ -1172,7 +1175,7 @@ function updateFx(dt) {
   }
   for (let i = 0; i < MAXR; i++) { const r = rings[i]; if (r.t < r.T) { if (r.delay > 0) r.delay -= dt; else r.t += dt; } }
   for (let i = 0; i < MAXF; i++) if (flashes[i].t < flashes[i].T) flashes[i].t += dt;
-  for (let i = 0; i < MAXN; i++) if (nums[i].t < 1) nums[i].t += dt / 0.9;
+  for (let i = 0; i < MAXN; i++) if (nums[i].t < 1) nums[i].t += dt / (nums[i].life || 0.9);
   for (let i = 0; i < MAXS; i++) if (strikes[i].t > 0) strikes[i].t -= dt;
   for (let i = 0; i < MAXB; i++) {
     const b = bolts[i]; if (b.t >= b.T) continue;
@@ -2537,9 +2540,32 @@ function drawRamWarn(s) {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 // a ram landing says what it cost, at the spot, at any zoom
-function ramNum(x, y, v) {
+function ramNum(x, y, v, txt) {
   const n = nums[nCur]; nCur = (nCur + 1) % MAXN;
-  n.t = 0; n.x = x; n.y = y; n.txt = '\u2212' + fmt(v); n.col = '#ff5a6e'; n.sz = 19;
+  n.t = 0; n.life = 1.8; n.x = x; n.y = y; n.txt = txt || '\u2212' + fmt(v); n.col = '#ff5a6e'; n.sz = txt ? 15 : 19;   // long enough to read
+}
+/* every real hit on the ground says what it cost and what did it (round 5 live-play: 343 health went in 8 s to elite
+   Gunships and Dreadnought bombs with nothing on screen but the number top-left falling). Zone damage is summed per zone
+   until it pauses for HIT_GAP s, then shown at the spot: "-120 GUNSHIP". Rams say theirs themselves (ramNum). */
+const HIT_GAP = 0.3, HIT_MAX = 1, HIT_MIN = 8;
+const hit = { amt: 0, first: 0, last: 0, zone: {}, src: {}, lastZ: -1 };
+let shotSrc = null;
+function srcName(t) {
+  if (!shotSrc) { shotSrc = {}; const add = B => { for (const k in B || {}) { const g = B[k].gun; if (g && g.type && !shotSrc[g.type]) shotSrc[g.type] = String(B[k].name || k).toUpperCase(); } };
+    add(D.bots); add(D.enemies2 && D.enemies2.bots);
+    shotSrc.bomb = shotSrc.bomb || 'DREADNOUGHT'; }
+  return shotSrc[t] || '';
+}
+function hitAdd(z, amt) { if (!(hit.amt > 0)) hit.first = time; hit.amt += amt; hit.last = time; hit.zone[z] = (hit.zone[z] || 0) + amt; hit.lastZ = z; }
+function hitSrc(t, z) { const n = srcName(t) || ''; if (!n) return; const v = z === hit.lastZ ? (hit.zone[z] || 0) : 0; hit.src[n] = (hit.src[n] || 0) + Math.max(1, v); }
+// a ram already said its cost: take it out of the sum
+function hitTake(amt) { hit.amt = Math.max(0, hit.amt - amt); }
+function topKey(o) { let k = null, v = -1; for (const x in o) if (o[x] > v) { v = o[x]; k = x; } return k; }
+function flushHits() {
+  if (!(hit.amt > 0) || (time - hit.last < HIT_GAP && time - hit.first < HIT_MAX)) return;   // (steady fire still reports every HIT_MAX s)
+  if (hit.amt >= HIT_MIN) { const z = +topKey(hit.zone), c = zoneCenter(isFinite(z) ? z : 0), nm = topKey(hit.src);
+    ramNum(c.x * 1.08, c.y * 1.08, hit.amt, '\u2212' + fmt(Math.round(hit.amt)) + (nm ? ' ' + nm : '')); }
+  hit.amt = 0; hit.zone = {}; hit.src = {};
 }
 
 /* ---------- weapons fx ---------- */
@@ -2802,6 +2828,7 @@ function onBattleEvent(e, s) {
       break;
     }
     case 'ehit': {
+      if (e.zone >= 0) hitSrc(e.type, e.zone);
       const R = ESH_R[e.type] || 2, col = T.col;
       if (IMG.fireball) explode(e.x, e.y, R, 3 + R * 1.6, { smoke: R >= 2.4, spk: col, sparks: 2 + R * 1.5, debris: R >= 3 ? 3 : 1 });
       else { flash(e.x, e.y, R * 2, 0.3, col, 3 + R, 0.9); burst(e.x, e.y, Math.round((4 + R * 2) * dd), 40 + R * 10, 0.4, 0.7, col, 1, 3); }
@@ -3372,6 +3399,7 @@ function frame(s, events, dtReal) {
   drawStaging(s);   // massing squads: a dim bracket on the staging band so the player sees where the next assault comes from
   // in-run decisions (ui_inrun.js): strike markers, focus reticle, selected gun's range (screen space; drawNumbers resets the transform)
   if (root.SDInRunFx && root.SDInRunFx.draw) { try { root.SDInRunFx.draw(ctx, s, dt, { dpr, K, w2s: worldToScreen }); } catch (e) { /* overlay never breaks the frame */ } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  flushHits();
   drawNumbers();
   drawScreenFx(s);
   drawIntroBars();   // letterbox bars and the name tag go over everything
