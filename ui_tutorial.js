@@ -44,6 +44,9 @@
     { id: 'scrap', line: 'Nice shot! Kills drop scrap.', tap: true },
     // waits for Mites getting past the one Mortar to hit the shield (the light shows the hit, then the Upgrades tab)
     { id: 'upgrade', opt: true, line: 'Some are hitting our shield! More Mortar, fewer hits.', calm: 'Let\'s spend it. More boom!' },
+    // (Bridger 2026-12-28: "give them $$ to purchase a second mortar"): waits for a hit on the side the one Mortar can't see as
+    // the planet turns, then Vega hands over the price (GIFT) and the light goes to the 2nd Mortar row
+    { id: 'gun2', opt: true, line: 'They\'re hitting our blind side! Here\'s scrap. Get a second Mortar.', calm: 'Good work! Here\'s scrap for a second Mortar.' },
     { id: 'goal', line: 'That\'s more like it! Clear waves to unlock new gear.', alt: 'Clear waves to unlock new gear.', tap: true }
   ];
   var START_I = 0, FIRST_LIVE = 0;
@@ -72,7 +75,8 @@
   // where the action itself is a tap on the battlefield, a tap there never puts the card away
   var FIELD_ACT = { focus: 1 };
   var GUNS_FROM = 5, GUNS_AT = (D.mounts && D.mounts.mortar && D.mounts.mortar[1]) || 10;
-  function gunsLine() { return 'Mortar level ' + GUNS_AT + ' gets you a second one. Same for every gun.'; }
+  function nth(s) { return s && Sim.built(s, 'mortar2') ? 'a third' : 'a second one'; }   // a bought second Mortar: level 10 adds the third
+  function gunsLine(s) { return 'Mortar level ' + GUNS_AT + ' gets you ' + nth(s) + '. Same for every gun.'; }
   // what Vega says for each unlock (the Command data keeps the plain descriptions for the panels)
   // Said right after the player sees the problem each one answers (NEED below); CALM is the line if it comes without one
   var SAY = {
@@ -104,7 +108,21 @@
      "do that line of thinking ... across the board"). An unlock's card waits until the player has just seen the problem it
      answers; the light lands on the problem for a moment (a short slow beat), then glides to the fix. If the problem never
      shows, the card comes anyway after FB game seconds with its CALM line. need(s, evs) returns where the problem is, or null. */
-  var FB = 75, SEE_MS = 1700;
+  var FB = 75, SEE_MS = 1700, GUN2_WAIT = 20;
+  // Vega's scrap: it lands in the bank with a gold "+N" rising off the scrap counter and the upgrade chime
+  function giveScrap(s, n) {
+    s.scrap += n;   // (not counted as earned: away pay and records go by what play earns)
+    if (window.SDAudio && window.SDAudio.cue) window.SDAudio.cue('upgrade');
+    if (window.SDHaptics && window.SDHaptics.play) window.SDHaptics.play('good');
+    var r = $('scrapVal') || $('res'); if (!r || !r.getBoundingClientRect) return;
+    var b = r.getBoundingClientRect(), p = el('div', 'sdGift', '+' + n);
+    p.style.cssText = 'position:fixed;z-index:40;pointer-events:none;font-weight:700;font-size:17px;line-height:1;color:' + GOLD + ';text-shadow:0 1px 6px rgba(0,0,0,.6);' +
+      'left:' + Math.round(b.left + b.width / 2 - 14) + 'px;top:' + Math.round(b.bottom + 4) + 'px';
+    document.body.appendChild(p);
+    if (p.animate && !calm()) p.animate([{ opacity: 0, transform: 'translateY(10px) scale(.8)' }, { opacity: 1, transform: 'translateY(0) scale(1.15)', offset: 0.25 },
+      { opacity: 1, transform: 'translateY(0) scale(1)', offset: 0.7 }, { opacity: 0, transform: 'translateY(-8px) scale(1)' }], { duration: 1600, easing: 'ease-out', fill: 'forwards' });
+    setTimeout(function () { if (p.parentNode) p.parentNode.removeChild(p); }, 1650);
+  }
   function alive(s, f) { for (var i = 0; i < s.bots.length; i++) { var b = s.bots[i]; if (b.hp > 0 && f(b)) return b; } return null; }
   function count(s, f) { var n = 0; for (var i = 0; i < s.bots.length; i++) if (s.bots[i].hp > 0 && f(s.bots[i])) n++; return n; }
   function rad(b) { return Math.hypot(b.x, b.y); }
@@ -114,6 +132,7 @@
   function armored(b) { return (b.armor || 0) >= 2 || b.type === 'bulwark' || b.type === 'aegis' || b.boss; }
   var NEED = {
     upgrade: function (s, evs) { return hitEv(evs, false); },
+    gun2: function (s, evs) { return NEED.guns(s, evs); },
     defense: function (s, evs) { var h = hitEv(evs, true); if (h) return h; if (shieldLow(s, 0.7)) { var g = hitEv(evs, false); if (g) return g; } return null; },
     station: function (s) { var b = alive(s, function (o) { return o.state === 'landed'; }); return b ? { bot: b } : null; },
     railgun: function (s) { var b = alive(s, function (o) { return o.type === 'bulwark' && rad(o) < 165; }); return b ? { bot: b } : null; },
@@ -403,7 +422,7 @@
       }
       TP = { x: t0.x, y: t0.y, w: t0.w, h: t0.h, sx: TP ? t0.x - TP.x : 0, sy: TP ? t0.y - TP.y : 0 };
       DIM.forEach(function (d) { if (still) O[d] = O['v' + d] = 0; else spring(O, d, 0, W_LIGHT, dt); L[d] = t0[d] + O[d]; });
-      L.o = still ? 1 : Math.min(1, L.o + dt * 1000 / FADE_IN); L.arrow = !!t0.arrow; L.incard = !!t0.incard;
+      L.o = still ? 1 : Math.min(1, L.o + dt * 1000 / FADE_IN); L.arrow = !!t0.arrow; L.incard = !!t0.incard; L.inlist = !!t0.inlist;
       // the veil draws the eye, then relaxes so a long step does not keep the battle dark
       var vt = t0.veil || 0; if (now - stepAt > 3000) vt *= 0.4;
       L.veil = ease(L.veil, vt, still ? 1 : 1 - Math.exp(-dt * 4));
@@ -446,10 +465,11 @@
       var nav = (K.na * K.na * (3 - 2 * K.na)).toFixed(2); if (card._na !== nav) { card._na = nav; card.style.setProperty('--na', nav); }
       if (C.nx !== undefined) { var nx = Math.round(C.nx) + 'px'; if (card._nx !== nx) { card._nx = nx; card.style.setProperty('--nx', nx); } }
     }
-    // --- the arrow: outside the light, on the card's side, pointing in
+    // --- the arrow: outside the light, on the card's side, pointing in. A buy button in the Upgrades list is pointed at from its
+    // left: from above, the arrow sat on the row above's button (it pointed at Defense for the 2nd Mortar)
     // (it comes in once the light has nearly landed; changing sides, it fades off one and in on the other; it used to flip across in one frame)
     var showA = L.arrow && L.o > 0.01, cy = C.on ? C.y + (K.ht || 96) / 2 : 0, beside = narrow.on && narrow.side === 'r' && C.on && L.y > C.y && L.y < C.y + (K.ht || 96),
-      wantSide = L.incard || beside ? 'left' : (C.on && cy > L.y ? 'bottom' : 'top');
+      wantSide = L.incard || beside || L.inlist ? 'left' : (C.on && cy > L.y ? 'bottom' : 'top');
     if (AR.o <= 0.01) AR.side = wantSide;
     if (showA && AR.side === wantSide && Math.abs(O.x) + Math.abs(O.y) < 40) AR.o = still ? 1 : Math.min(1, AR.o + dt * 1000 / 180); else AR.o = still ? 0 : Math.max(0, AR.o - dt * 1000 / 120);
     if (AR.o > 0.01 && L.o > 0.01) {
@@ -468,11 +488,13 @@
   function T(meta) {
     if (!meta) return null;
     var t = meta.tut;
-    if (!t || typeof t !== 'object') t = meta.tut = { v: 2, main: 0, skip: 0, seen: {} };
+    if (!t || typeof t !== 'object') t = meta.tut = { v: 3, main: 0, skip: 0, seen: {} };
     if (!t.seen || typeof t.seen !== 'object') t.seen = {};
     if (typeof t.main !== 'number' || !isFinite(t.main)) t.main = 0;
     // v1 had the planet and shield cards (8 steps): a save in the middle of the opening keeps its place
-    if (t.v !== 2) { var M1 = [0, 1, 1, 1, 2, 3, 4, 5]; t.main = t.main >= 8 ? MAIN.length : M1[Math.max(0, t.main | 0)]; t.v = 2; }
+    if (t.v !== 2 && t.v !== 3) { var M1 = [0, 1, 1, 1, 2, 3, 4, 5]; t.main = t.main >= 8 ? 6 : M1[Math.max(0, t.main | 0)]; t.v = 2; }
+    // v2 had 6 steps (no second Mortar): a finished opening stays finished; one stopped at the goal card gets the Mortar first
+    if (t.v === 2) { t.main = t.main >= 6 ? MAIN.length : t.main; t.v = 3; }
     return t;
   }
   function mainDone(t) { return t.skip || t.main >= MAIN.length; }
@@ -509,7 +531,7 @@
         // a new Command level: the things it opened, as gold chips (new enemy types get their own intro when they first spawn)
         (cur.adds || []).forEach(function (a) { if (a === 'treeuse') return; chips += '<span>' + esc(String(CMD.info(a).name || a).toUpperCase()) + '</span>'; });
       }
-      tx = k === 'guns' ? (cur.felt ? 'That side has no Mortar. Level ' + GUNS_AT + ' adds a second.' : gunsLine()) : k === 'treeuse' && !document.querySelector('#rsTree .gb.can') ? COACH.treeuse.poor : line(k);
+      tx = k === 'guns' ? (cur.felt ? 'That side has no Mortar. Level ' + GUNS_AT + ' adds ' + nth(s).replace(' one', '') + '.' : gunsLine(s)) : k === 'treeuse' && !document.querySelector('#rsTree .gb.can') ? COACH.treeuse.poor : line(k);
       var act = (COACH[k] || {}).act;
       if (OPT[act] && !t.skip && !tapOK(meta)) btn = 'LATER';
     }
@@ -532,6 +554,7 @@
     if (cur.kind === 'main') { var id = MAIN[cur.i].id;
       if (id === 'mortar') return up ? 'TAP BUILD' : 'TAP UPGRADES';
       if (id === 'upgrade') return up ? 'TAP TO UPGRADE' : 'TAP UPGRADES';
+      if (id === 'gun2') return up ? 'TAP BUILD' : 'TAP UPGRADES';
       return ''; }
     var a = (COACH[cur.key] || {}).act;
     if (a === 'build') return up ? 'TAP BUILD' : 'TAP UPGRADES';
@@ -564,7 +587,7 @@
     var box = e.closest ? e.closest('#upList,#resPane,#treeBody') : null, bb = box && box !== e ? box.getBoundingClientRect() : null, my = r.top + r.height / 2;
     if (bb && bb.height > 0 && (my < bb.top || my > bb.bottom)) { noRing(); return true; }
     ringAt(r.left + r.width / 2, r.top + r.height / 2, 0, true, r.width + 2 * pad, r.height + 2 * pad, radiusOf(e) + pad, card.contains(e));
-    if (G) { G.tid = 'e' + (e._sdTid || (e._sdTid = ++tidN)); G.poor = !!(e.classList && e.classList.contains('poor')); }
+    if (G) { G.tid = 'e' + (e._sdTid || (e._sdTid = ++tidN)); G.poor = !!(e.classList && e.classList.contains('poor')); G.inlist = !!(box && box.id === 'upList'); }
     return true;
   }
   var tidN = 0;   // what the light is on (a new target: it glides over; the same one: it stays glued on)
@@ -632,7 +655,7 @@
   // steps where something is to be tapped get the arrow; "look at this" steps get the light alone
   function tapStep() {
     if (!cur) return false;
-    if (cur.kind === 'main') { var id0 = MAIN[cur.i].id; return id0 === 'start' || id0 === 'upgrade' || id0 === 'mortar'; }
+    if (cur.kind === 'main') { var id0 = MAIN[cur.i].id; return id0 === 'start' || id0 === 'upgrade' || id0 === 'mortar' || id0 === 'gun2'; }
     var a0 = (COACH[cur.key] || {}).act;
     if (a0 === 'guns') return !(window.SDRail && window.SDRail.tab === 'up');
     return a0 === 'build' || a0 === 'defense' || a0 === 'strike' || a0 === 'pref' || a0 === 'focus' || a0 === 'perk' || a0 === 'stats' || a0 === 'treeuse' || cur.key === 'tree';
@@ -648,6 +671,7 @@
       else if (id === 'mortar') ringEl(railEl('mortar'), 4);   // the Upgrades tab, then the Mortar's + build button
       else if (id === 'scrap') ringEl($('res'), 5);
       else if (id === 'upgrade') ringEl(railEl('mortar'), 4);
+      else if (id === 'gun2') ringEl(railEl('mortar2'), 4);
       else if (id === 'goal') { var A2 = window.SDRail; ringEl(A2 && A2.cmdEl, 3); }
       return;
     }
@@ -703,7 +727,7 @@
     var t = T(meta), u = U(), s = u && u.state; if (!cur || !t) return;
     if (cur.kind === 'main') {
       var id = MAIN[cur.i].id;
-      if (id === 'upgrade') t.upLater = 1;   // put off (LATER or a battlefield tap): the next line doesn't praise an upgrade
+      if (id === 'upgrade' || id === 'gun2') t.upLater = 1;   // put off (LATER or a battlefield tap): the next line doesn't praise a buy
       if (id === 'start' && s) { s.hold = false; if (s.wave === 0 && s.phase === 'break') s.phaseT = Math.min(s.phaseT, 0.4); }
       finishMain(t);
     } else if (OPT[(COACH[cur.key] || {}).act] && !tapOK(meta) && !t.skip) putOff(t, s);
@@ -799,6 +823,7 @@
     for (var i = 0; i < ls.length; i++) { var e = ls[i]; if (e.lv > lv) break;
       (e.adds || []).forEach(function (k) { if (!NEED[k] || t.seen[k]) return; var p = NEED[k](s, evs); if (p) mark(k, p, s); }); }
     if (cur && cur.kind === 'main' && MAIN[cur.i].id === 'upgrade') { var h = NEED.upgrade(s, evs); if (h) mark('upgrade', h, s); }
+    if (cur && cur.kind === 'main' && MAIN[cur.i].id === 'gun2') { var h2 = NEED.gun2(s, evs); if (h2) mark('gun2', h2, s); }
     if (!t.seen.guns && (s.levels.mortar || 0) >= GUNS_FROM) { var g = NEED.guns(s, evs); if (g) mark('guns', g, s); }
   }
   function mark(k, p, s) { felt[k] = { x: p.bot ? p.bot.x : p.x, y: p.bot ? p.bot.y : p.y, bot: p.bot || null, shield: !!p.shield, at: s.t }; }
@@ -816,8 +841,9 @@
         if (window.SDRail && window.SDRail.close) window.SDRail.close();
         finishMain(t); }
       else if (id === 'upgrade') { for (var j = 0; j < evs.length; j++) if (evs[j].k === 'upgrade' || evs[j].k === 'build') { finishMain(t); return; } }
+      else if (id === 'gun2' && (Sim.built(s, 'mortar2') || !(Sim.canSecond && Sim.canSecond(s)))) { delete t.gift; if (Sim.built(s, 'mortar2') && window.SDRail && window.SDRail.close) window.SDRail.close(); finishMain(t); }   // bought (the panel steps away for its showcase), or no room for it
       else if (id === 'goal' && stepT > 12) finishMain(t);
-      else if (MAIN[cur.i].opt && shownT > OPT_T) { if (id === 'upgrade') t.upLater = 1; finishMain(t); }
+      else if (MAIN[cur.i].opt && shownT > OPT_T) { if (id === 'upgrade' || id === 'gun2') t.upLater = 1; finishMain(t); }
       return;
     }
     var k = cur.key, act = (COACH[k] || {}).act;
@@ -907,6 +933,12 @@
     if (cur.kind === 'main' && MAIN[cur.i].id === 'upgrade' && shownT <= 0 && s && s.scrap < Sim.upgradeCost(s, 'mortar')) { hideCard(); return; }
     // ... and for Mites getting past the Mortar to hit the shield (felt), or 25 s with nothing getting through
     if (cur.kind === 'main' && MAIN[cur.i].id === 'upgrade' && shownT <= 0 && s && !t.skip) { cur.wait = (cur.wait || 0) + dt; if (!(felt.upgrade && s.t - felt.upgrade.at <= 2.5) && cur.wait < 25) { hideCard(); return; } }
+    // the second Mortar: on a hit to the side the Mortar can't see (felt), in the break after the wave, or GUN2_WAIT game s on; never before
+    // wave 1 is under way; the moment the card shows, Vega hands over its price (once: t.gift survives a reload)
+    if (cur.kind === 'main' && MAIN[cur.i].id === 'gun2' && shownT <= 0 && s) {
+      cur.wait = (cur.wait || 0) + dt;   // (the break after a cleared wave is the calm moment for it too)
+      if (!((s.highestCleared || 0) >= 1) || (cur.wait < GUN2_WAIT && !(felt.gun2 && s.t - felt.gun2.at <= 2.5) && !(s.phase === 'break' && cur.wait > 1.5))) { hideCard(); return; }
+      if (!t.gift && Sim.canSecond && Sim.canSecond(s)) { t.gift = 1; giveScrap(s, Sim.upgradeCost(s, 'mortar2')); save(); } }
     // the more-guns lesson: on a hit to a side no Mortar faces (felt), or by the clock after 60 s
     if (cur.kind === 'coach' && cur.key === 'guns' && shownT <= 0 && s && !t.skip) { cur.wait = (cur.wait || 0) + dt; if (!(felt.guns && s.t - felt.guns.at <= 2.5) && cur.wait < 60) { hideCard(); return; } }
     // perk coach waits for the offer card; focus waits for an enemy; strike waits for a charge
@@ -964,7 +996,7 @@
     // it now starts with the next run, and replays the opening lesson only
     var st = u.state, fresh = !st || st.ended || st.overrun || !(st.wave > 0);
     if (!fresh) { meta.tut = meta.tut || {}; meta.tut.replay = 1; if (u.toast) u.toast('Tutorial replays on your next run'); save(); return; }
-    meta.tut = { v: 2, main: 0, skip: 0, seen: (meta.tut && meta.tut.seen) || {} };
+    meta.tut = { v: 3, main: 0, skip: 0, seen: (meta.tut && meta.tut.seen) || {} };
     cur = null; stepT = 0; kills = 0; shownT = 0;
     save();
   }
