@@ -167,7 +167,7 @@
       '#shield .tr i{display:block;height:100%;background:rgba(77,255,154,.85);box-shadow:0 0 6px rgba(77,255,154,.6);transform-origin:left center;transform:scaleX(1);transition:transform .2s linear}' +
       '#shield.low .tr i{animation:shlow .35s steps(2) infinite}@keyframes shlow{50%{opacity:.45}}' +
       '#shield.down b{color:var(--crimson)}#shield.down .tr{background:rgba(226,52,79,.16);animation:shdown 1s ease-in-out infinite}@keyframes shdown{50%{background:rgba(226,52,79,.34)}}' +
-      '#shield.hit .tr i{background:#d4efff}';
+      '#shield.hit .tr i{background:#d2ffe4}';
     document.head.appendChild(st);
     shieldEl = el('div'); shieldEl.id = 'shield';
     shieldLbl = el('b'); shieldLbl.textContent = 'SHIELD';
