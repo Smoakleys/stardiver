@@ -248,14 +248,17 @@
     b.appendChild(el('div', 'big', esc(big)));
     if (small) b.appendChild(el('div', 'small', esc(small)));
     ui.fx.appendChild(b);
-    // a tutorial card up where the banner flies (27% down): the banner passes just below it, or above if there's no room
-    var tc = document.getElementById('sdTut');
-    if (tc && !tc.classList.contains('hidden')) {
-      var cr = tc.getBoundingClientRect(), br = b.getBoundingClientRect(), fr = ui.fx.getBoundingClientRect(), H = window.innerHeight || 844;
-      if (cr.height > 0 && br.bottom > cr.top - 8 && br.top < cr.bottom + 8) {
-        var y = cr.bottom + 14 + br.height < H * 0.7 ? cr.bottom + 14 : cr.top - 14 - br.height;
-        b.style.top = Math.round(y - fr.top) + 'px';
-      }
+    // a tutorial card or toasts up where the banner flies (27% down): the banner passes just below them, or above if there's no room
+    // (a 30 px banner stamped over "Warden: calling Mites" read as one garbled line)
+    var obs = [], tc = document.getElementById('sdTut');
+    if (tc && !tc.classList.contains('hidden')) obs.push(tc.getBoundingClientRect());
+    var ts = document.querySelectorAll('#toasts .toast:not(.mo-out)'); for (var k = 0; k < ts.length; k++) obs.push(ts[k].getBoundingClientRect());
+    obs = obs.filter(function (r) { return r.height > 0; }).sort(function (p, q) { return p.top - q.top; });
+    if (obs.length) {
+      var br = b.getBoundingClientRect(), fr = ui.fx.getBoundingClientRect(), H = window.innerHeight || 844, y = br.top, h = br.height, moved = false;
+      for (var j = 0; j < obs.length; j++) if (y + h > obs[j].top - 8 && y < obs[j].bottom + 8) { y = obs[j].bottom + 12; moved = true; }
+      if (moved && y + h > H * 0.7) { y = obs[0].top - 12 - h; }
+      if (moved) b.style.top = Math.round(y - fr.top) + 'px';
     }
     setTimeout(function () { b.remove(); }, 1250);
   }
@@ -419,7 +422,7 @@
     var showW = s.phase === 'break' ? s.wave + 1 : s.wave;  // during the break, show the wave that is coming
     setText(ui.wave, String(Math.max(1, showW)));
     var inf = window.SDDev && window.SDDev.money;
-    setText(ui.scrap, inf ? '\u221e' : fmt(rollScrap(s.scrap)));
+    setText(ui.scrap, inf ? '\u221e' : fmt(rollScrap(Math.max(0, s.scrap - (window.SDPayoff ? window.SDPayoff.pending() : 0)))));
     ui.sp.parentNode.classList.toggle('hidden', !inf && !(meta.sp > 0) && !(Sim.cmdOn() && Sim.cmdHas(meta, 'tree')));   // SP means nothing until Research opens
     setText(ui.sp, inf ? '\u221e' : commas(meta.sp));
     // zones
@@ -1020,6 +1023,7 @@
     }
     var evs = s ? s.events : noEvents;
     if (evs.length) handleEvents(evs);
+    if (window.SDPayoff && s) { try { window.SDPayoff.handle(evs, s, running ? dtReal : 0, screen === 'run' && !hiddenPause && !s.overrun && !s.ended); } catch (e) { logRenderErr(e); } }   // scrap flies to the counter (ui_payoff.js)
     if (A && s) { try { A.handle(evs, s); } catch (e) { /* sound never breaks the loop */ } }
     if (window.SDHaptics && evs.length) window.SDHaptics.handle(evs);
     if (window.SDStats && s) { try { window.SDStats.handle(evs, s, meta); } catch (e) { logRenderErr(e); } }   // stats collector (ui_stats.js)

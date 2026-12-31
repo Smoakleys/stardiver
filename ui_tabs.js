@@ -780,6 +780,12 @@
     closeBubble();
     bub.on = item; bub.anchor = anchor;
     renderBubble(); setCls(bubEl, 'hidden', false); placeBubble();
+    // mid-lesson, the bubble must not sit on the thing the lesson points at (it hid the first Mortar's BUILD key, and the
+    // lesson card waits while a bubble is open, so the player was left with nothing to tap): flip it below, and let it go by itself
+    var T = window.SDTutorial, rg = T && T.step && T.ring;
+    if (rg && !rg.classList.contains('hidden') && !rg.classList.contains('ghost')) {
+      var mine = item; clearTimeout(bub.tutT); bub.tutT = setTimeout(function () { if (sameItem(bub.on, mine)) closeBubble(); }, 2600);
+    }
   }
   function placeBubble() {
     var a = bub.anchor; if (!a || !bub.on) return;
@@ -791,6 +797,11 @@
     setCls(bubEl, 'below', below);
     if (below) { bubEl.style.top = Math.round(r.bottom + 10) + 'px'; bubEl.style.bottom = ''; }
     else { var base = inDock && dock.contains(a) ? dock.getBoundingClientRect().top : r.top; bubEl.style.bottom = Math.round(H - base + 10) + 'px'; bubEl.style.top = ''; }
+    var T = window.SDTutorial, rg = T && T.step && T.ring;   // never over the lesson's target: below the anchor instead
+    if (!below && rg && !rg.classList.contains('hidden') && !rg.classList.contains('ghost')) {
+      var q = rg.getBoundingClientRect(), o = bubEl.getBoundingClientRect();
+      if (q.width && o.left < q.right && o.right > q.left && o.top < q.bottom && o.bottom > q.top && r.bottom + 10 + o.height < dock.getBoundingClientRect().top - 6) { below = true; setCls(bubEl, 'below', true); bubEl.style.top = Math.round(r.bottom + 10) + 'px'; bubEl.style.bottom = ''; }
+    }
     var n = bubEl.querySelector('.notch'); if (n) n.style.left = Math.round(Math.max(14, Math.min(BUB_W - 26, cx - left - 6))) + 'px';
   }
   // a row "LABEL ... a → b", every part sized to fit the bubble
