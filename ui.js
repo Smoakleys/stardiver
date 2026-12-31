@@ -397,6 +397,21 @@
     for (var i = 0; i < W2.LIST.length; i++) { var wp = W2.LIST[i]; if (D.weapons2[wp] && W2.unlocked(meta, wp) && s.scrap >= Sim.upgradeCost(s, wp)) n++; }
     return n;
   }
+  /* ---------- the money counter rolls up to what you have (spending drops it at once: a buy must feel instant) ---------- */
+  var roll = { v: null, t: 0, cls: 0 };
+  function rollScrap(target) {
+    var now = performance.now(), dt = roll.t ? Math.min(0.1, (now - roll.t) / 1000) : 0; roll.t = now;
+    if (roll.v === null || !isFinite(roll.v) || screen !== 'run') { roll.v = target; return target; }
+    var el = ui.scrap;
+    if (target < roll.v - 0.5) { roll.v = target; kick(el, 'spend'); return target; }
+    var gap = target - roll.v;
+    if (gap > 0.5) {
+      if (gap >= Math.max(25, target * 0.04) && now - roll.cls > 260) { roll.cls = now; kick(el, 'gain'); }
+      roll.v += Math.max(gap * Math.min(1, dt * 9), Math.min(gap, 1));   // about a third of a second to catch up, whatever the size
+    } else roll.v = target;
+    return roll.v;
+  }
+  function kick(e, c) { if (!e || document.body.classList.contains('sdh-calm')) return; e.classList.remove('gain', 'spend'); void e.offsetWidth; e.classList.add(c); }
   /* ---------- HUD update ---------- */
   function minW() { return D.prestige.minWave; }
   function updateHUD() {
@@ -404,7 +419,7 @@
     var showW = s.phase === 'break' ? s.wave + 1 : s.wave;  // during the break, show the wave that is coming
     setText(ui.wave, String(Math.max(1, showW)));
     var inf = window.SDDev && window.SDDev.money;
-    setText(ui.scrap, inf ? '\u221e' : fmt(s.scrap));
+    setText(ui.scrap, inf ? '\u221e' : fmt(rollScrap(s.scrap)));
     ui.sp.parentNode.classList.toggle('hidden', !inf && !(meta.sp > 0) && !(Sim.cmdOn() && Sim.cmdHas(meta, 'tree')));   // SP means nothing until Research opens
     setText(ui.sp, inf ? '\u221e' : commas(meta.sp));
     // zones

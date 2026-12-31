@@ -56,12 +56,14 @@
     if (c >= 'a' && c <= 'z') return 0.58;
     return 0.68;
   }
-  function measure(text, px, ls) { text = String(text); var w = 0; for (var i = 0; i < text.length; i++) w += cw(text.charAt(i)) + (ls || 0); return w * px; }
+  // the face is Barlow Condensed (ui_skin.js): about 0.75 of these widths, so 0.82 stays on the safe side
+  var FACE_W = 0.82, BIG = 1.35;
+  function measure(text, px, ls) { text = String(text); var w = 0; for (var i = 0; i < text.length; i++) w += cw(text.charAt(i)) * FACE_W + (ls || 0); return w * px; }
   // the largest font size from max down to min (whole px) at which text fits room; 0 when even min does not fit
-  function fitPx(text, room, max, min, ls) { for (var p = max; p >= min; p--) if (measure(text, p, ls) <= room) return p; return 0; }
+  function fitPx(text, room, max, min, ls, big) { if (big) max = Math.round(max * BIG); for (var p = max; p >= min; p--) if (measure(text, p, ls) <= room) return p; return 0; }
   // set a fitted text: the element carries its size and room so a test can check it; a text that cannot fit is not shown
-  function fitText(e, text, room, max, min, ls) {
-    var p = fitPx(text, room, max, min, ls), t = p ? text : '';
+  function fitText(e, text, room, max, min, ls, big) {
+    var p = fitPx(text, room, max, min, ls, big), t = p ? text : '';
     setText(e, t);
     var fs = (p || min) + 'px'; if (e._fs !== fs) { e._fs = fs; e.style.fontSize = fs; }
     e.setAttribute('data-room', String(room)); e.setAttribute('data-ls', String(ls || 0));
@@ -529,7 +531,8 @@
     lastNow = now;
     if (!press) return;
     if (!live()) { stopHold(); return; }
-    if (now >= press.next) { buy(press.t.k, press.n > 0); press.n++; press.next = now + REPEAT_MS; }
+    // a hold speeds up the longer it is held (140 ms between buys down to 50), the way a held key in a shop game should
+    if (now >= press.next) { buy(press.t.k, press.n > 0); press.n++; press.next = now + Math.max(50, REPEAT_MS + 20 - press.n * 9); }
   }
   function anim(b, c) { b.classList.remove(c); void b.offsetWidth; b.classList.add(c); }
   // buy amount: x1, x10 or as many as you can afford (MAX); one tap buys that many, or nothing if x10 is not affordable yet
@@ -558,7 +561,7 @@
     var pl = plan(s, k), got = 0;
     if (pl.can) for (var i = 0; i < pl.n; i++) { if (!buy1(s, k)) break; got++; }
     var ok = got > 0, t = tiles[k];
-    if (t) { if (ok) { anim(t.btn, 'flash'); popLv(t, got); }
+    if (t) { if (ok) { anim(t.btn, 'flash'); popLv(t, got); var lv = t.sec && t.sec.querySelector('.lvl'); if (lv) anim(lv, 'bump'); }
       else if (!quiet) { anim(t.btn, 'shake'); if (!maxed(s, k)) popLv(t, 0, Math.max(1, Math.ceil(pl.cost - s.scrap)));   // can't pay: say how much more, at the finger
         if (window.SDAudio) window.SDAudio.cue('deny'); if (window.SDHaptics) window.SDHaptics.play('deny'); } }
     if (ok) seenNew[k] = 1;
@@ -574,7 +577,7 @@
 
   // a level "12 / 40" sized as one label
   function lvlHtml(e, L, cp, room) {
-    var t = L + (cp ? ' / ' + cp : ''), p = fitPx(t, room, 22, 12, 0), h = p ? esc(String(L)) + (cp ? '<u> / ' + cp + '</u>' : '') : '';
+    var t = L + (cp ? ' / ' + cp : ''), p = fitPx(t, room, 22, 12, 0, 1), h = p ? esc(String(L)) + (cp ? '<u> / ' + cp + '</u>' : '') : '';
     setHtml(e, h); var fs = (p || 12) + 'px'; if (e._fs !== fs) { e._fs = fs; e.style.fontSize = fs; }
     e.setAttribute('data-room', String(room)); e.setAttribute('data-ls', '0');
   }
@@ -618,8 +621,8 @@
       var lvRoom = Math.min(70, Math.floor(R.mid * 0.42));
       if (b) lvlHtml(t.lvl, L >= 10000 ? fmt(L) : L, fin ? cp : 0, lvRoom); else { setHtml(t.lvl, k === 'mortar2' ? '' : '<svg viewBox="0 0 16 16">' + I16.plus + '</svg>'); t.lvl.removeAttribute('data-room'); }   // (the 2nd Mortar's row: the tutorial arrow points in from there)
       var lvW = b ? measure((L >= 10000 ? fmt(L) : String(L)) + (fin ? ' / ' + cp : ''), parseFloat(t.lvl.style.fontSize) || 14, 0) : 16;
-      var nRoom = R.mid - lvW - 6, nm = title(k).toUpperCase(); if (!fitPx(nm, nRoom, 14, 11, 0.1)) nm = SHORT[k] || nm;
-      fitText(t.nm, nm, nRoom, 14, 11, 0.1);
+      var nRoom = R.mid - lvW - 6, nm = title(k).toUpperCase(); if (!fitPx(nm, nRoom, 14, 11, 0.1, 1)) nm = SHORT[k] || nm;
+      fitText(t.nm, nm, nRoom, 14, 11, 0.1, 1);
       // the bar fills toward the next gun of this defense when there is one (label: GUN 2 AT 10), else toward the level cap
       var gs = b ? gunStep(k, L, s) : null, showBar = b && (gs || fin);
       setCls(t.lb, 'hidden', !showBar);
@@ -651,9 +654,9 @@
       // the buy button: arrow + cost; ×10 / ×N + cost; BUILD + cost; or MAX
       setHtml(t.bi, mx || !b || pl.m !== 1 ? '' : UPG);
       var free = !b && !mx && c === 0, tag = mx ? '' : !b ? 'BUILD' : pl.m !== 1 ? '×' + pl.n : '';
-      if (tag) { fitText(t.bl, tag, free ? 90 : 46, free ? 14 : 12, 10, 0.1); setCls(t.bl, 'hidden', false); } else { setText(t.bl, ''); setCls(t.bl, 'hidden', true); }
+      if (tag) { fitText(t.bl, tag, free ? 90 : 46, free ? 14 : 12, 10, 0.1, 1); setCls(t.bl, 'hidden', false); } else { setText(t.bl, ''); setCls(t.bl, 'hidden', true); }
       var room = mx ? R.buy : R.buy - (tag ? measure(tag, parseFloat(t.bl.style.fontSize) || 12, 0.1) + 6 : 20) - 13;
-      if (mx) fitText(t.ct, k === 'mortar2' ? 'BUILT' : 'MAX', room, 14, 11, 0.12); else fitText(t.ct, free ? '' : fmt(c), room, 17, 10, 0);
+      if (mx) fitText(t.ct, k === 'mortar2' ? 'BUILT' : 'MAX', room, 14, 11, 0.12, 1); else fitText(t.ct, free ? '' : fmt(c), room, 17, 10, 0, 1);
       if (t._free !== free) { t._free = free; t.mk.style.display = free ? 'none' : ''; }   // the first Mortar costs nothing: just BUILD
       setCls(t.btn, 'can', can); setCls(t.btn, 'poor', !can && !mx); setCls(t.btn, 'max', mx);
       setCls(t.sec, 'new', !b && !seenNew[k]);
@@ -1018,7 +1021,7 @@
     }
     var sb = v.secs.querySelectorAll('[data-rs-sec]'); for (var i = 0; i < sb.length; i++) setCls(sb[i], 'on', sb[i].getAttribute('data-rs-sec') === v.sec);
     var secW = secs.length * ((v.tree ? 52 : 44) + 6), spRoom = Math.max(0, (v.tree ? 362 : LY.shw - 2 - 2 * LPAD) - secW - 6 - 15);
-    fitText(v.sp, window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp), spRoom, 15, 11, 0);
+    fitText(v.sp, window.SDDev && window.SDDev.money ? '\u221e' : commas(meta.sp), spRoom, 15, 11, 0, 1);
     // buttons
     var list = rsItems(meta, v.sec), key = v.sec + '|' + list.map(function (x) { return x.id; }).join(',') + '|' + (tm ? 't' : 'r');
     if (v.key !== key) {
@@ -1038,9 +1041,9 @@
       else if (it.kind === 'perm') { mx = it.lv >= it.max; top = String(it.lv); bot = mx ? 'MAX' : commas(it.cost); }
       else if (it.kind === 'award') { own = it.got; top = it.a.sp ? '+' + it.a.sp : ''; tick = it.got; bot = it.got ? '' : '–'; }
       lvE._h = null;
-      if (top) fitText(lvE, top, LV_BESIDE, LV_MAX, 12, 0); else setText(lvE, '');
+      if (top) fitText(lvE, top, LV_BESIDE, LV_MAX, 12, 0, 1); else setText(lvE, '');
       if (tick) { setHtml(ct, '<svg viewBox="0 0 16 16">' + I16.tick + '</svg>'); ct._t = null; mk.style.display = 'none'; ct.setAttribute('data-room', String(CT_ROOM)); ct.style.fontSize = '15px'; }
-      else { ct._h = null; mk.style.display = (mx || it.kind === 'award') ? 'none' : ''; fitText(ct, bot, mx || it.kind === 'award' ? CT_ROOM + MARK : CT_ROOM, CT_MAX, 11, mx ? 0.12 : 0); }
+      else { ct._h = null; mk.style.display = (mx || it.kind === 'award') ? 'none' : ''; fitText(ct, bot, mx || it.kind === 'award' ? CT_ROOM + MARK : CT_ROOM, CT_MAX, 11, mx ? 0.12 : 0, 1); }
       var spendable = !tm && !own && !mx && !far && it.kind !== 'award';
       setCls(b, 'can', can); setCls(b, 'own', own); setCls(b, 'far', far); setCls(b, 'max', mx);
       setCls(b, 'poor', tm && !can && !own && !far && !mx && it.kind !== 'award');
@@ -1155,8 +1158,8 @@
   tabUp.innerHTML = '<svg viewBox="0 0 20 20">' + I16.up + '</svg><span class="tl"></span><i class="dot"></i>';
   tabRes.innerHTML = '<svg viewBox="0 0 20 20">' + I16.res + '</svg><span class="tl"></span><b class="lk7"></b>';
   var TAB_ROOM = 92 - 2 - 8;
-  fitText(tabUp.querySelector('.tl'), 'UPGRADES', TAB_ROOM, 11, 11, 0.08);
-  fitText(tabRes.querySelector('.tl'), 'RESEARCH', TAB_ROOM, 11, 11, 0.08);
+  fitText(tabUp.querySelector('.tl'), 'UPGRADES', TAB_ROOM, 11, 11, 0.08, 1);
+  fitText(tabRes.querySelector('.tl'), 'RESEARCH', TAB_ROOM, 11, 11, 0.08, 1);
   [tabUp, tabRes].forEach(function (b) { b.querySelector('.tl').style.letterSpacing = '.08em'; });
   var tabDot = tabUp.querySelector('.dot'), tabRes7 = tabRes.querySelector('.lk7'), tabResIc = tabRes.querySelector('svg');
   applyTab();
@@ -1185,7 +1188,7 @@
       if (cRew._k !== 'award') { cRew._k = 'award'; cRew.innerHTML = '<svg viewBox="0 0 20 20">' + I16.awards + '</svg>'; }
       cmdLine.setAttribute('aria-label', 'Level ' + CMD.commander(meta, s) + ', clear wave ' + g.wave + ' for ' + g.sp + ' SP');
     }
-    fitText(cGoal, goal, 190, 11, 9, 0.1);
+    fitText(cGoal, goal, 190, 11, 9, 0.1, 1);
     var fs = f.toFixed(3); if (cFill._f !== fs) { cFill._f = fs; cFill.style.transform = 'scaleX(' + fs + ')'; }
   }
 
@@ -1220,9 +1223,9 @@
     }
     var n = ready(), showDot = n > 0 && tab !== 'up';
     setCls(tabDot, 'on', showDot); if (showDot) fitText(tabDot, String(n), 30, 11, 9, 0);
-    var spd = $('speedBtn'); if (spd && spd.textContent) fitText(spd, spd.textContent, 50 - 2 - 8, 14, 10, 0);
+    var spd = $('speedBtn'); if (spd && spd.textContent) fitText(spd, spd.textContent, 50 - 2 - 8, 14, 10, 0, 1);
     // prestige value: sized to its button
-    var pv = $('prestigeBtn'), pvt = pv && pv.querySelector('.pv'); if (pvt && pvt.textContent) { var p = fitPx(pvt.textContent, 72 - 2 - 8 - 14 - 4, 12, 9, 0) || 9; if (pvt._p !== p) { pvt._p = p; pvt.style.fontSize = p + 'px'; pvt.setAttribute('data-room', String(72 - 2 - 8 - 14 - 4)); } }
+    var pv = $('prestigeBtn'), pvt = pv && pv.querySelector('.pv'); if (pvt && pvt.textContent) { var p = fitPx(pvt.textContent, 72 - 2 - 8 - 14 - 4, 12, 9, 0, 1) || 9; if (pvt._p !== p) { pvt._p = p; pvt.style.fontSize = p + 'px'; pvt.setAttribute('data-room', String(72 - 2 - 8 - 14 - 4)); } }
     if (bub.on) renderBubble();
   }
   function ready() {

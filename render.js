@@ -3195,8 +3195,8 @@ function drawNumbers() {
     const x = sp.x, y = sp.y - 8 - 22 * (1 - (1 - p) * (1 - p));
     if (x < -40 || x > cssW + 40 || y < -40 || y > cssH + 40) continue;
     ctx.globalAlpha = p < 0.6 ? 1 : Math.max(0, (1 - p) / 0.4);
-    ctx.font = '600 ' + Math.round(n.sz * pop) + 'px -apple-system, "SF Pro Text", system-ui, sans-serif';
-    ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(2,4,10,0.85)'; ctx.strokeText(n.txt, x, y);
+    ctx.font = '800 ' + Math.round(n.sz * pop * 1.18) + 'px SDD, "Barlow Condensed", -apple-system, system-ui, sans-serif';
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(2,4,10,0.85)'; ctx.strokeText(n.txt, x, y);
     ctx.fillStyle = n.col; ctx.fillText(n.txt, x, y);
   }
   ctx.globalAlpha = 1; ctx.lineJoin = 'miter';
@@ -3289,7 +3289,7 @@ function drawIntroBars() {   // screen space: thin letterbox bars inside the pla
     ctx.globalAlpha = 0.9; ctx.fillStyle = '#020306'; ctx.fillRect(0, 0, cssW, th); ctx.fillRect(0, cssH - bb, cssW, bb); }
   if (v.tagA > 0.01 && isFinite(v.x) && isFinite(v.y)) {
     const col = v.def ? FR : (INTRO_COL[v.type] || '#ff5a3a'), sp = worldToScreen(v.x, v.y), rs = Math.max(6, nn(v.size) * 0.5 * (v.def ? 1 : drawK(v.size)) * K * 1.6);   // clears the pulsing outline (drawIntroFx)
-    const F1 = '700 15px -apple-system, "SF Pro Text", system-ui, sans-serif', F2 = '500 12px -apple-system, "SF Pro Text", system-ui, sans-serif';
+    const F1 = '800 19px SDD, "Barlow Condensed", -apple-system, system-ui, sans-serif', F2 = '600 15px SDD, "Barlow Condensed", -apple-system, system-ui, sans-serif';
     ctx.font = F1; const w1 = ctx.measureText(v.name).width || 0; ctx.font = F2; let role = v.role || ''; let w2 = role ? (ctx.measureText('\u00b7 ' + role).width || 0) : 0;
     const pad = 10, gap = 7, h = 30; let w = pad * 2 + w1 + (role ? gap + w2 : 0);
     if (w > cssW - 16 && role) { role = ''; w2 = 0; w = pad * 2 + w1; }
@@ -3318,8 +3318,8 @@ function drawIntroBars() {   // screen space: thin letterbox bars inside the pla
   if (v.tapA > 0.01) {   // the intro holds until a tap: say so, softly breathing, inside the bottom bar
     const br = calmFx() ? 1 : 0.62 + 0.38 * (0.5 + 0.5 * Math.cos((v.wait || 0) * 3.4));
     ctx.globalAlpha = v.tapA * br; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '600 12px -apple-system, "SF Pro Text", system-ui, sans-serif'; ctx.fillStyle = '#fff0c8';
-    const ty = bh > 16 ? bot - bh / 2 : Math.max(top + 20, cssH - insetBot - 26); if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+    ctx.font = '800 15px SDD, "Barlow Condensed", -apple-system, system-ui, sans-serif'; ctx.fillStyle = '#fff0c8';
+    const ty = bh > 16 ? bot - bh / 2 : Math.max(top + 20, cssH - insetBot - 26); if ('letterSpacing' in ctx) ctx.letterSpacing = '1px';
     ctx.fillText('TAP TO CONTINUE', cssW / 2, ty + 0.5); if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     API._introTap = { x: cssW / 2, y: ty, a: v.tapA };
   }
