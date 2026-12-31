@@ -400,7 +400,7 @@
       if (ha > 1.3) haul = null;
       else if (haul.n > 1) {
         ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, (1.3 - ha) / 0.4);
-        ctx.font = '800 ' + (24 * hs).toFixed(1) + 'px Inter, -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        ctx.font = '800 ' + (28 * hs).toFixed(1) + 'px SDD, "Barlow Condensed", -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
         ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(3,10,18,0.8)'; ctx.fillStyle = '#c9f3ff';
         var hy = haul.y - ha * 10; ctx.strokeText('\u00d7' + haul.n, haul.x, hy); ctx.fillText('\u00d7' + haul.n, haul.x, hy); ctx.globalAlpha = 1;
       }
